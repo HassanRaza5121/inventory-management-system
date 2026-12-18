@@ -53,6 +53,7 @@ model Account {
   employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
   roles            AppRole[]        @default([EMPLOYEE])
   sessions         AppSession[]
+  employee         Employee?        @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
   @@unique([tenantId, objectId])
   @@map("accounts")
@@ -78,4 +79,132 @@ model OidcFlow {
 
   @@index([expiresAt])
   @@map("oidc_flows")
+}
+
+enum OrgUnitKind {
+  DEPARTMENT
+  TEAM
+}
+
+enum LocationKind {
+  BUILDING
+  FLOOR
+  ROOM
+  AREA
+  BIN
+}
+
+enum ItemKind {
+  ASSET
+  CONSUMABLE
+  LICENSE
+}
+
+model OrgUnit {
+  code       String      @id @db.VarChar(32)
+  name       String      @db.VarChar(120)
+  kind       OrgUnitKind
+  active     Boolean     @default(true)
+  parentCode String?     @map("parent_code") @db.VarChar(32)
+  parent     OrgUnit?    @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children   OrgUnit[]   @relation("OrgHierarchy")
+  employees  Employee[]
+
+  @@index([parentCode])
+  @@map("org_units")
+}
+
+model Employee {
+  employeeRef String    @id @map("employee_ref") @db.VarChar(64)
+  displayName String    @map("display_name") @db.VarChar(120)
+  active      Boolean   @default(true)
+  orgUnitCode String?   @map("org_unit_code") @db.VarChar(32)
+  managerRef  String?   @map("manager_ref") @db.VarChar(64)
+  orgUnit     OrgUnit?  @relation(fields: [orgUnitCode], references: [code], onDelete: Restrict)
+  manager     Employee? @relation("Management", fields: [managerRef], references: [employeeRef], onDelete: Restrict)
+  reports     Employee[] @relation("Management")
+  account     Account?
+
+  @@index([orgUnitCode])
+  @@index([managerRef])
+  @@map("employees")
+}
+
+model Location {
+  code       String       @id @db.VarChar(32)
+  name       String       @db.VarChar(120)
+  kind       LocationKind
+  active     Boolean      @default(true)
+  parentCode String?      @map("parent_code") @db.VarChar(32)
+  parent     Location?    @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children   Location[]   @relation("LocationHierarchy")
+
+  @@index([parentCode])
+  @@map("locations")
+}
+
+model Vendor {
+  code        String  @id @db.VarChar(32)
+  name        String  @db.VarChar(120)
+  countryCode String? @map("country_code") @db.Char(2)
+  active      Boolean @default(true)
+
+  @@map("vendors")
+}
+
+model ItemGroup {
+  code       String         @id @db.VarChar(32)
+  name       String         @db.VarChar(120)
+  active     Boolean        @default(true)
+  categories ItemCategory[]
+
+  @@map("item_groups")
+}
+
+model ItemCategory {
+  code       String           @id @db.VarChar(32)
+  name       String           @db.VarChar(120)
+  kind       ItemKind
+  active     Boolean          @default(true)
+  parentCode String           @map("group_code") @db.VarChar(32)
+  group      ItemGroup        @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+  items      ItemDefinition[]
+
+  @@index([parentCode])
+  @@map("item_categories")
+}
+
+model ItemDefinition {
+  code       String       @id @db.VarChar(32)
+  name       String       @db.VarChar(120)
+  baseUnit   String       @map("base_unit") @db.VarChar(24)
+  active     Boolean      @default(true)
+  parentCode String       @map("category_code") @db.VarChar(32)
+  category   ItemCategory @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+
+  @@index([parentCode])
+  @@map("item_definitions")
+}
+
+model DirectoryRevision {
+  id      Int @id
+  version Int @default(0)
+
+  @@map("directory_revision")
+}
+
+model EmployeeImport {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash       String    @unique @map("token_hash") @db.Char(64)
+  actorId         String    @map("actor_id") @db.Uuid
+  fileHash        String    @map("file_hash") @db.Char(64)
+  revision        Int
+  rowCount        Int       @map("row_count")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  committedAt     DateTime? @map("committed_at") @db.Timestamptz(3)
+  createdCount    Int?      @map("created_count")
+  updatedCount    Int?      @map("updated_count")
+
+  @@index([committedAt, expiresAt])
+  @@map("employee_imports")
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -444,6 +445,22 @@ export function AccessPanel() {
           >
             Sign out
           </button>
+          {account.roles.some((role) =>
+            [
+              "SUPER_ADMIN",
+              "IT_HEAD",
+              "STORE_ADMIN",
+              "EXECUTIVE",
+              "PROCUREMENT",
+            ].includes(role),
+          ) && (
+            <Link
+              href="/catalog"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Open inventory catalog
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}

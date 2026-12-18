@@ -33,8 +33,13 @@ export class HealthController {
   })
   async ready() {
     try {
-      await this.database
-        .$queryRaw`SELECT 1 FROM "public"."audit_events", "public"."accounts", "public"."app_sessions", "public"."oidc_flows" LIMIT 0`;
+      const [result] = await this.database.$queryRaw<{ ready: boolean }[]>`
+        SELECT bool_and(to_regclass('public.' || name) IS NOT NULL) AS ready
+        FROM unnest(ARRAY['audit_events','accounts','app_sessions','oidc_flows',
+          'org_units','employees','locations','vendors','item_groups','item_categories',
+          'item_definitions','directory_revision','employee_imports']) AS listings(name)
+      `;
+      if (!result?.ready) throw new ServiceUnavailableException();
     } catch {
       throw new ServiceUnavailableException();
     }

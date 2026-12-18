@@ -23,8 +23,16 @@ export class SessionService {
     const now = new Date();
     await this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "accounts" WHERE id = ${accountId}::uuid FOR UPDATE`;
-      const account = await tx.account.findUnique({ where: { id: accountId } });
-      if (!account || !isActive(account)) throw new UnauthorizedException();
+      const account = await tx.account.findUnique({
+        where: { id: accountId },
+        include: { employee: true },
+      });
+      if (
+        !account ||
+        !isActive(account) ||
+        (account.employeeRef && !account.employee?.active)
+      )
+        throw new UnauthorizedException();
       await tx.appSession.deleteMany({
         where: {
           OR: [

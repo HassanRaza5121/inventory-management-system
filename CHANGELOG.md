@@ -8,3 +8,5 @@
 - Added application builds, lint, type checks, migration checks and PostgreSQL integration tests to CI.
 
 - Added Microsoft Entra ID sign-in, session revocation, audited account administration and operator-managed emergency access.
+
+- Added organizational units, employees, locations, vendors, item classifications and definitions, and transactional employee CSV imports.

@@ -36,3 +36,9 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **AUTH-02** — Logout, role change and deactivation invalidate active sessions. Expired sessions and sign-in by Leaving or Left accounts are denied. This implements the session side of **HR-01**. Inventory clearance follows in Phase 8.
 - **SEC-01 foundation** — Staff see their own account and cannot list or mutate administrative records. The API checks the administrator role and requires same-origin writes. Asset-level authorization is exercised when assets arrive.
 - **AUD-01 extension** — Provisioning, sign-in, sign-out and access changes append audit events. Role and status history records before and after values without storing credentials.
+
+## Phase 4 evidence
+
+- **ORG-01 foundation** — Organization and location hierarchies require valid active parents. Archiving preserves codes and parent links. The integration tests reject children under archived locations and reporting cycles. The movement side of ORG-01 will be exercised when assets and stock are implemented.
+- **IMP-01 employee import** — The integration tests cover row errors, duplicate employee references, invalid managers or teams, changes after preview, actor and file binding, stale previews, and concurrent retry of the same batch. Reimports preserve account roles and disabled state.
+- **SEC-01 and AUD-01 extensions** — Catalog reads are role-scoped, license category and item searches exclude restricted records, and only super admins can view the directory or make changes. Successful catalog, employee and import writes append audit events.
