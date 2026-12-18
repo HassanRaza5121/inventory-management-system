@@ -102,3 +102,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 14 evidence
 
 - **LBL-01** — Stores generates local Code 128 labels, and the same label can be entered or scanned. Lookup rechecks role or active employee custody. The API tests verify both layouts and deny restricted and cross-employee lookup.
+
+## Phase 15 evidence
+
+- **CNT-01** — The counter receives the scope and observations only, and ordinary inventory data routes are restricted during an open count. Reject duplicate scans, stale approval and counter approval. An independent Executive can post stock adjustments and flag missing assets once. Wrong-location or unexpected records remain visible for follow-up.

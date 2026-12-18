@@ -27,6 +27,7 @@ export type AccountView = Prisma.AccountGetPayload<{
 export type AuthRequest = RequestWithId & {
   sessionAccount?: AccountView;
   sessionHash?: string;
+  blindCounting?: boolean;
 };
 
 export function isActive(
@@ -56,6 +57,18 @@ export async function findSessionAccount(
   return session?.account ?? null;
 }
 
+export async function isBlindCounter(
+  db: Prisma.TransactionClient,
+  accountId: string,
+): Promise<boolean> {
+  return Boolean(
+    await db.inventoryCount.findFirst({
+      where: { counterId: accountId, state: "OPEN" },
+      select: { id: true },
+    }),
+  );
+}
+
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
@@ -70,6 +83,15 @@ export class SessionGuard implements CanActivate {
     const hash = tokenHash(token);
     const account = await findSessionAccount(this.database, hash);
     if (!account) throw new UnauthorizedException();
+    const blindCounting = await isBlindCounter(this.database, account.id);
+    if (
+      blindCounting &&
+      request.path !== "/api/auth/session" &&
+      !/^\/api\/counts(?:\/|$)/.test(request.path)
+    ) {
+      throw new ForbiddenException();
+    }
+    request.blindCounting = blindCounting;
     request.sessionAccount = account;
     request.sessionHash = hash;
     return true;

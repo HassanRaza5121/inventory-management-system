@@ -69,6 +69,8 @@ model Account {
 
   licenses SoftwareLicense[]
 
+  inventoryCounts InventoryCount[]
+
   @@unique([tenantId, objectId])
   @@map("accounts")
 }
@@ -929,4 +931,61 @@ model LicenseExitTask {
   @@unique([caseId, grantId])
   @@index([grantId])
   @@map("license_exit_tasks")
+}
+
+enum InventoryCountState {
+  OPEN
+  SUBMITTED
+  APPROVED
+  RECOUNTED
+  CANCELLED
+}
+
+model InventoryCount {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  counterId     String              @map("counter_id") @db.Uuid
+  proposedBy    String              @map("proposed_by") @db.Uuid
+  reviewedBy    String?             @map("reviewed_by") @db.Uuid
+  locationCode  String              @map("location_code") @db.VarChar(32)
+  categoryCode  String?             @map("category_code") @db.VarChar(32)
+  spotCheck     Boolean             @default(false) @map("spot_check")
+  locationCodes String[]            @map("location_codes") @db.VarChar(32)
+  state         InventoryCountState @default(OPEN)
+  snapshot      Json
+  fingerprint   String              @db.Char(64)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  submittedAt   DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt    DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote    String?             @map("review_note") @db.VarChar(300)
+  previousId    String?             @unique @map("previous_id") @db.Uuid
+  posted        Json?
+  counter       Account             @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  previous      InventoryCount?     @relation("InventoryRecount", fields: [previousId], references: [id], onDelete: Restrict)
+  next          InventoryCount?     @relation("InventoryRecount")
+  observations  CountObservation[]
+
+  @@index([counterId, state])
+  @@index([state, id])
+  @@map("inventory_counts")
+}
+
+enum ObservationKind {
+  ASSET
+  STOCK
+}
+
+model CountObservation {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  countId      String          @map("count_id") @db.Uuid
+  key          String          @db.VarChar(105)
+  kind         ObservationKind
+  code         String          @db.VarChar(96)
+  locationCode String          @map("location_code") @db.VarChar(32)
+  quantity     Decimal?        @db.Decimal(18, 3)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  count        InventoryCount  @relation(fields: [countId], references: [id], onDelete: Restrict)
+
+  @@unique([countId, key])
+  @@index([countId, id])
+  @@map("count_observations")
 }

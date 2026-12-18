@@ -1278,4 +1278,138 @@ describe("asset custody", () => {
     ).body.toString("latin1");
     expect(sheets).toMatch(/\/Count 2\b/);
   });
+  test("keeps open counts blind and applies independent variances once", async () => {
+    const counter = await person(["STORE_ADMIN", "EXECUTIVE"], "BLIND");
+    const coordinator = await person("IT_HEAD", "COUNTS");
+    const place = code("COUNT-ZONE");
+    const itemCode = code("PEN");
+    await database.location.create({
+      data: {
+        code: place,
+        name: "Synthetic count zone",
+        kind: "ROOM",
+        parentCode: code("F1"),
+      },
+    });
+    const found = await register({ locationCode: place });
+    const absent = await register({ locationCode: place });
+    const receive = (quantity) =>
+      api("post", "/api/stock/movements")
+        .send({
+          requestKey: randomUUID(),
+          kind: "RECEIPT",
+          itemCode,
+          unit: "each",
+          toCode: place,
+          quantity,
+          reference: "Count fixture stock",
+        })
+        .expect(201);
+    await receive("10");
+    const open = () =>
+      api("post", "/api/counts", coordinator)
+        .send({
+          counterRef: counter.ref,
+          locationCode: place,
+          spotCheck: false,
+        })
+        .expect(201);
+    const count = (await open()).body;
+    const url = `/api/counts/${count.id}`;
+    const own = (await api("get", url, counter).expect(200)).body;
+    expect(own).toMatchObject({ state: "OPEN", observations: [] });
+    expect(JSON.stringify(own)).not.toContain(absent.tag);
+    expect(own).not.toHaveProperty("snapshot");
+    expect(own).not.toHaveProperty("findings");
+    expect(
+      (await api("get", "/api/auth/session", counter).expect(200)).body
+        .blindCounting,
+    ).toBe(true);
+    await api("get", "/api/assets", counter).expect(403);
+    await api("get", "/api/stock/positions", counter).expect(403);
+    await api("get", "/api/labels/lookup", counter)
+      .query({ code: found.tag })
+      .expect(403);
+    await api("get", "/api/pilot/reports", counter).expect(403);
+    await api("post", "/api/labels/pdf", counter)
+      .send({
+        codes: [found.tag],
+        layout: "single",
+        companyName: "Synthetic Office",
+      })
+      .expect(403);
+    const observe = (input) =>
+      api("post", `${url}/observations`, counter).send({
+        locationCode: place,
+        ...input,
+      });
+    await observe({ kind: "ASSET", code: found.tag }).expect(201);
+    await observe({
+      kind: "ASSET",
+      code: "A:" + found.id.replaceAll("-", ""),
+    }).expect(409);
+    await observe({ kind: "STOCK", code: itemCode, quantity: "8" }).expect(201);
+    expect(
+      (await api("get", url, counter).expect(200)).body.observations[0],
+    ).not.toHaveProperty("key");
+    await api("post", `${url}/submit`, counter).send({}).expect(201);
+    await api("get", "/api/assets", counter).expect(200);
+    const reviewed = (await api("get", url, executive).expect(200)).body;
+    expect(reviewed.findings.assets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: found.id, result: "FOUND" }),
+        expect.objectContaining({ id: absent.id, result: "MISSING" }),
+      ]),
+    );
+    expect(reviewed.findings.stock).toEqual([
+      expect.objectContaining({ itemCode, variance: "-2" }),
+    ]);
+    const decision = (actor) =>
+      api("post", `${url}/review`, actor).send({
+        action: "approve",
+        reason: "Synthetic count review",
+      });
+    await decision(counter).expect(403);
+    const repeated = await Promise.all([
+      decision(executive).expect(201),
+      decision(executive).expect(201),
+    ]);
+    expect(repeated[0].body.posted).toEqual(repeated[1].body.posted);
+    expect(repeated[0].body.posted).toMatchObject({
+      incidentIds: [expect.any(String)],
+      movementIds: [expect.any(String)],
+    });
+    expect(
+      (await database.asset.findUnique({ where: { id: absent.id } })).status,
+    ).toBe("MISSING");
+    expect(
+      (
+        await database.stockPosition.findUnique({
+          where: { itemCode_locationCode: { itemCode, locationCode: place } },
+        })
+      ).onHand.toString(),
+    ).toBe("8");
+
+    const stale = (await open()).body;
+    await api("post", `/api/counts/${stale.id}/submit`, counter)
+      .send({})
+      .expect(201);
+    await receive("1");
+    await api("post", `/api/counts/${stale.id}/review`, executive)
+      .send({ action: "approve", reason: "Synthetic stale review" })
+      .expect(409);
+    const next = (
+      await api("post", `/api/counts/${stale.id}/review`, executive)
+        .send({
+          action: "recount",
+          reason: "Stock moved after cutoff",
+          counterRef: counter.ref,
+        })
+        .expect(201)
+    ).body;
+    expect(next).toMatchObject({ state: "OPEN", previousId: stale.id });
+    await api("post", `/api/counts/${next.id}/review`, executive)
+      .send({ action: "cancel", reason: "Synthetic rehearsal complete" })
+      .expect(201);
+  });
 });
