@@ -41,6 +41,8 @@ export function handoverPdf(record: Receipt): Promise<Buffer> {
       field("Acknowledgment delegate", record.delegateRef);
     if (record.transferredAt)
       field("Custody transferred (UTC)", record.transferredAt.toISOString());
+    if (record.dispositionAt)
+      field("Custody discharged (UTC)", record.dispositionAt.toISOString());
     if (record.returnedAt) {
       field("Returned at (UTC)", record.returnedAt.toISOString());
       field(

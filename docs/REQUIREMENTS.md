@@ -69,3 +69,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **AST-02 Phase 8** — A transfer closes the outgoing handover and opens the successor in one transaction. Employee and delegate handovers and signed PDFs are scoped to their recipient.
 - **HR-01 Phase 8** — Department-scoped HR starts clearance and app sessions are revoked. An open employee or delegate handover, or pending required IT access removal, prevents confirmation.
+
+## Phase 9 evidence
+
+- **MNT-01** — A fault holds the asset. IT records inspection, repair custody, vendor, cost and release. Staff see their reported incident and authorized attachment. The integration test confirms that an additional issue and unauthorized release are denied.
+- **AST-03** — IT records missing, recovery, and proposals. An independent executive approves or rejects with reasons and audit evidence. A finalized loss discharges outstanding custody and permits HR clearance once the other obligations are resolved.

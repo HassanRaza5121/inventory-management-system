@@ -56,3 +56,9 @@
 - Added private signed PDF attachments with bounded uploads, duplicate detection and audited access.
 - Added explicit HR department coverage and independent IT access confirmation. Starting clearance revokes application access. Outstanding employee or delegate custody blocks closure until resolved.
 - Verified both production builds, 47 automated tests, clean and repeat migrations, and schema drift. An upgrade from Phase 7 preserved an open handover and an audit record. Chromium confirmed departmental transfer, PDF attachment, session revocation, physical return, IT confirmation and HR clearance.
+
+## Phase 9 — Asset maintenance and disposition
+
+- Added scoped employee fault reports with an optional photo, IT inspection and repair, traceable physical custody and release.
+- Added missing asset investigation, recovery and independently approved dispositions. Finalized losses discharge custody and can unblock employee clearance.
+- Verified both production builds, 49 automated tests, clean and repeat migrations, and Prisma drift. A Phase 8 upgrade preserved an open handover. Chromium verified employee fault reporting through vendor repair and independent write-off, including incident history.

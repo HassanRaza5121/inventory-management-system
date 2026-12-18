@@ -51,6 +51,8 @@ export interface Asset {
 
 export interface Handover {
   id: string;
+  assetId: string;
+  dispositionAt: string | null;
   employeeRef: string | null;
   departmentCode: string | null;
   custodyLocationCode: string | null;

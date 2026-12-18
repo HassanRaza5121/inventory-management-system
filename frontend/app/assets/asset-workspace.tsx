@@ -111,6 +111,9 @@ function HandoverCard({
   canWrite?: boolean;
   onResponse?: (message: string) => void;
 }) {
+  const closed = Boolean(
+    record.returnedAt || record.transferredAt || record.dispositionAt,
+  );
   const label =
     record.response === "ACKNOWLEDGED"
       ? "Acknowledged"
@@ -132,7 +135,9 @@ function HandoverCard({
             ? "Returned"
             : record.transferredAt
               ? "Transferred"
-              : "Open"}
+              : record.dispositionAt
+                ? "Discharged"
+                : "Open"}
         </span>
       </div>
       <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -205,12 +210,9 @@ function HandoverCard({
           {record.responseReason}
         </p>
       )}
-      {own &&
-        !record.response &&
-        !record.returnedAt &&
-        !record.transferredAt && (
-          <ResponseForm record={record} onSave={onResponse} />
-        )}
+      {own && !record.response && !closed && (
+        <ResponseForm record={record} onSave={onResponse} />
+      )}
       <a
         href={`/api/assets/handovers/${record.id}/receipt`}
         className="mt-3 inline-block text-sm font-semibold underline underline-offset-4"
@@ -218,6 +220,14 @@ function HandoverCard({
       >
         Download handover PDF
       </a>
+      {own && !closed && (
+        <Link
+          className="ml-4 text-sm font-semibold underline underline-offset-4"
+          href={`/maintenance?report=own&asset=${encodeURIComponent(record.assetId)}&tag=${encodeURIComponent(record.asset.tag)}`}
+        >
+          Report a fault
+        </Link>
+      )}
       {record.evidence.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm">
           {record.evidence.map((entry) => (
@@ -232,10 +242,9 @@ function HandoverCard({
           ))}
         </ul>
       )}
-      {record.evidence.length < 3 &&
-        (canWrite || (own && !record.returnedAt && !record.transferredAt)) && (
-          <EvidenceForm record={record} onSave={onResponse} />
-        )}
+      {record.evidence.length < 3 && (canWrite || (own && !closed)) && (
+        <EvidenceForm record={record} onSave={onResponse} />
+      )}
     </li>
   );
 }
@@ -334,7 +343,8 @@ function AssetDetails({
   const history = state?.data?.history;
   const current = !cursor
     ? history?.items.find(
-        (record) => !record.returnedAt && !record.transferredAt,
+        (record) =>
+          !record.returnedAt && !record.transferredAt && !record.dispositionAt,
       )
     : undefined;
 
@@ -433,8 +443,16 @@ function AssetDetails({
       )}
       {asset?.status === "UNDER_MAINTENANCE" && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          This asset is unavailable for issue while it awaits inspection.
+          This asset is unavailable for issue while it is under maintenance.
         </p>
+      )}
+      {asset && (
+        <Link
+          className="text-sm font-semibold underline underline-offset-4"
+          href={`/maintenance?asset=${encodeURIComponent(asset.id)}&tag=${encodeURIComponent(asset.tag)}`}
+        >
+          View asset maintenance
+        </Link>
       )}
       {history && (
         <>

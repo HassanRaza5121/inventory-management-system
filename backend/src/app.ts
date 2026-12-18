@@ -29,6 +29,8 @@ import { EmployeeService } from "./catalog/employee.service";
 import { EmployeeImportService } from "./catalog/employee-import.service";
 import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
+import { MaintenanceController } from "./maintenance/maintenance.controller";
+import { MaintenanceService } from "./maintenance/maintenance.service";
 import { HealthController } from "./health/health.controller";
 import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
@@ -49,6 +51,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     StockController,
     PurchasingController,
     ClearanceController,
+    MaintenanceController,
   ],
   providers: [
     DatabaseService,
@@ -66,6 +69,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     StockSettingsService,
     PurchasingService,
     ClearanceService,
+    MaintenanceService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

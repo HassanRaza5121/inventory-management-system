@@ -9,7 +9,7 @@ import { AuditService } from "../audit/audit.service";
 import { AuthRequest } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
 import { canReviewAssets, checkActor, protectReferences } from "./asset-access";
-import { ownHandover } from "./asset-read.service";
+import { openCustody, ownHandover } from "./asset-read.service";
 
 export const maxEvidenceBytes = 2 * 1024 * 1024;
 
@@ -50,8 +50,7 @@ export class HandoverEvidenceService {
             ? {}
             : {
                 ...ownHandover(actor.employeeRef),
-                transferredAt: null,
-                returnedAt: null,
+                ...openCustody,
               }),
         },
         select: { id: true },

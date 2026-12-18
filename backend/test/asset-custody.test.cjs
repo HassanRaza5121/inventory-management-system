@@ -41,7 +41,7 @@ describe("asset custody", () => {
         displayName: label,
         tenantId,
         objectId: randomUUID(),
-        roles: [role],
+        roles: Array.isArray(role) ? role : [role],
       },
     });
     const token = newToken();
@@ -668,5 +668,191 @@ describe("asset custody", () => {
         where: { entityId: record.id, entityType: "clearance-case" },
       }),
     ).toBe(3);
+  });
+  test("holds a faulty asset through vendor repair and permits only authorized release", async () => {
+    const tech = await person("IT_HEAD", "REPAIRTECH");
+    const reporter = await person("EMPLOYEE", "REPORTER");
+    const other = await person("EMPLOYEE", "OBSERVER");
+    const vendorCode = code("REPAIR");
+    await database.vendor.create({
+      data: { code: vendorCode, name: "Synthetic workshop" },
+    });
+    const asset = await register();
+    const handover = (await issue(asset, reporter).expect(201)).body;
+    const report = (actor) =>
+      api("post", "/api/maintenance", actor).send({
+        assetId: asset.id,
+        kind: "FAULT",
+        description: "Synthetic display fault",
+      });
+    await report(other).expect(404);
+    const incident = (await report(reporter).expect(201)).body;
+    const step = (action, actor = tech, options = {}) =>
+      api("post", `/api/maintenance/${incident.id}/action`, actor).send({
+        action,
+        notes: "Synthetic repair workflow",
+        ...options,
+      });
+    await report(reporter).expect(409);
+    await issue(
+      await database.asset.findUnique({ where: { id: asset.id } }),
+      other,
+    ).expect(409);
+    await accept(handover.id).expect(409);
+    await step("inspect", reporter, { locationCode: office }).expect(403);
+    await step("release", tech, {
+      locationCode: office,
+      condition: "GOOD",
+      destination: "holder",
+    }).expect(409);
+    const photo = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+4uZ0AAAAASUVORK5CYII=",
+      "base64",
+    );
+    const photoPath = `/api/maintenance/${incident.id}/photo`;
+    await api("post", photoPath, reporter)
+      .attach("file", Buffer.from("invalid"), {
+        filename: "fault.png",
+        contentType: "image/png",
+      })
+      .expect(400);
+    await api("post", photoPath, reporter)
+      .attach("file", photo, {
+        filename: "fault.png",
+        contentType: "image/png",
+      })
+      .expect(201);
+    await api("get", photoPath, other).expect(404);
+    await api("get", photoPath, tech)
+      .expect("Content-Disposition", /attachment/)
+      .expect(200);
+    await step("inspect", tech, { locationCode: spare }).expect(201);
+    await step("repair", tech, { locationCode: spare, vendorCode }).expect(201);
+    await step("repaired", tech).expect(400);
+    await step("repaired", tech, { repairCost: "150.50" }).expect(201);
+    const employeeRecords = await api(
+      "get",
+      "/api/maintenance",
+      reporter,
+    ).expect(200);
+    expect(employeeRecords.body.items[0]).not.toHaveProperty("repairCost");
+    await step("release", executive, {
+      locationCode: office,
+      condition: "GOOD",
+      destination: "holder",
+    }).expect(403);
+    await step("release", tech, {
+      locationCode: office,
+      condition: "GOOD",
+      destination: "holder",
+    }).expect(201);
+    expect(
+      await database.asset.findUnique({ where: { id: asset.id } }),
+    ).toMatchObject({ status: "ASSIGNED", physicalLocationCode: office });
+    const history = await api(
+      "get",
+      `/api/maintenance/${incident.id}/history`,
+      executive,
+    ).expect(200);
+    expect(history.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: "asset.incident_repaired",
+          details: expect.objectContaining({ repairCost: "150.50" }),
+        }),
+        expect.objectContaining({
+          action: "asset.incident_release",
+          actor: "REPAIRTECH",
+        }),
+      ]),
+    );
+    await accept(handover.id).expect(201);
+  });
+
+  test("records recovery and discharges clearance only after independently approved loss", async () => {
+    const tech = await person(["IT_HEAD", "EXECUTIVE"], "LOSSLEAD");
+    const staff = await person("EMPLOYEE", "LOSSSTAFF");
+    const hr = await person("HR", "LOSSHR");
+    const departmentCode = code("LOSS");
+    await database.orgUnit.create({
+      data: {
+        code: departmentCode,
+        name: "Synthetic loss department",
+        kind: "DEPARTMENT",
+      },
+    });
+    await database.employee.update({
+      where: { employeeRef: staff.ref },
+      data: { orgUnitCode: departmentCode },
+    });
+    await api("post", "/api/clearance/coverage", administrator)
+      .send({ employeeRef: hr.ref, departmentCode, active: true })
+      .expect(201);
+    const asset = await register();
+    const handover = (await issue(asset, staff).expect(201)).body;
+    const clearance = (
+      await api("post", "/api/clearance", hr)
+        .send({ employeeRef: staff.ref, accessRequired: false })
+        .expect(201)
+    ).body;
+    const close = () =>
+      api("post", `/api/clearance/${clearance.id}/close`, hr).send({});
+    const report = () =>
+      api("post", "/api/maintenance", tech).send({
+        assetId: asset.id,
+        kind: "MISSING",
+        description: "Synthetic missing asset",
+      });
+    const incident = (await report().expect(201)).body;
+    const step = (action, actor = tech, options = {}) =>
+      api("post", `/api/maintenance/${incident.id}/action`, actor).send({
+        action,
+        notes: "Synthetic loss resolution",
+        ...options,
+      });
+    const propose = () =>
+      step("propose", tech, {
+        disposition: "LOSS",
+        evidenceRef: "IT-CASE/CHECK-01",
+      });
+    await close().expect(409);
+    await propose().expect(201);
+    await step("approve").expect(403);
+    await step("reject", executive).expect(201);
+    await step("recover", tech, { locationCode: office }).expect(201);
+    await close().expect(409);
+    await step("missing").expect(201);
+    await propose().expect(201);
+    await close().expect(409);
+    const decisions = await Promise.all([
+      step("approve", executive),
+      step("approve", executive),
+    ]);
+    expect(decisions.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(
+      await database.asset.findUnique({ where: { id: asset.id } }),
+    ).toMatchObject({ status: "LOST" });
+    expect(
+      await database.assetAssignment.findUnique({ where: { id: handover.id } }),
+    ).toMatchObject({
+      returnedAt: null,
+      dispositionAt: expect.any(Date),
+      dispositionId: incident.id,
+    });
+    await close().expect(201);
+    const history = (
+      await api(
+        "get",
+        `/api/maintenance/${incident.id}/history`,
+        executive,
+      ).expect(200)
+    ).body;
+    expect(history.map((event) => event.action)).toEqual(
+      expect.arrayContaining([
+        "asset.incident_reject",
+        "asset.incident_recover",
+        "asset.incident_approve",
+      ]),
+    );
   });
 });
