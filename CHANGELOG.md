@@ -22,3 +22,5 @@
 - Added fault reporting, repair custody, inspection release, missing asset recovery and independently approved loss, retirement and write-off.
 
 - Added opening inventory CSV imports, independent reconciliation, inventory summary reports, and the pilot staff and recovery guide.
+
+- Added configurable supplier quotation comparison, independently reviewed sourcing exceptions, sample evaluation and scoped PDF evidence.

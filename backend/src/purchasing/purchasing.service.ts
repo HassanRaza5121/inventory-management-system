@@ -39,6 +39,9 @@ import {
   TermsInput,
 } from "./dto";
 
+import { cost, lockPurchasing, shortfall } from "./purchasing-rules";
+import { selectQuote } from "../sourcing/sourcing-rules";
+
 type Tx = Prisma.TransactionClient;
 const readers: AppRole[] = [
   "STORE_ADMIN",
@@ -56,6 +59,7 @@ const requestFields = {
   locationCode: true,
   kind: true,
   quantity: true,
+  minimumQuotes: true,
   fulfilled: true,
   purpose: true,
   needBy: true,
@@ -103,12 +107,6 @@ function matchReplay(
 ): void {
   if (row.payloadHash !== hash || actorId !== ownerId)
     throw new ConflictException();
-}
-function cost(quantity: Prisma.Decimal, price: Prisma.Decimal): Prisma.Decimal {
-  const mills = BigInt(quantity.toFixed(3).replace(".", ""));
-  const cents = BigInt(price.toFixed(2).replace(".", ""));
-  const rounded = ((mills * cents + 500n) / 1000n).toString().padStart(3, "0");
-  return new Prisma.Decimal(`${rounded.slice(0, -2)}.${rounded.slice(-2)}`);
 }
 
 @Injectable()
@@ -258,6 +256,9 @@ export class PurchasingService {
       });
       if (!staff?.active || !staff.orgUnit?.active)
         throw new ConflictException();
+      const policy = await tx.sourcingPolicy.findUniqueOrThrow({
+        where: { id: 1 },
+      });
       const row = await tx.supplyRequest.create({
         data: {
           employeeRef: actor.employeeRef,
@@ -267,6 +268,7 @@ export class PurchasingService {
           locationCode: input.locationCode,
           kind: item.kind,
           quantity,
+          minimumQuotes: policy.minimumQuotes,
           purpose,
           needBy,
           requestKey,
@@ -283,7 +285,7 @@ export class PurchasingService {
     const actor = context.sessionAccount;
     if (!actor || !has(actor, readers)) throw new ForbiddenException();
     const row = await this.request(this.db, id);
-    return { ...(await this.shortfall(this.db, row)), requestId: id };
+    return { ...(await shortfall(this.db, row)), requestId: id };
   }
 
   async propose(id: string, input: TermsInput, context: AuthRequest) {
@@ -292,21 +294,47 @@ export class PurchasingService {
       await lockStockItem(tx, row.itemCode);
       await this.validateReferences(tx, row);
       await this.activeRequester(tx, row);
-      const vendor = await tx.vendor.findFirst({
-        where: { code: input.vendorCode, active: true },
-      });
-      if (!vendor) throw new ConflictException();
-      const unitPrice = new Prisma.Decimal(input.unitPrice);
-      const { shortage, onHand } = await this.shortfall(tx, row);
-      const total = cost(shortage, unitPrice);
-      if (unitPrice.lte(0) || total.lte(0)) throw new BadRequestException();
+      const { shortage, onHand } = await shortfall(tx, row);
       const current = await tx.purchaseOrder.findUnique({
         where: { requestId: row.id },
       });
       if (current && !["PENDING", "REJECTED"].includes(current.state))
         throw new ConflictException();
+
+      let quote: Awaited<ReturnType<typeof selectQuote>> | null = null;
+      if (row.minimumQuotes > 0) {
+        if (!input.quoteId || input.vendorCode || input.unitPrice)
+          throw new BadRequestException();
+        quote = await selectQuote(
+          tx,
+          row,
+          input.quoteId,
+          input.selectionReason?.trim(),
+        );
+      } else if (
+        !input.vendorCode ||
+        !input.unitPrice ||
+        input.quoteId ||
+        input.selectionReason
+      ) {
+        throw new BadRequestException();
+      }
+
+      const vendor = await tx.vendor.findFirst({
+        where: { code: quote?.vendorCode ?? input.vendorCode, active: true },
+        select: { code: true },
+      });
+      if (!vendor) throw new ConflictException();
+      const unitPrice =
+        quote?.unitPrice ?? new Prisma.Decimal(input.unitPrice!);
+      const total = cost(shortage, unitPrice);
+      if (unitPrice.lte(0) || total.lte(0) || total.gt("9999999999999999.99"))
+        throw new BadRequestException();
       const rowData = {
         vendorCode: vendor.code,
+        quoteId: quote?.id ?? null,
+        quoteVersion: quote?.version ?? null,
+        selectionReason: quote ? (input.selectionReason?.trim() ?? null) : null,
         proposedBy: actor.id,
         quantity: shortage,
         unitPrice,
@@ -328,6 +356,13 @@ export class PurchasingService {
         unitPrice: unitPrice.toString(),
         total: total.toString(),
         currency: "PKR",
+        ...(quote
+          ? {
+              quoteId: quote.id,
+              quoteVersion: quote.version,
+              selectionReason: rowData.selectionReason,
+            }
+          : {}),
       });
       return publicOrder(order, actor);
     });
@@ -761,39 +796,22 @@ export class PurchasingService {
       }))
     )
       throw new ConflictException();
-    if (!(await this.shortfall(tx, row)).shortage.eq(order.quantity))
+    if (row.minimumQuotes > 0) {
+      if (!order.quoteId) throw new ConflictException();
+      const quote = await selectQuote(
+        tx,
+        row,
+        order.quoteId,
+        order.selectionReason ?? undefined,
+      );
+      if (
+        quote.version !== order.quoteVersion ||
+        !quote.unitPrice.eq(order.unitPrice)
+      )
+        throw new ConflictException();
+    }
+    if (!(await shortfall(tx, row)).shortage.eq(order.quantity))
       throw new ConflictException();
-  }
-
-  private async shortfall(tx: Tx, request: SupplyRequest) {
-    const remaining = request.quantity.minus(request.fulfilled);
-    const onHand =
-      request.kind === "ASSET"
-        ? new Prisma.Decimal(
-            await tx.asset.count({
-              where: {
-                itemCode: request.itemCode,
-                physicalLocationCode: request.locationCode,
-                status: "IN_STOCK",
-              },
-            }),
-          )
-        : ((
-            await tx.stockPosition.findUnique({
-              where: {
-                itemCode_locationCode: {
-                  itemCode: request.itemCode,
-                  locationCode: request.locationCode,
-                },
-              },
-              select: { onHand: true },
-            })
-          )?.onHand ?? new Prisma.Decimal(0));
-    return {
-      remaining,
-      onHand,
-      shortage: Prisma.Decimal.max(remaining.minus(onHand), 0),
-    };
   }
 
   private async order(tx: Tx, id: string) {
@@ -824,7 +842,7 @@ export class PurchasingService {
       return await this.db.$transaction(
         async (tx) => {
           // Phase 7 serializes purchasing operations before taking the shared catalog and stock locks.
-          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(867433, 1)`;
+          await lockPurchasing(tx);
           const actor = await findSessionAccount(tx, hash);
           if (!actor) throw new UnauthorizedException();
           if (roles.length && !has(actor, roles))
