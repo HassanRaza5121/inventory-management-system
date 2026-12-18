@@ -1,0 +1,495 @@
+const { randomUUID } = require("node:crypto");
+const {
+  beforeAll,
+  afterAll,
+  describe,
+  expect,
+  test,
+} = require("@jest/globals");
+const request = require("supertest");
+const { createApp } = require("../dist/app");
+const { readEnvironment } = require("../dist/config/environment");
+const { DatabaseService } = require("../dist/database/database.service");
+const { newToken, tokenHash } = require("../dist/auth/tokens");
+
+const origin = "https://inventory.example";
+const suffix = randomUUID().slice(0, 6).toUpperCase();
+const code = (name) => `${name}-${suffix}`;
+const group = code("IT");
+const category = code("LAP");
+const laptop = code("LAPTOP");
+const spare = code("SPARE");
+const office = code("OFFICE");
+const stagedRoom = code("STAGED");
+const tenantId = randomUUID();
+
+describe("asset custody", () => {
+  let app;
+  let database;
+  let store;
+  let secondStore;
+  let employee;
+  let colleague;
+  let executive;
+  let administrator;
+
+  async function person(role, label) {
+    const employeeRef = code(label);
+    const actor = await database.account.create({
+      data: {
+        employee: { create: { employeeRef, displayName: label } },
+        displayName: label,
+        tenantId,
+        objectId: randomUUID(),
+        roles: [role],
+      },
+    });
+    const token = newToken();
+    await database.appSession.create({
+      data: {
+        accountId: actor.id,
+        tokenHash: tokenHash(token),
+        expiresAt: new Date(Date.now() + 1_800_000),
+      },
+    });
+    return { token, id: actor.id, ref: employeeRef };
+  }
+
+  function api(method, path, actor = store, source = origin) {
+    const call = request(app.getHttpServer())
+      [method](path)
+      .set("Origin", source);
+    return actor
+      ? call.set("Cookie", `__Host-inventory-session=${actor.token}`)
+      : call;
+  }
+
+  function registration(patch = {}) {
+    return {
+      requestKey: randomUUID(),
+      itemCode: laptop,
+      locationCode: spare,
+      condition: "GOOD",
+      ...patch,
+    };
+  }
+
+  async function register(patch = {}) {
+    const result = await api("post", "/api/assets")
+      .send(registration(patch))
+      .expect(201);
+    return result.body;
+  }
+
+  function issue(
+    asset,
+    assignee = employee,
+    actor = store,
+    locationCode = office,
+  ) {
+    return api("post", `/api/assets/${asset.id}/issue`, actor).send({
+      employeeRef: assignee.ref,
+      expectedVersion: asset.version,
+      locationCode,
+    });
+  }
+
+  function accept(id, condition = "GOOD", locationCode = spare) {
+    return api("post", `/api/assets/handovers/${id}/return`).send({
+      locationCode,
+      condition,
+    });
+  }
+
+  function receipt(id, actor) {
+    return api("get", `/api/assets/handovers/${id}/receipt`, actor)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => callback(null, Buffer.concat(chunks)));
+      });
+  }
+
+  beforeAll(async () => {
+    app = await createApp(
+      readEnvironment({
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+        AUTH_PUBLIC_ORIGIN: origin,
+      }),
+    );
+    await app.init();
+    database = app.get(DatabaseService);
+    store = await person("STORE_ADMIN", "STORE");
+    secondStore = await person("STORE_ADMIN", "STORE2");
+    employee = await person("EMPLOYEE", "EMP");
+    colleague = await person("EMPLOYEE", "OTHER");
+    executive = await person("EXECUTIVE", "EXEC");
+    administrator = await person("SUPER_ADMIN", "ADMIN");
+    await database.itemGroup.create({
+      data: { code: group, name: "Synthetic IT" },
+    });
+    await database.itemCategory.createMany({
+      data: [
+        {
+          code: category,
+          name: "Synthetic laptops",
+          kind: "ASSET",
+          parentCode: group,
+        },
+        {
+          code: code("MON"),
+          name: "Synthetic monitors",
+          kind: "ASSET",
+          parentCode: group,
+        },
+        {
+          code: code("STATIONERY"),
+          name: "Synthetic consumables",
+          kind: "CONSUMABLE",
+          parentCode: group,
+        },
+      ],
+    });
+    await database.itemDefinition.createMany({
+      data: [
+        {
+          code: laptop,
+          name: "Synthetic laptop",
+          baseUnit: "unit",
+          parentCode: category,
+        },
+        {
+          code: code("MONITOR"),
+          name: "Synthetic monitor",
+          baseUnit: "unit",
+          parentCode: code("MON"),
+        },
+        {
+          code: code("PEN"),
+          name: "Synthetic pen",
+          baseUnit: "each",
+          parentCode: code("STATIONERY"),
+        },
+      ],
+    });
+    await database.location.create({
+      data: { code: code("HQ"), name: "Synthetic building", kind: "BUILDING" },
+    });
+    await database.location.create({
+      data: {
+        code: code("F1"),
+        name: "Synthetic floor",
+        kind: "FLOOR",
+        parentCode: code("HQ"),
+      },
+    });
+    await database.location.createMany({
+      data: [
+        {
+          code: spare,
+          name: "Synthetic storage",
+          kind: "ROOM",
+          parentCode: code("F1"),
+        },
+        {
+          code: office,
+          name: "Synthetic office",
+          kind: "AREA",
+          parentCode: code("F1"),
+        },
+        {
+          code: stagedRoom,
+          name: "Synthetic overflow",
+          kind: "ROOM",
+          parentCode: code("F1"),
+        },
+      ],
+    });
+  });
+  afterAll(async () => app?.close());
+
+  test("assigns permanent sequential tags per group and category under concurrent registration", async () => {
+    const [first, second] = await Promise.all([register(), register()]);
+    expect([first.tag, second.tag].sort()).toEqual([
+      `${group}.${category}.000001`,
+      `${group}.${category}.000002`,
+    ]);
+    const monitor = await register({ itemCode: code("MONITOR") });
+    expect(monitor.tag).toBe(`${group}.${code("MON")}.000001`);
+    await expect(
+      database.asset.update({
+        where: { id: first.id },
+        data: { tag: "CHANGED" },
+      }),
+    ).rejects.toThrow();
+    expect(
+      (await database.asset.findUniqueOrThrow({ where: { id: first.id } })).tag,
+    ).toBe(first.tag);
+  });
+
+  test("retries registration safely and finds case-insensitive legacy IDs and serial numbers", async () => {
+    const payload = registration({
+      serial: `Serial-${suffix}`,
+      legacyIdentifier: `Legacy-${suffix}`,
+    });
+    const [result, replay] = await Promise.all([
+      api("post", "/api/assets").send(payload).expect(201),
+      api("post", "/api/assets").send(payload).expect(201),
+    ]);
+    expect(replay.body.id).toBe(result.body.id);
+    expect(replay.body).not.toHaveProperty("registrationHash");
+    expect(
+      await database.auditEvent.count({
+        where: { action: "asset.registered", entityId: result.body.id },
+      }),
+    ).toBe(1);
+    await api("post", "/api/assets")
+      .send({ ...payload, condition: "FAIR" })
+      .expect(409);
+    await api("post", "/api/assets", secondStore).send(payload).expect(409);
+    await api("post", "/api/assets")
+      .send(registration({ serial: payload.serial.toLowerCase() }))
+      .expect(409);
+    await api("post", "/api/assets")
+      .send(
+        registration({
+          legacyIdentifier: payload.legacyIdentifier.toLowerCase(),
+        }),
+      )
+      .expect(409);
+    for (const search of [
+      payload.serial.toLowerCase(),
+      payload.legacyIdentifier.toLowerCase(),
+    ]) {
+      const found = await api("get", "/api/assets")
+        .query({ search })
+        .expect(200);
+      expect(found.body.items.map((asset) => asset.id)).toEqual([
+        result.body.id,
+      ]);
+    }
+  });
+
+  test("limits register, lookup and custody operations by role and origin", async () => {
+    const asset = await register();
+    await api("get", "/api/assets", null).expect(401);
+    await api("get", "/api/assets", employee)
+      .query({ search: asset.tag })
+      .expect(403);
+    await api("get", `/api/assets/${asset.id}`, employee).expect(403);
+    await api("get", "/api/assets/recipients", employee).expect(403);
+    await api("get", "/api/assets", executive).expect(200);
+    await api("get", "/api/assets", administrator).expect(403);
+    await api("post", "/api/assets", executive)
+      .send(registration())
+      .expect(403);
+    await issue(asset, employee, administrator).expect(403);
+    await api("post", "/api/assets", store, "https://other.example")
+      .send(registration())
+      .expect(403);
+    const choices = await api("get", "/api/assets/item-options")
+      .query({ search: code("PEN") })
+      .expect(200);
+    expect(choices.body.items).toEqual([]);
+    await api("post", "/api/assets")
+      .send(registration({ itemCode: code("PEN") }))
+      .expect(409);
+    await api("post", "/api/assets")
+      .send(registration({ locationCode: code("HQ") }))
+      .expect(409);
+  });
+
+  test("serializes concurrent issues and enforces exactly one open holder in PostgreSQL", async () => {
+    const asset = await register();
+    const outcomes = await Promise.all([
+      issue(asset),
+      issue(asset, colleague, secondStore),
+    ]);
+    expect(outcomes.map((result) => result.status).sort()).toEqual([201, 409]);
+    const assignment = outcomes.find((result) => result.status === 201).body;
+    const saved = await database.asset.findUniqueOrThrow({
+      where: { id: asset.id },
+    });
+    expect(saved).toMatchObject({
+      status: "ASSIGNED",
+      version: 1,
+      physicalLocationCode: office,
+    });
+    expect(
+      await database.assetAssignment.count({
+        where: { assetId: asset.id, returnedAt: null },
+      }),
+    ).toBe(1);
+    expect(
+      await database.auditEvent.count({
+        where: { action: "asset.issued", entityId: asset.id },
+      }),
+    ).toBe(1);
+    const data = {
+      assetId: asset.id,
+      custodianName: "Synthetic",
+      issuedById: store.id,
+      issuedByName: "Store",
+      issueCondition: "GOOD",
+      issueLocationCode: office,
+    };
+    await expect(
+      database.assetAssignment.create({
+        data: { ...data, employeeRef: employee.ref },
+      }),
+    ).rejects.toThrow();
+    const another = await register();
+    await expect(
+      database.assetAssignment.create({
+        data: { ...data, assetId: another.id },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      database.assetAssignment.create({
+        data: {
+          ...data,
+          assetId: another.id,
+          employeeRef: employee.ref,
+          custodyLocationCode: office,
+        },
+      }),
+    ).rejects.toThrow();
+    expect(assignment.issueLocationCode).toBe(office);
+  });
+
+  test("restricts acknowledgments, history and PDF to the recipient or authorized reviewer", async () => {
+    const asset = await register({ serial: `Receipt-${suffix}` });
+    const issued = (await issue(asset).expect(201)).body;
+    const employeeList = await api("get", "/api/assets/mine", employee).expect(
+      200,
+    );
+    expect(
+      employeeList.body.items.find((row) => row.id === issued.id).asset.tag,
+    ).toBe(asset.tag);
+    const colleaguesList = await api(
+      "get",
+      "/api/assets/mine",
+      colleague,
+    ).expect(200);
+    expect(colleaguesList.body.items.some((row) => row.id === issued.id)).toBe(
+      false,
+    );
+    await api("get", "/api/assets/mine", colleague)
+      .query({ after: issued.id })
+      .expect(404);
+    await receipt(issued.id, colleague).expect(404);
+    await api("post", `/api/assets/handovers/${issued.id}/response`, store)
+      .send({ response: "ACKNOWLEDGED" })
+      .expect(404);
+    await api(
+      "post",
+      `/api/assets/handovers/${issued.id}/response`,
+      employee,
+      "https://other.example",
+    )
+      .send({ response: "ACKNOWLEDGED" })
+      .expect(403);
+    await api("post", `/api/assets/handovers/${issued.id}/response`, employee)
+      .send({ response: "ACKNOWLEDGED" })
+      .expect(201);
+    await api("post", `/api/assets/handovers/${issued.id}/response`, employee)
+      .send({ response: "ACKNOWLEDGED" })
+      .expect(409);
+    const pdf = await receipt(issued.id, employee)
+      .expect("Content-Type", /application\/pdf/)
+      .expect("Cache-Control", "no-store")
+      .expect(200);
+    expect(pdf.body.subarray(0, 4).toString()).toBe("%PDF");
+    await receipt(issued.id, executive).expect(200);
+
+    await accept(issued.id, "FAIR").expect(201);
+    const returned = (
+      await api("get", `/api/assets/${asset.id}`, executive).expect(200)
+    ).body;
+    expect(returned.asset).toMatchObject({
+      status: "IN_STOCK",
+      condition: "FAIR",
+      physicalLocationCode: spare,
+      version: 2,
+    });
+    expect(returned.history.items[0]).toMatchObject({
+      id: issued.id,
+      response: "ACKNOWLEDGED",
+      returnCondition: "FAIR",
+    });
+    await issue(asset, colleague).expect(409);
+    const later = (await issue(returned.asset, colleague).expect(201)).body;
+    await accept(issued.id).expect(409);
+    const oldView = await api("get", "/api/assets/mine", employee).expect(200);
+    const ownAssignment = oldView.body.items.find(
+      (row) => row.id === issued.id,
+    );
+    expect(ownAssignment).not.toHaveProperty("asset.physicalLocationCode");
+    expect(oldView.body.items.some((row) => row.id === later.id)).toBe(false);
+    await receipt(later.id, employee).expect(404);
+    expect(
+      await database.assetAssignment.count({
+        where: { id: later.id, returnedAt: null },
+      }),
+    ).toBe(1);
+  });
+
+  test("records disputes and prevents a damaged return from becoming available", async () => {
+    const asset = await register();
+    const assignment = (await issue(asset).expect(201)).body;
+    const respond = (input) =>
+      api(
+        "post",
+        `/api/assets/handovers/${assignment.id}/response`,
+        employee,
+      ).send(input);
+    await respond({ response: "DISPUTED" }).expect(400);
+    await respond({
+      response: "DISPUTED",
+      reason: "  Synthetic condition discrepancy  ",
+    }).expect(201);
+    await accept(assignment.id, "DAMAGED").expect(201);
+    const details = (await api("get", `/api/assets/${asset.id}`).expect(200))
+      .body;
+    expect(details.asset).toMatchObject({
+      status: "UNDER_MAINTENANCE",
+      condition: "DAMAGED",
+    });
+    expect(details.history.items[0]).toMatchObject({
+      response: "DISPUTED",
+      responseReason: "Synthetic condition discrepancy",
+      returnCondition: "DAMAGED",
+    });
+    await issue(details.asset).expect(409);
+    await expect(
+      database.asset.update({
+        where: { id: asset.id },
+        data: { status: "IN_STOCK" },
+      }),
+    ).rejects.toThrow();
+  });
+
+  test("rejects archived storage and disabled employees without altering stock custody", async () => {
+    const asset = await register({ locationCode: stagedRoom });
+    await api("patch", `/api/catalog/locations/${stagedRoom}`, administrator)
+      .send({ active: false })
+      .expect(200);
+    await api("post", "/api/assets")
+      .send(registration({ locationCode: stagedRoom }))
+      .expect(409);
+    await issue(asset).expect(409);
+    await database.account.update({
+      where: { id: colleague.id },
+      data: { enabled: false },
+    });
+    const another = await register();
+    await issue(another, colleague).expect(409);
+    expect(
+      await database.assetAssignment.count({ where: { assetId: another.id } }),
+    ).toBe(0);
+    expect(
+      await database.asset.findUniqueOrThrow({ where: { id: another.id } }),
+    ).toMatchObject({ status: "IN_STOCK", version: 0 });
+  });
+});

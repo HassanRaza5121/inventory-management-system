@@ -42,18 +42,22 @@ enum EmploymentStatus {
 }
 
 model Account {
-  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  employeeRef      String?          @unique @map("employee_ref") @db.VarChar(64)
-  displayName      String           @map("display_name") @db.VarChar(120)
-  tenantId         String?          @map("tenant_id") @db.Uuid
-  objectId         String?          @map("object_id") @db.Uuid
-  emergencyLogin   String?          @unique @map("emergency_login") @db.VarChar(64)
-  passwordHash     String?          @map("password_hash") @db.VarChar(192)
-  enabled          Boolean          @default(true)
-  employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
-  roles            AppRole[]        @default([EMPLOYEE])
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef      String?           @unique @map("employee_ref") @db.VarChar(64)
+  displayName      String            @map("display_name") @db.VarChar(120)
+  tenantId         String?           @map("tenant_id") @db.Uuid
+  objectId         String?           @map("object_id") @db.Uuid
+  emergencyLogin   String?           @unique @map("emergency_login") @db.VarChar(64)
+  passwordHash     String?           @map("password_hash") @db.VarChar(192)
+  enabled          Boolean           @default(true)
+  employmentStatus EmploymentStatus  @default(ACTIVE) @map("employment_status")
+  roles            AppRole[]         @default([EMPLOYEE])
   sessions         AppSession[]
-  employee         Employee?        @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  registrations    Asset[]           @relation("AssetRegistration")
+  custodyIssues    AssetAssignment[] @relation("CustodyIssuedBy")
+  custodyResponses AssetAssignment[] @relation("CustodyRespondedBy")
+  custodyReturns   AssetAssignment[] @relation("CustodyReturnedBy")
+  employee         Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
   @@unique([tenantId, objectId])
   @@map("accounts")
@@ -101,29 +105,31 @@ enum ItemKind {
 }
 
 model OrgUnit {
-  code       String      @id @db.VarChar(32)
-  name       String      @db.VarChar(120)
-  kind       OrgUnitKind
-  active     Boolean     @default(true)
-  parentCode String?     @map("parent_code") @db.VarChar(32)
-  parent     OrgUnit?    @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
-  children   OrgUnit[]   @relation("OrgHierarchy")
-  employees  Employee[]
+  code         String            @id @db.VarChar(32)
+  name         String            @db.VarChar(120)
+  kind         OrgUnitKind
+  active       Boolean           @default(true)
+  parentCode   String?           @map("parent_code") @db.VarChar(32)
+  parent       OrgUnit?          @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children     OrgUnit[]         @relation("OrgHierarchy")
+  employees    Employee[]
+  assetCustody AssetAssignment[] @relation("DepartmentCustody")
 
   @@index([parentCode])
   @@map("org_units")
 }
 
 model Employee {
-  employeeRef String    @id @map("employee_ref") @db.VarChar(64)
-  displayName String    @map("display_name") @db.VarChar(120)
-  active      Boolean   @default(true)
-  orgUnitCode String?   @map("org_unit_code") @db.VarChar(32)
-  managerRef  String?   @map("manager_ref") @db.VarChar(64)
-  orgUnit     OrgUnit?  @relation(fields: [orgUnitCode], references: [code], onDelete: Restrict)
-  manager     Employee? @relation("Management", fields: [managerRef], references: [employeeRef], onDelete: Restrict)
-  reports     Employee[] @relation("Management")
-  account     Account?
+  employeeRef  String            @id @map("employee_ref") @db.VarChar(64)
+  displayName  String            @map("display_name") @db.VarChar(120)
+  active       Boolean           @default(true)
+  orgUnitCode  String?           @map("org_unit_code") @db.VarChar(32)
+  managerRef   String?           @map("manager_ref") @db.VarChar(64)
+  orgUnit      OrgUnit?          @relation(fields: [orgUnitCode], references: [code], onDelete: Restrict)
+  manager      Employee?         @relation("Management", fields: [managerRef], references: [employeeRef], onDelete: Restrict)
+  reports      Employee[]        @relation("Management")
+  account      Account?
+  assetCustody AssetAssignment[] @relation("EmployeeCustody")
 
   @@index([orgUnitCode])
   @@index([managerRef])
@@ -131,13 +137,17 @@ model Employee {
 }
 
 model Location {
-  code       String       @id @db.VarChar(32)
-  name       String       @db.VarChar(120)
-  kind       LocationKind
-  active     Boolean      @default(true)
-  parentCode String?      @map("parent_code") @db.VarChar(32)
-  parent     Location?    @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
-  children   Location[]   @relation("LocationHierarchy")
+  code           String            @id @db.VarChar(32)
+  name           String            @db.VarChar(120)
+  kind           LocationKind
+  active         Boolean           @default(true)
+  parentCode     String?           @map("parent_code") @db.VarChar(32)
+  parent         Location?         @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children       Location[]        @relation("LocationHierarchy")
+  physicalAssets Asset[]           @relation("AssetPhysicalLocation")
+  assetCustody   AssetAssignment[] @relation("LocationCustody")
+  issuedAssets   AssetAssignment[] @relation("AssetIssueLocation")
+  returnedAssets AssetAssignment[] @relation("AssetReturnLocation")
 
   @@index([parentCode])
   @@map("locations")
@@ -153,22 +163,24 @@ model Vendor {
 }
 
 model ItemGroup {
-  code       String         @id @db.VarChar(32)
-  name       String         @db.VarChar(120)
-  active     Boolean        @default(true)
-  categories ItemCategory[]
+  code             String            @id @db.VarChar(32)
+  name             String            @db.VarChar(120)
+  active           Boolean           @default(true)
+  categories       ItemCategory[]
+  assetTagCounters AssetTagCounter[]
 
   @@map("item_groups")
 }
 
 model ItemCategory {
-  code       String           @id @db.VarChar(32)
-  name       String           @db.VarChar(120)
-  kind       ItemKind
-  active     Boolean          @default(true)
-  parentCode String           @map("group_code") @db.VarChar(32)
-  group      ItemGroup        @relation(fields: [parentCode], references: [code], onDelete: Restrict)
-  items      ItemDefinition[]
+  code             String            @id @db.VarChar(32)
+  name             String            @db.VarChar(120)
+  kind             ItemKind
+  active           Boolean           @default(true)
+  parentCode       String            @map("group_code") @db.VarChar(32)
+  group            ItemGroup         @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+  items            ItemDefinition[]
+  assetTagCounters AssetTagCounter[]
 
   @@index([parentCode])
   @@map("item_categories")
@@ -181,6 +193,7 @@ model ItemDefinition {
   active     Boolean      @default(true)
   parentCode String       @map("category_code") @db.VarChar(32)
   category   ItemCategory @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+  assets     Asset[]
 
   @@index([parentCode])
   @@map("item_definitions")
@@ -194,17 +207,111 @@ model DirectoryRevision {
 }
 
 model EmployeeImport {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tokenHash       String    @unique @map("token_hash") @db.Char(64)
-  actorId         String    @map("actor_id") @db.Uuid
-  fileHash        String    @map("file_hash") @db.Char(64)
-  revision        Int
-  rowCount        Int       @map("row_count")
-  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
-  committedAt     DateTime? @map("committed_at") @db.Timestamptz(3)
-  createdCount    Int?      @map("created_count")
-  updatedCount    Int?      @map("updated_count")
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Char(64)
+  actorId      String    @map("actor_id") @db.Uuid
+  fileHash     String    @map("file_hash") @db.Char(64)
+  revision     Int
+  rowCount     Int       @map("row_count")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  committedAt  DateTime? @map("committed_at") @db.Timestamptz(3)
+  createdCount Int?      @map("created_count")
+  updatedCount Int?      @map("updated_count")
 
   @@index([committedAt, expiresAt])
   @@map("employee_imports")
+}
+
+enum AssetStatus {
+  IN_STOCK
+  ASSIGNED
+  UNDER_MAINTENANCE
+  MISSING
+  LOST
+  RETIRED
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum HandoverResponse {
+  ACKNOWLEDGED
+  DISPUTED
+}
+
+model AssetTagCounter {
+  groupCode    String       @map("group_code") @db.VarChar(32)
+  categoryCode String       @map("category_code") @db.VarChar(32)
+  lastValue    BigInt       @map("last_value")
+  group        ItemGroup    @relation(fields: [groupCode], references: [code], onDelete: Restrict)
+  category     ItemCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+
+  @@id([groupCode, categoryCode])
+  @@index([categoryCode])
+  @@map("asset_tag_counters")
+}
+
+model Asset {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tag                  String            @unique @db.VarChar(96)
+  itemCode             String            @map("item_code") @db.VarChar(32)
+  serial               String?           @db.VarChar(100)
+  legacyIdentifier     String?           @map("legacy_identifier") @db.VarChar(100)
+  condition            AssetCondition
+  status               AssetStatus
+  version              Int               @default(0)
+  physicalLocationCode String            @map("physical_location_code") @db.VarChar(32)
+  registrationKey      String            @unique @map("registration_key") @db.Uuid
+  registrationHash     String            @map("registration_hash") @db.Char(64)
+  registeredById       String            @map("registered_by_id") @db.Uuid
+  registeredAt         DateTime          @default(now()) @map("registered_at") @db.Timestamptz(3)
+  item                 ItemDefinition    @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  physicalLocation     Location          @relation("AssetPhysicalLocation", fields: [physicalLocationCode], references: [code], onDelete: Restrict)
+  registeredBy         Account           @relation("AssetRegistration", fields: [registeredById], references: [id], onDelete: Restrict)
+  assignments          AssetAssignment[]
+
+  @@index([itemCode])
+  @@index([physicalLocationCode])
+  @@index([status, tag])
+  @@map("assets")
+}
+
+model AssetAssignment {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId             String            @map("asset_id") @db.Uuid
+  employeeRef         String?           @map("employee_ref") @db.VarChar(64)
+  departmentCode      String?           @map("department_code") @db.VarChar(32)
+  custodyLocationCode String?           @map("custody_location_code") @db.VarChar(32)
+  custodianName       String            @map("custodian_name") @db.VarChar(120)
+  issuedById          String            @map("issued_by_id") @db.Uuid
+  issuedByName        String            @map("issued_by_name") @db.VarChar(120)
+  issuedAt            DateTime          @default(now()) @map("issued_at") @db.Timestamptz(3)
+  issueCondition      AssetCondition    @map("issue_condition")
+  issueLocationCode   String            @map("issue_location_code") @db.VarChar(32)
+  response            HandoverResponse?
+  responseReason      String?           @map("response_reason") @db.VarChar(500)
+  respondedById       String?           @map("responded_by_id") @db.Uuid
+  respondedAt         DateTime?         @map("responded_at") @db.Timestamptz(3)
+  returnedById        String?           @map("returned_by_id") @db.Uuid
+  returnedByName      String?           @map("returned_by_name") @db.VarChar(120)
+  returnedAt          DateTime?         @map("returned_at") @db.Timestamptz(3)
+  returnCondition     AssetCondition?   @map("return_condition")
+  returnLocationCode  String?           @map("return_location_code") @db.VarChar(32)
+  asset               Asset             @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  employee            Employee?         @relation("EmployeeCustody", fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  department          OrgUnit?          @relation("DepartmentCustody", fields: [departmentCode], references: [code], onDelete: Restrict)
+  custodyLocation     Location?         @relation("LocationCustody", fields: [custodyLocationCode], references: [code], onDelete: Restrict)
+  issueLocation       Location          @relation("AssetIssueLocation", fields: [issueLocationCode], references: [code], onDelete: Restrict)
+  returnLocation      Location?         @relation("AssetReturnLocation", fields: [returnLocationCode], references: [code], onDelete: Restrict)
+  issuedBy            Account           @relation("CustodyIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  respondedBy         Account?          @relation("CustodyRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
+  returnedBy          Account?          @relation("CustodyReturnedBy", fields: [returnedById], references: [id], onDelete: Restrict)
+
+  @@index([assetId, issuedAt, id])
+  @@index([employeeRef, issuedAt, id])
+  @@map("asset_assignments")
 }

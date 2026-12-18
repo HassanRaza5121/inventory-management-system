@@ -32,3 +32,5 @@ For endpoints and test setup, see the [API README](backend/README.md). To pause 
 For staff sign-in and account administration, configure the backend and same-origin routing using the [authentication guide](docs/AUTHENTICATION.md).
 
 The [catalog guide](docs/CATALOG.md) covers organization and location setup, item definitions, staff records and validated employee CSV imports.
+
+The [asset custody guide](docs/ASSET_CUSTODY.md) covers registration, issue, recipient acknowledgment, private receipts and returns.

@@ -27,4 +27,12 @@
 - Added departments, teams, manager relationships, locations, vendors, groups, categories and item definitions with guarded archive and restore.
 - Linked existing staff accounts to a separate directory. Added admin-reviewed CSV preview and transactional import with stale preview protection, retry handling and audit evidence.
 - Verified the locked install, formatting, secret scan, lint, type checks, both builds and all 25 automated tests. Clean migration and drift checks passed. A Phase 3 upgrade preserved a linked account, its roles, disabled status and session reference. Chromium verified department creation and preview and commit of a synthetic staff CSV. The audit reported zero high or critical findings.
-- Catalog and import ownership, company reference data and live migration remain pending. Excel and configurable mappings follow advanced imports. Next milestone is Phase 5 laptop custody and return.
+- Catalog and import ownership, company reference data and live migration remain pending. Excel and configurable mappings follow advanced imports.
+
+## Phase 5 — Asset custody
+
+- Added permanent tagged assets, employee issue, acknowledgment and disputes, protected PDF receipts, and usable or damaged returns.
+- PostgreSQL enforces one open assignment per asset. Custody transitions and audit entries are transactional. Search retains legacy IDs, and staff views are scoped to the recipient.
+- Local checks covered the locked install, lint, type checks, production builds, all 32 automated tests, clean migration, repeat migration and Prisma drift. An upgrade from Phase 4 preserved existing catalog definitions and account roles. Chromium verified the full laptop walkthrough with synthetic sign-in, including a denied receipt download for a different employee.
+- The Prisma PostgreSQL adapter emits a driver deprecation warning during custody reads. Recheck compatibility before a future pg 9 upgrade. The audit gate passed with zero high or critical findings.
+- Transfers and signed attachments follow in Phase 8. Inspection and release actions follow in Phase 9. The next milestone is Phase 6 quantity stock.
