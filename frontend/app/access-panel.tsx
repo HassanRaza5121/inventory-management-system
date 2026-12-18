@@ -16,7 +16,7 @@ const roles = [
 ] as const;
 type Role = (typeof roles)[number];
 
-interface Account {
+export interface Account {
   blindCounting?: boolean;
   id: string;
   displayName: string;
@@ -163,7 +163,7 @@ function AccountRow({
   );
 }
 
-function AdminPanel({
+export function AdminPanel({
   current,
   canProvision,
 }: {
@@ -228,9 +228,9 @@ function AdminPanel({
 
   return (
     <section className="mt-8 space-y-4" aria-labelledby="accounts-heading">
-      <h3 id="accounts-heading" className="text-xl font-semibold">
+      <h2 id="accounts-heading" className="text-xl font-semibold">
         Account administration
-      </h3>
+      </h2>
       {canProvision && (
         <form
           onSubmit={provision}
@@ -607,10 +607,22 @@ export function AccessPanel() {
                 </Link>
               )}
               {account.roles.includes("SUPER_ADMIN") && (
-                <AdminPanel
-                  current={account}
-                  canProvision={Boolean(methods?.entra)}
-                />
+                <Link
+                  href="/admin"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Administration
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["SUPER_ADMIN", "EXECUTIVE"].includes(role),
+              ) && (
+                <Link
+                  href="/audit"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Audit review
+                </Link>
               )}
             </>
           )}

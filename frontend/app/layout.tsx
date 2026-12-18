@@ -12,7 +12,15 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <a
+          href="#main-content"
+          className="sr-only fixed left-4 top-4 z-50 rounded bg-white px-4 py-2 text-emerald-950 underline shadow focus:not-sr-only"
+        >
+          Skip to main content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }

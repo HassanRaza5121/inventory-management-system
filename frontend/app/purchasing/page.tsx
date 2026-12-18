@@ -21,7 +21,11 @@ export default async function PurchasingPage({
       ? { item, location }
       : undefined;
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-6 py-10">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto max-w-5xl space-y-5 px-6 py-10"
+    >
       <Link
         href="/"
         className="text-sm font-semibold underline underline-offset-4"

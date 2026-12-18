@@ -111,3 +111,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 16 evidence
 
 - **RPT-01** — The five reports use database-backed totals and role and relationship filters. Monthly receipts, corrections and approved credits reconcile to recorded landed values. CSV and Excel exports preserve exact values, escape formula-like text and append an export audit event.
+
+## Phase 17 evidence
+
+- **AUD-01 reviewer** — Executive and Super Admin can filter and inspect audit entries. Opening an event records the review. Integration coverage denies other roles and verifies credential-shaped detail redaction.

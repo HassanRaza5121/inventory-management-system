@@ -21,7 +21,11 @@ export default async function MaintenancePage({
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-6 py-12"
+      >
         <h1 className="mb-6 text-3xl font-semibold tracking-tight">
           Asset maintenance
         </h1>

@@ -34,3 +34,5 @@
 - Added blind location and category counts, spot checks, recounts, and independently approved stock adjustments and missing-asset investigations.
 
 - Added scoped dashboards, five inventory reports, and audited CSV and Excel exports.
+
+- Added a dedicated administration workspace, role-scoped audit review, and keyboard navigation improvements.

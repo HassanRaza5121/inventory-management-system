@@ -1526,4 +1526,54 @@ describe("asset custody", () => {
       }),
     ).toBe(2);
   });
+  test("limits audit review, scopes filters and redacts credential-shaped details", async () => {
+    const requestId = randomUUID();
+    const event = await database.auditEvent.create({
+      data: {
+        requestId,
+        actorId: executive.id,
+        entityType: "synthetic-fixture",
+        entityId: "AUDIT-REVIEW-FIXTURE",
+        action: "synthetic.review_needed",
+        details: {
+          reason: "Synthetic test",
+          nested: { passwordHash: "SYNTHETIC-VALUE", safe: "retained" },
+        },
+      },
+    });
+    await api("get", "/api/audit", store).expect(403);
+    await api("get", `/api/audit/${event.id}`, employee).expect(403);
+    const review = (
+      await api("get", "/api/audit", executive)
+        .query({
+          requestId,
+          action: "synthetic.",
+          entityType: "synthetic-fixture",
+        })
+        .expect(200)
+    ).body;
+    expect(review.items).toEqual([
+      expect.objectContaining({
+        id: event.id,
+        requestId,
+        actor: expect.objectContaining({ displayName: "EXEC" }),
+      }),
+    ]);
+    expect(review.items[0]).not.toHaveProperty("details");
+    const detail = (
+      await api("get", `/api/audit/${event.id}`, administrator).expect(200)
+    ).body;
+    expect(detail.details).toEqual({
+      reason: "Synthetic test",
+      nested: { passwordHash: "[redacted]", safe: "retained" },
+    });
+    expect(
+      await database.auditEvent.count({
+        where: { action: "audit.event_reviewed", entityId: event.id },
+      }),
+    ).toBe(1);
+    await api("get", "/api/audit", executive)
+      .query({ from: "2026-04-30", through: "2026-04-01" })
+      .expect(400);
+  });
 });

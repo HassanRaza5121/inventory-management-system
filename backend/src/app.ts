@@ -21,6 +21,7 @@ import { HandoverEvidenceService } from "./assets/handover-evidence.service";
 import { AssetCustodyService } from "./assets/asset-custody.service";
 import { ClearanceController } from "./clearance/clearance.controller";
 import { ClearanceService } from "./clearance/clearance.service";
+import { AuditReviewController } from "./audit/review.controller";
 import { AuditService } from "./audit/audit.service";
 import { CatalogController } from "./catalog/catalog.controller";
 import { CatalogService } from "./catalog/catalog.service";
@@ -74,6 +75,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     LabelController,
     CountController,
     ReportController,
+    AuditReviewController,
   ],
   providers: [
     DatabaseService,

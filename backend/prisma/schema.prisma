@@ -21,6 +21,8 @@ model AuditEvent {
 
   @@index([entityType, entityId, occurredAt])
   @@index([requestId])
+  @@index([occurredAt, id])
+  @@index([actorId, occurredAt, id])
   @@map("audit_events")
 }
 
