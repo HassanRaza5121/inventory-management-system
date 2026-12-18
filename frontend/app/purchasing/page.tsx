@@ -6,7 +6,20 @@ export const metadata: Metadata = {
   title: "Requests and purchasing | Office Inventory",
 };
 
-export default function PurchasingPage() {
+export default async function PurchasingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ item?: string; location?: string }>;
+}) {
+  const { item, location } = await searchParams;
+  const code = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
+  const defaults =
+    typeof item === "string" &&
+    typeof location === "string" &&
+    code.test(item) &&
+    code.test(location)
+      ? { item, location }
+      : undefined;
   return (
     <main className="mx-auto max-w-5xl space-y-5 px-6 py-10">
       <Link
@@ -18,7 +31,7 @@ export default function PurchasingPage() {
       <h1 className="text-3xl font-semibold tracking-tight">
         Requests and purchasing
       </h1>
-      <PurchasingWorkspace />
+      <PurchasingWorkspace defaults={defaults} />
     </main>
   );
 }

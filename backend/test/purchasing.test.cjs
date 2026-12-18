@@ -343,6 +343,21 @@ describe("stock-aware requests and purchasing", () => {
       inbound: "4",
       suggestedOrder: "16",
     });
+    const lows = (
+      await api("get", "/api/reports", clerk)
+        .query({ kind: "shortages", locationCode: room })
+        .expect(200)
+    ).body.rows;
+    expect(lows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          itemCode: pen,
+          onHand: "0",
+          inbound: "4",
+          suggested: "16",
+        }),
+      ]),
+    );
     const posted = (
       await receipt(order.id, { accepted: "2", rejected: "1" }).expect(201)
     ).body;
@@ -685,6 +700,21 @@ describe("stock-aware requests and purchasing", () => {
         actual: "17000.00",
         available: "73000.00",
       });
+      const spend = (
+        await api("get", "/api/reports", executive)
+          .query({ kind: "spending", departmentCode: financedDepartment })
+          .expect(200)
+      ).body.rows;
+      expect(spend).toEqual([
+        expect.objectContaining({
+          department: financedDepartment,
+          monthlyActual: "17000.00",
+          budget: "100000.00",
+          commitments: "10000.00",
+          actual: "17000.00",
+          available: "73000.00",
+        }),
+      ]);
       await budget("20000").expect(409);
       await api(
         "post",

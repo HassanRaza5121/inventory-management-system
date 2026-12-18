@@ -138,8 +138,8 @@ function Field({
   );
 }
 
-function RequestItem() {
-  const [item, setItem] = useState("");
+function RequestItem({ initial = "" }: { initial?: string }) {
+  const [item, setItem] = useState(initial);
   const choices = useRead<{ code: string; name: string; baseUnit: string }[]>(
     `/api/purchasing/request-items?search=${encodeURIComponent(item)}`,
     0,
@@ -250,17 +250,23 @@ function Action({
   );
 }
 
+type RequestDefaults = { item: string; location: string };
+
 function Requests({
   actor,
   revision,
   changed,
+  defaults,
 }: {
+  defaults?: RequestDefaults;
   actor: Session;
   revision: number;
   changed: (next: string) => void;
 }) {
   const [cursor, setCursor] = useState<string>();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(
+    Boolean(defaults && actor.employeeRef),
+  );
   const [checking, setChecking] = useState<string>();
   const result = useRead<Page<RequestRow>>(
     `/api/purchasing/requests${cursor ? `?after=${cursor}` : ""}`,
@@ -305,10 +311,11 @@ function Requests({
           }}
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <RequestItem />
+            <RequestItem initial={defaults?.item} />
             <Field
               name="locationCode"
               label="Receiving location code"
+              initial={defaults?.location}
               length={32}
             />
             <Field name="quantity" label="Quantity in base units" />
@@ -757,7 +764,11 @@ function Orders({
   );
 }
 
-export function PurchasingWorkspace() {
+export function PurchasingWorkspace({
+  defaults,
+}: {
+  defaults?: RequestDefaults;
+}) {
   const session = useRead<Session>("/api/auth/session", 0);
   const [tab, setTab] = useState<"requests" | "orders">("requests");
   const [revision, setRevision] = useState(0);
@@ -808,7 +819,12 @@ export function PurchasingWorkspace() {
         </p>
       )}
       {tab === "requests" ? (
-        <Requests actor={actor} revision={revision} changed={changed} />
+        <Requests
+          actor={actor}
+          revision={revision}
+          changed={changed}
+          defaults={defaults}
+        />
       ) : (
         <Orders actor={actor} revision={revision} changed={changed} />
       )}

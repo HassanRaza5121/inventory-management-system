@@ -27,6 +27,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 | PUR-05 | Preserve exact foreign-currency landed costs and independent approvals and credit decisions. | A high-value USD order requires two reviewers, and a credit reduces actuals without changing stock.                                  | Should   | Finance and Executive     | 12     |
 | LIC-01 | Restricted licenses respect entitlements and access.                                         | An excess seat grant fails and an unrelated employee cannot see license details.                                                     | Should   | IT                        | 13     |
 | LBL-01 | Print inventory labels locally and authorize scanned lookups.                                | Print an asset, item and bin label. Scan the asset as its custodian and verify an unrelated employee is denied.                      | Should   | Stores and IT             | 14     |
+| RPT-01 | Reconcile inventory reports and scope their exports.                                         | Compare fixed synthetic totals and deny restricted license exports to a Stores operator.                                             | Should   | Executive and IT          | 16     |
 | CNT-01 | Blind counts hide expected stock and require independent review.                             | The counter cannot see expected contents or approve their count. Approval flags the missing asset.                                   | Should   | Executive                 | 15     |
 
 ## Phase 2 evidence
@@ -106,3 +107,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 15 evidence
 
 - **CNT-01** — The counter receives the scope and observations only, and ordinary inventory data routes are restricted during an open count. Reject duplicate scans, stale approval and counter approval. An independent Executive can post stock adjustments and flag missing assets once. Wrong-location or unexpected records remain visible for follow-up.
+
+## Phase 16 evidence
+
+- **RPT-01** — The five reports use database-backed totals and role and relationship filters. Monthly receipts, corrections and approved credits reconcile to recorded landed values. CSV and Excel exports preserve exact values, escape formula-like text and append an export audit event.

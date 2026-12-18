@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { unzipSync, strFromU8 } = require("fflate");
 const {
   beforeAll,
   afterAll,
@@ -616,6 +617,21 @@ describe("asset custody", () => {
     await coverage(hr, hr.ref, departmentCode).expect(403);
     await coverage(administrator, hr.ref, departmentCode).expect(201);
     await coverage(administrator, otherHr.ref, otherDepartment).expect(201);
+    const holdings = (
+      await api("get", "/api/reports", hr)
+        .query({ kind: "holdings", employeeRef: exiting.ref })
+        .expect(200)
+    ).body.rows;
+    expect(holdings).toEqual([
+      expect.objectContaining({ tag: asset.tag, department: departmentCode }),
+    ]);
+    expect(
+      (
+        await api("get", "/api/reports", otherHr)
+          .query({ kind: "holdings", employeeRef: exiting.ref })
+          .expect(200)
+      ).body.rows,
+    ).toEqual([]);
     const record = (await start(hr).expect(201)).body;
     await start(hr).expect(409);
     await api("get", "/api/auth/session", exiting).expect(401);
@@ -730,6 +746,17 @@ describe("asset custody", () => {
     await step("repair", tech, { locationCode: spare, vendorCode }).expect(201);
     await step("repaired", tech).expect(400);
     await step("repaired", tech, { repairCost: "150.50" }).expect(201);
+    const repairs = (
+      await api("get", "/api/reports", executive)
+        .query({ kind: "repairs", categoryCode: category })
+        .expect(200)
+    ).body.rows;
+    expect(repairs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ category, cost: "150.50", findings: 1 }),
+      ]),
+    );
+
     const employeeRecords = await api(
       "get",
       "/api/maintenance",
@@ -1411,5 +1438,92 @@ describe("asset custody", () => {
     await api("post", `/api/counts/${next.id}/review`, executive)
       .send({ action: "cancel", reason: "Synthetic rehearsal complete" })
       .expect(201);
+  });
+  test("exports only scoped reports and treats spreadsheet formulas as text", async () => {
+    const tech = await person("IT_HEAD", "REPORTTECH");
+    const employee = await person("EMPLOYEE", "REPORTUSER");
+    const categoryCode = code("REPCAT");
+    const licenseCode = code("REPLICENSE");
+    const vendorCode = code("REPVEND");
+    await database.itemCategory.create({
+      data: {
+        code: categoryCode,
+        name: "Synthetic license report category",
+        kind: "LICENSE",
+        parentCode: group,
+      },
+    });
+    await database.itemDefinition.create({
+      data: {
+        code: licenseCode,
+        name: "=1+1",
+        baseUnit: "seat",
+        parentCode: categoryCode,
+      },
+    });
+    await database.vendor.create({
+      data: { code: vendorCode, name: "Synthetic report vendor" },
+    });
+    await api("post", "/api/licenses", tech)
+      .send({
+        itemCode: licenseCode,
+        vendorCode,
+        ownerRef: tech.ref,
+        reference: "REPORT-CONTRACT",
+        kind: "PER_SEAT",
+        quantity: 3,
+        cycle: "YEARLY",
+        cost: "9999999999999999.99",
+        currency: "USD",
+        renewsOn: "2080-01-01",
+      })
+      .expect(201);
+    await api("get", "/api/reports/dashboard", employee).expect(403);
+    const report = await api("get", "/api/reports", executive)
+      .query({ kind: "licenses", categoryCode })
+      .expect(200);
+    expect(report.body.rows).toEqual([
+      expect.objectContaining({
+        item: "=1+1",
+        allocated: 0,
+        quantity: 3,
+        cost: "9999999999999999.99",
+      }),
+    ]);
+    const exportFile = (actor, format) =>
+      api("get", "/api/reports/export", actor)
+        .query({ kind: "licenses", format, categoryCode })
+        .buffer(true)
+        .parse((response, done) => {
+          const data = [];
+          response.on("data", (part) => data.push(part));
+          response.on("end", () => done(null, Buffer.concat(data)));
+        });
+    await exportFile(store, "csv").expect(403);
+    const csv = (
+      await exportFile(executive, "csv")
+        .expect(200)
+        .expect("Content-Disposition", /attachment/)
+    ).body.toString("utf8");
+    expect(csv).toContain('"\'=1+1"');
+    const xlsx = (await exportFile(executive, "xlsx").expect(200)).body;
+    const contents = unzipSync(xlsx);
+    const sheet = strFromU8(contents["xl/worksheets/sheet1.xml"]);
+    expect(sheet).toContain(
+      '<c t="inlineStr"><is><t xml:space="preserve">=1+1</t>',
+    );
+    expect(sheet).toContain(
+      '<c t="inlineStr"><is><t xml:space="preserve">9999999999999999.99</t>',
+    );
+    expect(sheet).not.toContain("<f>");
+    expect(
+      await database.auditEvent.count({
+        where: {
+          action: "report.exported",
+          actorId: executive.id,
+          entityId: "licenses",
+        },
+      }),
+    ).toBe(2);
   });
 });
