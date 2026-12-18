@@ -446,6 +446,14 @@ function AssetDetails({
           This asset is unavailable for issue while it is under maintenance.
         </p>
       )}
+      {asset && canWrite && (
+        <Link
+          className="mr-4 text-sm font-semibold underline underline-offset-4"
+          href={`/labels?code=${encodeURIComponent(asset.tag)}`}
+        >
+          Print asset label
+        </Link>
+      )}
       {asset && (
         <Link
           className="text-sm font-semibold underline underline-offset-4"

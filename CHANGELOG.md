@@ -28,3 +28,5 @@
 - Added department budgets, versioned approval tiers, exchange-rate and landed-cost snapshots, and independently reviewed supplier credits.
 
 - Added restricted license entitlements, capacity and renewal tracking, and license-removal tasks for employee exits.
+
+- Added local Code 128 inventory label PDFs, A4 and individual layouts, and permission-checked camera, scanner and manual lookup.

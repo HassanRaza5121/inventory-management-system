@@ -1210,4 +1210,72 @@ describe("asset custody", () => {
       .send({ ...terms, renewsOn: next, quantity: 2 })
       .expect(201);
   });
+  test("creates local Code 128 sheets and scopes scanner and manual lookups", async () => {
+    const holder = await person("EMPLOYEE", "LABELHOLDER");
+    const other = await person("EMPLOYEE", "LABELOTHER");
+    const asset = await register();
+    await issue(asset, holder).expect(201);
+    const lookup = (code, actor) =>
+      api("get", "/api/labels/lookup", actor).query({ code });
+    const tag = (await lookup(asset.tag, holder).expect(200)).body;
+    expect(tag).toMatchObject({
+      code: asset.tag,
+      kind: "asset",
+      barcode: expect.stringMatching(/^A:[A-F0-9]{32}$/),
+    });
+    await lookup(tag.barcode, holder).expect(200);
+    await lookup(tag.barcode, other).expect(404);
+    await lookup(asset.tag, executive).expect(200);
+    const itemCodes = Array.from({ length: 13 }, (_, index) =>
+      code("LBL" + index),
+    );
+    await database.itemDefinition.createMany({
+      data: itemCodes.map((code) => ({
+        code,
+        name: "Synthetic labelled consumable",
+        baseUnit: "each",
+        parentCode: `STATIONERY-${suffix}`,
+      })),
+    });
+    const binCode = code("LABELBIN");
+    await database.location.create({
+      data: {
+        code: binCode,
+        name: "Synthetic label bin",
+        kind: "BIN",
+        parentCode: spare,
+      },
+    });
+    await lookup(`I:${itemCodes[0]}`, store).expect(200);
+    await lookup(`L:${binCode}`, store).expect(200);
+    await lookup(`I:${itemCodes[0]}`, holder).expect(404);
+    await lookup(`I:${laptop}`, store).expect(404);
+    const print = (codes, layout, actor = store) =>
+      api("post", "/api/labels/pdf", actor)
+        .send({ codes, layout, companyName: "Synthetic Office" })
+        .buffer(true)
+        .parse((response, done) => {
+          const chunks = [];
+          response.on("data", (part) => chunks.push(part));
+          response.on("end", () => done(null, Buffer.concat(chunks)));
+        });
+    await print([asset.tag], "single", holder).expect(403);
+    await print([asset.tag, tag.barcode], "a4").expect(400);
+    await print([asset.tag, `L:${binCode}`], "single").expect(400);
+    const single = (
+      await print([asset.tag], "single")
+        .expect(201)
+        .expect("Content-Type", "application/pdf")
+    ).body.toString("latin1");
+    expect(single).toMatch(/^%PDF/);
+    expect(single).toMatch(/\/Subtype \/Image/);
+    expect(single).toMatch(/\/Count 1\b/);
+    const sheets = (
+      await print(
+        [asset.tag, `L:${binCode}`, ...itemCodes.map((code) => `I:${code}`)],
+        "a4",
+      ).expect(201)
+    ).body.toString("latin1");
+    expect(sheets).toMatch(/\/Count 2\b/);
+  });
 });
