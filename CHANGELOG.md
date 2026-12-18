@@ -20,3 +20,5 @@
 - Added asset custody transfers, scoped signed handover PDFs, and department-scoped employee clearance with IT access confirmation.
 
 - Added fault reporting, repair custody, inspection release, missing asset recovery and independently approved loss, retirement and write-off.
+
+- Added opening inventory CSV imports, independent reconciliation, inventory summary reports, and the pilot staff and recovery guide.

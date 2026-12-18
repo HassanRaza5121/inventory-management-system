@@ -62,3 +62,10 @@
 - Added scoped employee fault reports with an optional photo, IT inspection and repair, traceable physical custody and release.
 - Added missing asset investigation, recovery and independently approved dispositions. Finalized losses discharge custody and can unblock employee clearance.
 - Verified both production builds, 49 automated tests, clean and repeat migrations, and Prisma drift. A Phase 8 upgrade preserved an open handover. Chromium verified employee fault reporting through vendor repair and independent write-off, including incident history.
+
+## Phase 10 — Opening inventory and pilot rehearsal
+
+- Added bounded, reviewed CSV imports for tagged opening inventory, existing custody and consumable balances.
+- Added independently reviewed reconciliation for stock differences and missing tagged assets, plus a location-filtered inventory summary.
+- Added staff exercises, source reconciliation and isolated restore instructions. The company-supervised run remains pending.
+- Verified both builds, 51 automated tests on fresh PostgreSQL, clean and repeat migrations, and Prisma drift. The Phase 9 upgrade preserved an open handover. Chromium verified CSV commit, independent count correction and a filtered summary. The isolated PostgreSQL restore preserved counts, ledger-balance and attachment digests, and scoped access checks.

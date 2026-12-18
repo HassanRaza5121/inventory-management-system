@@ -315,33 +315,46 @@ export class StockLedgerService {
     }
   }
 
-  async postForPurchasing(
+  async postBaseUnits(
     tx: Prisma.TransactionClient,
     actor: AccountView,
     requestId: string,
     itemCode: string,
     locationCode: string,
     quantity: Prisma.Decimal,
-    kind: "ISSUE" | "RECEIPT",
+    kind: "ISSUE" | "RECEIPT" | "OPENING" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT",
     reference: string,
+    reason: string | null = null,
   ): Promise<Posting> {
     const item = await usableItem(tx, itemCode);
     await checkLocations(tx, locationCode);
     validateQuantity(quantity, await getScale(tx, itemCode));
     if (quantity.lte(0)) throw new BadRequestException();
+    const outgoing = kind === "ISSUE" || kind === "ADJUSTMENT_OUT";
+    const fromCode = outgoing ? locationCode : null;
+    const toCode = outgoing ? null : locationCode;
+    validateShape(kind, fromCode, toCode, null, reason);
+    if (
+      kind === "OPENING" &&
+      (await tx.stockEntry.findFirst({
+        where: { locationCode, movement: { itemCode } },
+        select: { movementId: true },
+      }))
+    )
+      throw new ConflictException();
     return this.save(
       tx,
       {
         kind,
         itemCode,
-        fromCode: kind === "ISSUE" ? locationCode : null,
-        toCode: kind === "RECEIPT" ? locationCode : null,
+        fromCode,
+        toCode,
         unit: item.baseUnit,
         entered: quantity,
         factor: new Prisma.Decimal(1),
         baseQuantity: quantity,
         reference,
-        reason: null,
+        reason,
         relatedIssueId: null,
         reversesId: null,
       },

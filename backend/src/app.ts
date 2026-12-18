@@ -31,6 +31,9 @@ import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
 import { MaintenanceController } from "./maintenance/maintenance.controller";
 import { MaintenanceService } from "./maintenance/maintenance.service";
+import { PilotController } from "./pilot/pilot.controller";
+import { OpeningImportService } from "./pilot/opening-import.service";
+import { ReconciliationService } from "./pilot/reconciliation.service";
 import { HealthController } from "./health/health.controller";
 import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
@@ -52,6 +55,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     PurchasingController,
     ClearanceController,
     MaintenanceController,
+    PilotController,
   ],
   providers: [
     DatabaseService,
@@ -70,6 +74,8 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     PurchasingService,
     ClearanceService,
     MaintenanceService,
+    OpeningImportService,
+    ReconciliationService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

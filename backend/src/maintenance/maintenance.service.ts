@@ -183,51 +183,59 @@ export class MaintenanceService {
         select: { id: true, status: true },
       });
       if (!asset) throw new NotFoundException();
-      const active = await tx.assetIncident.findFirst({
-        where: { assetId: asset.id, closedAt: null },
-        select: { id: true },
-      });
-      if (
-        active ||
-        !(
-          [
-            AssetStatus.IN_STOCK,
-            AssetStatus.ASSIGNED,
-            AssetStatus.UNDER_MAINTENANCE,
-          ] as AssetStatus[]
-        ).includes(asset.status)
-      ) {
-        throw new ConflictException();
-      }
-      const state =
-        input.kind === "MISSING"
-          ? IncidentState.MISSING
-          : IncidentState.REPORTED;
-      await tx.asset.update({
-        where: { id: asset.id },
-        data: {
-          status:
-            state === "MISSING"
-              ? AssetStatus.MISSING
-              : AssetStatus.UNDER_MAINTENANCE,
-          version: { increment: 1 },
-        },
-      });
-      const incident = await tx.assetIncident.create({
-        data: {
-          assetId: asset.id,
-          reporterId: actor.id,
-          state,
-          description: input.description.trim(),
-        },
-        select: view,
-      });
-      await this.log(tx, request, actor.id, incident.id, "reported", {
-        assetId: asset.id,
-        state,
-      });
-      return incident;
+      return this.reportWithinTransaction(tx, asset, input, actor, request);
     });
+  }
+
+  async reportWithinTransaction(
+    tx: Tx,
+    asset: { id: string; status: AssetStatus },
+    input: ReportIncident,
+    actor: AccountView,
+    request: AuthRequest,
+  ) {
+    const active = await tx.assetIncident.findFirst({
+      where: { assetId: asset.id, closedAt: null },
+      select: { id: true },
+    });
+    if (
+      active ||
+      !(
+        [
+          AssetStatus.IN_STOCK,
+          AssetStatus.ASSIGNED,
+          AssetStatus.UNDER_MAINTENANCE,
+        ] as AssetStatus[]
+      ).includes(asset.status)
+    ) {
+      throw new ConflictException();
+    }
+    const state =
+      input.kind === "MISSING" ? IncidentState.MISSING : IncidentState.REPORTED;
+    await tx.asset.update({
+      where: { id: asset.id },
+      data: {
+        status:
+          state === "MISSING"
+            ? AssetStatus.MISSING
+            : AssetStatus.UNDER_MAINTENANCE,
+        version: { increment: 1 },
+      },
+    });
+    const incident = await tx.assetIncident.create({
+      data: {
+        assetId: asset.id,
+        reporterId: actor.id,
+        state,
+        description: input.description.trim(),
+      },
+      select: view,
+    });
+    await this.log(tx, request, actor.id, incident.id, "reported", {
+      assetId: asset.id,
+      state,
+    });
+    return incident;
   }
 
   async change(id: string, input: ChangeIncident, request: AuthRequest) {

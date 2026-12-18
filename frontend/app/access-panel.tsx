@@ -515,6 +515,16 @@ export function AccessPanel() {
               Employee clearance
             </Link>
           )}
+          {account.roles.some((role) =>
+            ["IT_HEAD", "STORE_ADMIN", "EXECUTIVE"].includes(role),
+          ) && (
+            <Link
+              href="/pilot"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Opening inventory and reconciliation
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}

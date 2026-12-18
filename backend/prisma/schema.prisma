@@ -42,27 +42,30 @@ enum EmploymentStatus {
 }
 
 model Account {
-  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  employeeRef       String?           @unique @map("employee_ref") @db.VarChar(64)
-  displayName       String            @map("display_name") @db.VarChar(120)
-  tenantId          String?           @map("tenant_id") @db.Uuid
-  objectId          String?           @map("object_id") @db.Uuid
-  emergencyLogin    String?           @unique @map("emergency_login") @db.VarChar(64)
-  passwordHash      String?           @map("password_hash") @db.VarChar(192)
-  enabled           Boolean           @default(true)
-  employmentStatus  EmploymentStatus  @default(ACTIVE) @map("employment_status")
-  roles             AppRole[]         @default([EMPLOYEE])
-  sessions          AppSession[]
-  stockMovements    StockMovement[]
-  registrations     Asset[]           @relation("AssetRegistration")
-  custodyIssues     AssetAssignment[] @relation("CustodyIssuedBy")
-  custodyResponses  AssetAssignment[] @relation("CustodyRespondedBy")
-  incidentReports   AssetIncident[]   @relation("IncidentReporter")
-  incidentProposals AssetIncident[]   @relation("IncidentProposer")
-  custodyTransfers  AssetAssignment[] @relation("CustodyTransferredBy")
-  hrCoverage        HrCoverage[]
-  custodyReturns    AssetAssignment[] @relation("CustodyReturnedBy")
-  employee          Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef             String?                   @unique @map("employee_ref") @db.VarChar(64)
+  displayName             String                    @map("display_name") @db.VarChar(120)
+  tenantId                String?                   @map("tenant_id") @db.Uuid
+  objectId                String?                   @map("object_id") @db.Uuid
+  emergencyLogin          String?                   @unique @map("emergency_login") @db.VarChar(64)
+  passwordHash            String?                   @map("password_hash") @db.VarChar(192)
+  enabled                 Boolean                   @default(true)
+  employmentStatus        EmploymentStatus          @default(ACTIVE) @map("employment_status")
+  roles                   AppRole[]                 @default([EMPLOYEE])
+  sessions                AppSession[]
+  stockMovements          StockMovement[]
+  registrations           Asset[]                   @relation("AssetRegistration")
+  custodyIssues           AssetAssignment[]         @relation("CustodyIssuedBy")
+  custodyResponses        AssetAssignment[]         @relation("CustodyRespondedBy")
+  incidentReports         AssetIncident[]           @relation("IncidentReporter")
+  incidentProposals       AssetIncident[]           @relation("IncidentProposer")
+  openingImports          OpeningImport[]
+  reconciliationProposals InventoryReconciliation[] @relation("ReconciliationProposer")
+  reconciliationDecisions InventoryReconciliation[] @relation("ReconciliationReviewer")
+  custodyTransfers        AssetAssignment[]         @relation("CustodyTransferredBy")
+  hrCoverage              HrCoverage[]
+  custodyReturns          AssetAssignment[]         @relation("CustodyReturnedBy")
+  employee                Employee?                 @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
   @@unique([tenantId, objectId])
   @@map("accounts")
@@ -646,4 +649,49 @@ model AssetFaultPhoto {
   incident   AssetIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
 
   @@map("asset_fault_photos")
+}
+
+model OpeningImport {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  actorId     String    @map("actor_id") @db.Uuid
+  fileHash    String    @map("file_hash") @db.Char(64)
+  stateHash   String    @map("state_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  committedAt DateTime? @map("committed_at") @db.Timestamptz(3)
+  result      Json?
+  actor       Account   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@map("opening_imports")
+}
+
+enum ReconciliationStatus {
+  PENDING
+  APPLIED
+  REJECTED
+}
+
+enum ReconciliationKind {
+  ASSET_MISSING
+  STOCK_COUNT
+}
+
+model InventoryReconciliation {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind         ReconciliationKind
+  status       ReconciliationStatus @default(PENDING)
+  proposerId   String               @map("proposer_id") @db.Uuid
+  reviewerId   String?              @map("reviewer_id") @db.Uuid
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt    DateTime?            @map("decided_at") @db.Timestamptz(3)
+  reason       String               @db.VarChar(300)
+  decisionNote String?              @map("decision_note") @db.VarChar(300)
+  snapshot     Json
+  correctionId String?              @map("correction_id") @db.Uuid
+  proposer     Account              @relation("ReconciliationProposer", fields: [proposerId], references: [id], onDelete: Restrict)
+  reviewer     Account?             @relation("ReconciliationReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([status, id])
+  @@map("inventory_reconciliations")
 }
