@@ -86,3 +86,9 @@
 
 - Added software license entitlements, restricted access and grants, renewal windows, and license clearance tasks.
 - Verified 55 tests, production builds, lint, type checks, clean and repeat migrations, and Prisma drift. Chromium verified registration, renewal notices, access grants and scoped exit clearance.
+
+## Phase 14 — Inventory labels and barcode lookup
+
+- Added local Code 128 PDFs for permanent asset tags, consumable items and bins, including A4 and individual layouts and reprints.
+- Added keyboard and manual lookup and browser camera support where Code 128 detection is available.
+- Verified 56 tests, both builds, lint, type checks, and the dependency gate. Chromium verified simulated keyboard and camera scans, camera cleanup, and PDF download. PDF inspection confirmed the readable company name, asset tag and requested size. Physical device trials remain pending.

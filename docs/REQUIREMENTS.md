@@ -26,6 +26,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 | FIN-01 | Budgets distinguish actuals and commitments.                                                 | With a PKR 100,000 budget, a PKR 30,000 commitment and PKR 12,000 received, actual is 12,000, committed 18,000 and available 70,000. | Should   | Finance                   | 12     |
 | PUR-05 | Preserve exact foreign-currency landed costs and independent approvals and credit decisions. | A high-value USD order requires two reviewers, and a credit reduces actuals without changing stock.                                  | Should   | Finance and Executive     | 12     |
 | LIC-01 | Restricted licenses respect entitlements and access.                                         | An excess seat grant fails and an unrelated employee cannot see license details.                                                     | Should   | IT                        | 13     |
+| LBL-01 | Print inventory labels locally and authorize scanned lookups.                                | Print an asset, item and bin label. Scan the asset as its custodian and verify an unrelated employee is denied.                      | Should   | Stores and IT             | 14     |
 | CNT-01 | Blind counts hide expected stock and require independent review.                             | The counter cannot see expected contents or approve their count. Approval flags the missing asset.                                   | Should   | Executive                 | 15     |
 
 ## Phase 2 evidence
@@ -97,3 +98,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 13 evidence
 
 - **LIC-01** — Scoped IT, Executive and administrator views protect license details. PostgreSQL enforces purchased capacity and prevents duplicate live grants. HR receives only a clearance status, and IT confirms removal before HR closure.
+
+## Phase 14 evidence
+
+- **LBL-01** — Stores generates local Code 128 labels, and the same label can be entered or scanned. Lookup rechecks role or active employee custody. The API tests verify both layouts and deny restricted and cross-employee lookup.

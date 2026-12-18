@@ -555,6 +555,17 @@ export function AccessPanel() {
               Software licenses
             </Link>
           )}
+          {(account.employeeRef ||
+            account.roles.some((role) =>
+              ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
+            )) && (
+            <Link
+              href="/labels"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Scan inventory labels
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}
