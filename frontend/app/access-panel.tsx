@@ -526,6 +526,14 @@ export function AccessPanel() {
             </Link>
           )}
           {account.roles.includes("SUPER_ADMIN") && (
+            <Link
+              href="/sourcing"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Quotation policy
+            </Link>
+          )}
+          {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}
               canProvision={Boolean(methods?.entra)}

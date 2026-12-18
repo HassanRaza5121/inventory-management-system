@@ -15,11 +15,8 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import {
-  EvidenceUpload,
-  HandoverEvidenceService,
-  maxEvidenceBytes,
-} from "./handover-evidence.service";
+import { HandoverEvidenceService } from "./handover-evidence.service";
+import { maxPdfBytes, PdfUpload } from "../http/pdf-upload";
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import { AssetCustodyService } from "./asset-custody.service";
 import { AssetReadService } from "./asset-read.service";
@@ -95,13 +92,13 @@ export class AssetsController {
   @UseGuards(OriginGuard)
   @UseInterceptors(
     FileInterceptor("file", {
-      limits: { files: 1, fields: 0, fileSize: maxEvidenceBytes },
+      limits: { files: 1, fields: 0, fileSize: maxPdfBytes },
     }),
   )
   @Header("Cache-Control", "no-store")
   uploadEvidence(
     @Param("id", ParseUUIDPipe) id: string,
-    @UploadedFile() file: EvidenceUpload | undefined,
+    @UploadedFile() file: PdfUpload | undefined,
     @Req() request: AuthRequest,
   ) {
     return this.evidence.upload(id, file, request);

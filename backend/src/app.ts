@@ -34,6 +34,8 @@ import { MaintenanceService } from "./maintenance/maintenance.service";
 import { PilotController } from "./pilot/pilot.controller";
 import { OpeningImportService } from "./pilot/opening-import.service";
 import { ReconciliationService } from "./pilot/reconciliation.service";
+import { SourcingController } from "./sourcing/sourcing.controller";
+import { SourcingService } from "./sourcing/sourcing.service";
 import { HealthController } from "./health/health.controller";
 import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
@@ -56,6 +58,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     ClearanceController,
     MaintenanceController,
     PilotController,
+    SourcingController,
   ],
   providers: [
     DatabaseService,
@@ -76,6 +79,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     MaintenanceService,
     OpeningImportService,
     ReconciliationService,
+    SourcingService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

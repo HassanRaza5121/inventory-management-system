@@ -69,3 +69,9 @@
 - Added independently reviewed reconciliation for stock differences and missing tagged assets, plus a location-filtered inventory summary.
 - Added staff exercises, source reconciliation and isolated restore instructions. The company-supervised run remains pending.
 - Verified both builds, 51 automated tests on fresh PostgreSQL, clean and repeat migrations, and Prisma drift. The Phase 9 upgrade preserved an open handover. Chromium verified CSV commit, independent count correction and a filtered summary. The isolated PostgreSQL restore preserved counts, ledger-balance and attachment digests, and scoped access checks.
+
+## Phase 11 — Supplier sourcing and samples
+
+- Added a quotation minimum captured on new requests, delivered PKR comparison, documented higher-cost selection and independent exception review.
+- Added required sample receipt, delay, evaluation and private PDFs. Existing purchase requests retain their original workflow.
+- Verified both builds, 53 automated tests, clean and repeat migrations and Prisma drift. Upgrading from Phase 10 preserved four existing purchase orders and four requests. Chromium verified comparison, sample receipt and evaluation, independent supplier exception approval and purchase order approval.

@@ -19,6 +19,8 @@ const room = code("ROOM");
 const laptop = code("LAPTOP");
 const pen = code("PEN");
 const vendor = code("VENDOR");
+const alternative = code("ALT");
+const thirdVendor = code("THIRD");
 const department = code("DEPT");
 const tenantId = randomUUID();
 
@@ -76,12 +78,28 @@ describe("stock-aware requests and purchasing", () => {
       ...input,
     });
   }
-  function propose(id, input = {}) {
-    return api("post", `/api/purchasing/requests/${id}/order`, agent).send({
-      vendorCode: vendor,
-      unitPrice: "10.25",
-      ...input,
+  function offer(id, vendorCode, unitPrice, options = {}, actor = issuer) {
+    return api("post", `/api/purchasing/sourcing/${id}/quotes`, actor).send({
+      vendorCode,
+      unitPrice,
+      deliveryDays: 4,
+      terms: "Delivery included",
+      reference: "SYNTHETIC-QUOTE",
+      validUntil: "2080-06-30",
+      ...options,
     });
+  }
+  function proposeQuote(id, quoteId, selectionReason) {
+    return api("post", `/api/purchasing/requests/${id}/order`, agent).send({
+      quoteId,
+      selectionReason,
+    });
+  }
+  async function propose(id) {
+    const quoted = (await offer(id, vendor, "10.25").expect(201)).body;
+    await offer(id, alternative, "11").expect(201);
+    await offer(id, thirdVendor, "12").expect(201);
+    return proposeQuote(id, quoted.id).expect(201);
   }
   function transition(id, action, user, note) {
     return api("post", `/api/purchasing/orders/${id}/transition`, user).send({
@@ -101,7 +119,7 @@ describe("stock-aware requests and purchasing", () => {
   }
   async function issueOrder(itemCode, quantity) {
     const supplyId = (await supply({ itemCode, quantity }).expect(201)).body.id;
-    const id = (await propose(supplyId).expect(201)).body.id;
+    const id = (await propose(supplyId)).body.id;
     await transition(id, "approve", executive).expect(201);
     await transition(id, "issue", issuer).expect(201);
     return { id, supplyId };
@@ -129,8 +147,11 @@ describe("stock-aware requests and purchasing", () => {
     executive = await person("EXEC", ["EXECUTIVE"]);
     clerk = await person("STORE", ["STORE_ADMIN"]);
     other = await person("OTHER", ["EMPLOYEE"]);
-    await database.vendor.create({
-      data: { code: vendor, name: "Synthetic vendor" },
+    await database.vendor.createMany({
+      data: [vendor, alternative, thirdVendor].map((code) => ({
+        code,
+        name: `Synthetic vendor ${code}`,
+      })),
     });
     await database.itemGroup.create({
       data: { code: code("GROUP"), name: "Synthetic group" },
@@ -209,7 +230,7 @@ describe("stock-aware requests and purchasing", () => {
       `/api/purchasing/requests/${created.id}/availability`,
       other,
     ).expect(403);
-    const order = (await propose(created.id).expect(201)).body;
+    const order = (await propose(created.id)).body;
     expect(order).toMatchObject({ quantity: "10", total: "102.5" });
     await transition(order.id, "approve", requester).expect(403);
     await transition(order.id, "approve", agent).expect(403);
@@ -273,7 +294,7 @@ describe("stock-aware requests and purchasing", () => {
       ).expect(200)
     ).body;
     expect(availability).toMatchObject({ onHand: "6", shortage: "4" });
-    const order = (await propose(row.id).expect(201)).body;
+    const order = (await propose(row.id)).body;
     expect(order.quantity).toBe("4");
     const key = randomUUID();
     const issue = () =>
@@ -387,5 +408,129 @@ describe("stock-aware requests and purchasing", () => {
         where: { receiptId: posted.id },
       }),
     ).toBe(0);
+  });
+  test("compares distinct normalized quotes and gates the selected sample and supplier choice", async () => {
+    const created = (await supply({ quantity: "90" }).expect(201)).body;
+    expect(created.minimumQuotes).toBe(3);
+    await api("post", `/api/purchasing/requests/${created.id}/order`, agent)
+      .send({ vendorCode: vendor, unitPrice: "10" })
+      .expect(400);
+    const lowest = (await offer(created.id, vendor, "10").expect(201)).body;
+    const chosen = (
+      await offer(created.id, alternative, "12", {
+        sampleDue: "2080-01-01",
+      }).expect(201)
+    ).body;
+    await offer(created.id, thirdVendor, "15").expect(201);
+    await api("get", `/api/purchasing/sourcing/${created.id}`, clerk).expect(
+      403,
+    );
+    const summary = (
+      await api(
+        "get",
+        `/api/purchasing/sourcing/${created.id}`,
+        executive,
+      ).expect(200)
+    ).body;
+    expect(summary.quotes.map((row) => row.id)).toEqual([
+      lowest.id,
+      chosen.id,
+      expect.any(String),
+    ]);
+    expect(summary.quotes.map((row) => row.total)).toEqual(
+      ["10", "12", "15"].map((amount) =>
+        (Number(summary.request.shortage) * Number(amount)).toFixed(2),
+      ),
+    );
+    const sample = (actor, action, more = {}) =>
+      api(
+        "post",
+        `/api/purchasing/sourcing/${created.id}/quotes/${chosen.id}/sample`,
+        actor,
+      ).send({ action, notes: "Synthetic sample evaluation", ...more });
+    await proposeQuote(created.id, chosen.id, "Better delivery terms").expect(
+      409,
+    );
+    await sample(issuer, "reschedule", { due: "2080-01-02" }).expect(201);
+    await sample(issuer, "receive").expect(201);
+    await sample(issuer, "pass").expect(403);
+    const docPath = `/api/purchasing/sourcing/${created.id}/quotes/${chosen.id}/sample-attachments`;
+    const pdf = Buffer.from("%PDF-1.4\nSynthetic test document\n%%EOF");
+    const attached = (
+      await api("post", docPath, issuer)
+        .attach("file", pdf, {
+          filename: "evaluation.pdf",
+          contentType: "application/pdf",
+        })
+        .expect(201)
+    ).body;
+    await api("get", `${docPath}/${attached.id}`, other).expect(403);
+    await api("get", `${docPath}/${attached.id}`, executive)
+      .expect("Content-Disposition", /attachment/)
+      .expect(200);
+    await sample(agent, "pass", { evidenceRef: "SYNTHETIC-SAMPLE" }).expect(
+      201,
+    );
+    await proposeQuote(created.id, chosen.id).expect(409);
+    const order = (
+      await proposeQuote(created.id, chosen.id, "Better delivery terms").expect(
+        201,
+      )
+    ).body;
+    expect(order).toMatchObject({
+      vendorCode: alternative,
+      unitPrice: "12",
+      quoteId: chosen.id,
+      selectionReason: "Better delivery terms",
+    });
+    await offer(created.id, alternative, "13").expect(201);
+    await transition(order.id, "approve", executive).expect(409);
+    const refreshed = (
+      await proposeQuote(created.id, chosen.id, "Better delivery terms").expect(
+        201,
+      )
+    ).body;
+    expect(refreshed.unitPrice).toBe("13");
+    await transition(order.id, "approve", executive).expect(201);
+  });
+
+  test("requires an independent sole-source exception and snapshots quote policy for new requests", async () => {
+    const admin = await person("SOURCEADMIN", ["SUPER_ADMIN"]);
+    const row = (await supply({ quantity: "100" }).expect(201)).body;
+    const quote = (await offer(row.id, vendor, "10").expect(201)).body;
+    await proposeQuote(row.id, quote.id).expect(409);
+    const path = `/api/purchasing/sourcing/${row.id}/exception`;
+    await api("post", path, agent)
+      .send({
+        quoteId: quote.id,
+        rationale: "Synthetic sole supplier evidence",
+      })
+      .expect(201);
+    const decide = (actor) =>
+      api("post", `${path}/decision`, actor).send({
+        decision: "approve",
+        notes: "Reviewed supplier evidence",
+      });
+    await decide(agent).expect(403);
+    await decide(requester).expect(403);
+    await decide(executive).expect(201);
+    await proposeQuote(row.id, quote.id).expect(201);
+    const policyPath = "/api/purchasing/sourcing/policy";
+    await api("post", policyPath, agent).send({ minimumQuotes: 2 }).expect(403);
+    try {
+      await api("post", policyPath, admin)
+        .send({ minimumQuotes: 2 })
+        .expect(201);
+      const current = (await supply().expect(201)).body;
+      expect(current.minimumQuotes).toBe(2);
+      expect(
+        (await database.supplyRequest.findUnique({ where: { id: row.id } }))
+          .minimumQuotes,
+      ).toBe(3);
+    } finally {
+      await api("post", policyPath, admin)
+        .send({ minimumQuotes: 3 })
+        .expect(201);
+    }
   });
 });
