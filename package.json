@@ -1,0 +1,32 @@
+{
+  "name": "inventory-management-system",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.x",
+    "npm": "11.x"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run scan:secrets && npm audit --audit-level=high",
+    "scan:secrets": "git ls-files -z | xargs -0 -r secretlint --maskSecrets",
+    "commitlint": "commitlint --strict",
+    "lint:staged": "lint-staged"
+  },
+  "lint-staged": {
+    "*": [
+      "prettier --ignore-unknown --check",
+      "secretlint --maskSecrets"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.3",
+    "secretlint": "14.1.0"
+  }
+}

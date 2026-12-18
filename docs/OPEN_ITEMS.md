@@ -1,0 +1,14 @@
+# Open decisions
+
+The approved MVP assumptions guide synthetic development. The following items still depend on how the company operates.
+
+| Owner                             | Decision or evidence                                                                           | Impact and interim treatment                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Sponsor                           | Top operational problems, assessment deadline and pilot reviewer                               | Prioritize laptop custody and stock accuracy. Estimate effort without promising dates.                                            |
+| Stores and IT                     | Current register, legacy ID fields, units, count cutoff and returnable peripherals             | Rehearse with synthetic records. Preserve IDs and treat uncertain durable items as returnable in examples.                        |
+| HR and IT                         | Handover delegates, HR coverage, disputes and departure cutoff                                 | Deny unmapped access. Use active-only sign-in as a planning assumption and keep unresolved clearance visible to authorized staff. |
+| Finance, purchasing and executive | Order issuer, receiving staff, approval thresholds and supplier exceptions                     | Demonstrate independent synthetic actors. Block purchases without an applicable approval rule.                                    |
+| IT and executive                  | Repair release, loss and write-off authority                                                   | Preserve repair and missing history. Require independent approval for irreversible disposition.                                   |
+| Management and IT                 | Price, license, report, document and audit visibility and retention                            | Restrict by role and record. Avoid automatic deletion pending the retention policy.                                               |
+| IT operations                     | Entra availability, internal DNS, trusted HTTPS, scanners, backup storage and recovery targets | Use synthetic sign-in for tests. Propose encrypted nightly backups and adjust to agreed recovery targets.                         |
+| Project owner                     | Reviewer handles and GitHub issue authorization                                                | Leave CODEOWNERS unassigned and use the milestone backlog.                                                                        |

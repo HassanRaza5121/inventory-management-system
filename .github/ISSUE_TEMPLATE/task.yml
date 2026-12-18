@@ -1,0 +1,26 @@
+name: Milestone task
+description: Plan one deliverable and its acceptance evidence
+title: "Describe the outcome"
+body:
+  - type: input
+    id: milestone
+    attributes:
+      label: Milestone and requirement IDs
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome and scope
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checks and evidence
+    validations:
+      required: true
+  - type: input
+    id: triage
+    attributes:
+      label: Type, area and priority
