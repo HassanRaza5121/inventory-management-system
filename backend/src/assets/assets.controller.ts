@@ -11,7 +11,15 @@ import {
   Req,
   StreamableFile,
   UseGuards,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import {
+  EvidenceUpload,
+  HandoverEvidenceService,
+  maxEvidenceBytes,
+} from "./handover-evidence.service";
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import { AssetCustodyService } from "./asset-custody.service";
 import { AssetReadService } from "./asset-read.service";
@@ -23,6 +31,7 @@ import {
   RegisterAsset,
   RespondToHandover,
   ReturnAsset,
+  TransferAsset,
 } from "./dto";
 import { handoverPdf } from "./handover-pdf";
 
@@ -32,6 +41,7 @@ export class AssetsController {
   constructor(
     private readonly reader: AssetReadService,
     private readonly custody: AssetCustodyService,
+    private readonly evidence: HandoverEvidenceService,
   ) {}
 
   @Get()
@@ -81,6 +91,37 @@ export class AssetsController {
     });
   }
 
+  @Post("handovers/:id/evidence")
+  @UseGuards(OriginGuard)
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { files: 1, fields: 0, fileSize: maxEvidenceBytes },
+    }),
+  )
+  @Header("Cache-Control", "no-store")
+  uploadEvidence(
+    @Param("id", ParseUUIDPipe) id: string,
+    @UploadedFile() file: EvidenceUpload | undefined,
+    @Req() request: AuthRequest,
+  ) {
+    return this.evidence.upload(id, file, request);
+  }
+
+  @Get("handovers/:assignmentId/evidence/:id")
+  @Header("Cache-Control", "no-store")
+  @Header("Content-Security-Policy", "sandbox; default-src 'none'")
+  async downloadEvidence(
+    @Param("assignmentId", ParseUUIDPipe) assignmentId: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() request: AuthRequest,
+  ) {
+    const content = await this.evidence.download(assignmentId, id, request);
+    return new StreamableFile(content, {
+      type: "application/pdf",
+      disposition: `attachment; filename="signed-handover-${id}.pdf"`,
+    });
+  }
+
   @Get(":id")
   @Header("Cache-Control", "no-store")
   detail(
@@ -107,6 +148,17 @@ export class AssetsController {
     @Req() request: AuthRequest,
   ) {
     return this.custody.issue(id, input, request);
+  }
+
+  @Post(":id/transfer")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  transfer(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: TransferAsset,
+    @Req() request: AuthRequest,
+  ) {
+    return this.custody.transfer(id, input, request);
   }
 
   @Post("handovers/:id/response")

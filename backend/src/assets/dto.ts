@@ -112,3 +112,39 @@ export class ReturnAsset {
   @IsEnum(AssetCondition)
   condition!: AssetCondition;
 }
+
+export class TransferAsset {
+  @IsUUID()
+  assignmentId!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  expectedVersion!: number;
+
+  @IsOptional()
+  @Matches(referencePattern)
+  employeeRef?: string;
+
+  @IsOptional()
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  departmentCode?: string;
+
+  @IsOptional()
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  custodyLocationCode?: string;
+
+  @IsOptional()
+  @Matches(referencePattern)
+  delegateRef?: string;
+
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  locationCode!: string;
+
+  @Matches(namePattern)
+  @MaxLength(300)
+  reason!: string;
+}

@@ -63,6 +63,11 @@ export interface Handover {
   responseReason: string | null;
   respondedAt: string | null;
   returnedAt: string | null;
+  transferredAt: string | null;
+  transferredByName: string | null;
+  transferReason: string | null;
+  delegateRef: string | null;
+  evidence: { id: string; createdAt: string }[];
   returnedByName: string | null;
   returnCondition: Condition | null;
   returnLocationCode: string | null;

@@ -49,3 +49,10 @@
 - Added repeat-safe partial receipt and correction through the asset and stock transaction paths. Reorder estimates prefer outstanding issued orders.
 - Verified lint, type checks, production builds, all 45 tests, migration replay and schema drift. The Phase 6 upgrade preserved the existing stock balance. Chromium verified request submission through an independently approved and issued order and a partial receipt with four tags and six units due. The audit gate reported zero high or critical findings.
 - Added a Windows WSL 2 guide. The next milestone is Phase 8 custody transfers and employee clearance.
+
+## Phase 8 — Custody transfers and employee clearance
+
+- Added transfers to employees, departments and accountable locations. Department and location transfers require a delegate. Each transfer closes the outgoing handover and opens a successor with its own acknowledgment.
+- Added private signed PDF attachments with bounded uploads, duplicate detection and audited access.
+- Added explicit HR department coverage and independent IT access confirmation. Starting clearance revokes application access. Outstanding employee or delegate custody blocks closure until resolved.
+- Verified both production builds, 47 automated tests, clean and repeat migrations, and schema drift. An upgrade from Phase 7 preserved an open handover and an audit record. Chromium confirmed departmental transfer, PDF attachment, session revocation, physical return, IT confirmation and HR clearance.

@@ -492,4 +492,181 @@ describe("asset custody", () => {
       await database.asset.findUniqueOrThrow({ where: { id: another.id } }),
     ).toMatchObject({ status: "IN_STOCK", version: 0 });
   });
+  test("transfers custody once and scopes the new department handover to its delegate", async () => {
+    const departmentCode = code("DEPT");
+    const delegate = await person("EMPLOYEE", "DELEGATE");
+    await database.orgUnit.create({
+      data: {
+        code: departmentCode,
+        name: "Synthetic department",
+        kind: "DEPARTMENT",
+      },
+    });
+    await database.employee.update({
+      where: { employeeRef: delegate.ref },
+      data: { orgUnitCode: departmentCode },
+    });
+    const asset = await register();
+    const first = (await issue(asset).expect(201)).body;
+    const original = await database.asset.findUnique({
+      where: { id: asset.id },
+    });
+    const transfer = (actor, recipient = delegate) =>
+      api("post", `/api/assets/${asset.id}/transfer`, actor).send({
+        assignmentId: first.id,
+        expectedVersion: original.version,
+        departmentCode,
+        delegateRef: recipient.ref,
+        locationCode: office,
+        reason: "Department redeployment",
+      });
+    await transfer(store, colleague).expect(409);
+    const results = await Promise.all([transfer(store), transfer(secondStore)]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const next = results.find((result) => result.status === 201).body;
+    const chain = await database.assetAssignment.findMany({
+      where: { assetId: asset.id },
+      orderBy: { issuedAt: "asc" },
+    });
+    expect(chain).toHaveLength(2);
+    expect(chain.find((row) => row.id === first.id)).toMatchObject({
+      transferredAt: expect.any(Date),
+      returnedAt: null,
+    });
+    expect(chain.find((row) => row.id === next.id)).toMatchObject({
+      transferFromId: first.id,
+      delegateRef: delegate.ref,
+    });
+    const own = await api("get", "/api/assets/mine", employee).expect(200);
+    expect(own.body.items.find((row) => row.id === first.id)).toMatchObject({
+      transferReason: null,
+      transferredAt: expect.any(String),
+    });
+    expect(own.body.items.some((row) => row.id === next.id)).toBe(false);
+    await accept(first.id).expect(409);
+    const respond = (actor) =>
+      api("post", `/api/assets/handovers/${next.id}/response`, actor).send({
+        response: "ACKNOWLEDGED",
+      });
+    await respond(employee).expect(404);
+    await respond(delegate).expect(201);
+    const pdf = (await receipt(next.id, delegate).expect(200)).body;
+    await receipt(next.id, employee).expect(404);
+    const upload = (actor, bytes) =>
+      api("post", `/api/assets/handovers/${next.id}/evidence`, actor).attach(
+        "file",
+        bytes,
+        { filename: "private-scan.pdf", contentType: "application/pdf" },
+      );
+    await upload(delegate, Buffer.from("invalid evidence")).expect(400);
+    await upload(employee, pdf).expect(404);
+    const evidence = (await upload(delegate, pdf).expect(201)).body;
+    expect((await upload(store, pdf).expect(201)).body.id).toBe(evidence.id);
+    const path = `/api/assets/handovers/${next.id}/evidence/${evidence.id}`;
+    await api("get", path, employee).expect(404);
+    await api("get", path, executive)
+      .expect("Content-Type", "application/pdf")
+      .expect("Content-Disposition", /attachment/)
+      .expect(200);
+    await accept(next.id).expect(201);
+    expect(
+      (await database.asset.findUnique({ where: { id: asset.id } })).status,
+    ).toBe("IN_STOCK");
+  });
+
+  test("scopes offboarding and closes only after assets and IT access are cleared", async () => {
+    const departmentCode = code("EXIT");
+    const otherDepartment = code("SCOPE");
+    const exiting = await person("EMPLOYEE", "EXITING");
+    const hr = await person("HR", "HR");
+    const otherHr = await person("HR", "HR2");
+    const it = await person("IT_HEAD", "IT");
+    await database.orgUnit.createMany({
+      data: [
+        {
+          code: departmentCode,
+          name: "Synthetic exit department",
+          kind: "DEPARTMENT",
+        },
+        {
+          code: otherDepartment,
+          name: "Synthetic restricted department",
+          kind: "DEPARTMENT",
+        },
+      ],
+    });
+    await database.employee.update({
+      where: { employeeRef: exiting.ref },
+      data: { orgUnitCode: departmentCode },
+    });
+    const asset = await register();
+    const handover = (await issue(asset, exiting).expect(201)).body;
+    const start = (actor) =>
+      api("post", "/api/clearance", actor).send({
+        employeeRef: exiting.ref,
+        accessRequired: true,
+      });
+    await start(hr).expect(404);
+    const coverage = (actor, employeeRef, department) =>
+      api("post", "/api/clearance/coverage", actor).send({
+        employeeRef,
+        departmentCode: department,
+        active: true,
+      });
+    await coverage(hr, hr.ref, departmentCode).expect(403);
+    await coverage(administrator, hr.ref, departmentCode).expect(201);
+    await coverage(administrator, otherHr.ref, otherDepartment).expect(201);
+    const record = (await start(hr).expect(201)).body;
+    await start(hr).expect(409);
+    await api("get", "/api/auth/session", exiting).expect(401);
+    expect(
+      await database.appSession.count({ where: { accountId: exiting.id } }),
+    ).toBe(0);
+    expect(
+      (await database.account.findUnique({ where: { id: exiting.id } }))
+        .employmentStatus,
+    ).toBe("LEAVING");
+    await issue(await register(), exiting).expect(409);
+    await api("patch", `/api/admin/accounts/${exiting.id}`, administrator)
+      .send({ enabled: true, employmentStatus: "ACTIVE" })
+      .expect(409);
+    const list = (actor) => api("get", "/api/clearance", actor).expect(200);
+    expect((await list(otherHr)).body.items).toEqual([]);
+    expect((await list(it)).body.items).toEqual([
+      expect.objectContaining({
+        id: record.id,
+        outstandingAssets: null,
+        canConfirm: false,
+      }),
+    ]);
+    expect((await list(hr)).body.items).toEqual([
+      expect.objectContaining({
+        id: record.id,
+        outstandingAssets: [
+          expect.objectContaining({
+            asset: expect.objectContaining({ tag: asset.tag }),
+          }),
+        ],
+      }),
+    ]);
+    const step = (name, actor) =>
+      api("post", `/api/clearance/${record.id}/${name}`, actor).send({});
+    await step("close", otherHr).expect(404);
+    await step("close", hr).expect(409);
+    await step("access", hr).expect(403);
+    await accept(handover.id).expect(201);
+    await step("close", hr).expect(409);
+    await step("access", it).expect(201);
+    await step("close", hr).expect(201);
+    await step("close", hr).expect(409);
+    expect(
+      await database.account.findUnique({ where: { id: exiting.id } }),
+    ).toMatchObject({ enabled: false, employmentStatus: "LEFT" });
+    expect((await list(it)).body.items).toEqual([]);
+    expect(
+      await database.auditEvent.count({
+        where: { entityId: record.id, entityType: "clearance-case" },
+      }),
+    ).toBe(3);
+  });
 });

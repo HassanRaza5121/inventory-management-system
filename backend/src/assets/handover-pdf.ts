@@ -37,6 +37,10 @@ export function handoverPdf(record: Receipt): Promise<Buffer> {
     field("Recipient response", record.response ?? "Pending");
     if (record.respondedAt)
       field("Response time (UTC)", record.respondedAt.toISOString());
+    if (record.delegateRef)
+      field("Acknowledgment delegate", record.delegateRef);
+    if (record.transferredAt)
+      field("Custody transferred (UTC)", record.transferredAt.toISOString());
     if (record.returnedAt) {
       field("Returned at (UTC)", record.returnedAt.toISOString());
       field(

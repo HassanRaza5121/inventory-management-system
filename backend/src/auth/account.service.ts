@@ -68,8 +68,10 @@ export class AccountService {
         await assertReferenceAvailable(tx, input.employeeRef);
         const employee = await tx.employee.findUnique({
           where: { employeeRef: input.employeeRef },
+          include: { clearance: { select: { id: true } } },
         });
-        if (employee && !employee.active) throw new ConflictException();
+        if (employee && (!employee.active || employee.clearance))
+          throw new ConflictException();
         if (!employee) {
           await tx.employee.create({
             data: {
@@ -125,13 +127,25 @@ export class AccountService {
     return this.database.$transaction(async (tx) => {
       const actor = await this.authorizeMutation(tx, hash);
       if (actor.id === id) throw new ForbiddenException();
+      await lockCatalog(tx);
       const existing = await tx.account.findUnique({
         where: { id },
         select: accountView,
       });
       if (!existing) throw new NotFoundException();
       if (!existing.employeeRef) throw new ForbiddenException();
-      await lockCatalog(tx);
+      const clearance = await tx.clearanceCase.findUnique({
+        where: { employeeRef: existing.employeeRef },
+        select: { id: true },
+      });
+      if (
+        clearance &&
+        (input.enabled === true ||
+          (input.employmentStatus !== undefined &&
+            input.employmentStatus !== existing.employmentStatus))
+      ) {
+        throw new ConflictException();
+      }
       if (
         (input.enabled ?? existing.enabled) &&
         (input.employmentStatus ?? existing.employmentStatus) ===

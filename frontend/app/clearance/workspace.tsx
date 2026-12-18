@@ -1,0 +1,342 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  buttonClass,
+  dateText,
+  inputClass,
+  panelClass,
+  post,
+  secondaryClass,
+  value,
+  type Page,
+} from "../assets/asset-client";
+
+interface Clearance {
+  id: string;
+  employeeRef: string;
+  employee: { displayName: string };
+  departmentCode: string;
+  startedAt: string;
+  accessRequired: boolean;
+  accessClearedAt: string | null;
+  closedAt: string | null;
+  canConfirm: boolean;
+  outstandingAssets:
+    { asset: { tag: string; item: { name: string } } }[] | null;
+}
+
+export function ClearanceWorkspace() {
+  const [roles, setRoles] = useState<string[]>();
+  const [state, setState] = useState<Page<Clearance>>();
+  const [cursor, setCursor] = useState<string>();
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failure, setFailure] = useState("");
+  const [listError, setListError] = useState("");
+  const hr = roles?.includes("HR") ?? false;
+  const it = roles?.includes("IT_HEAD") ?? false;
+  const admin = roles?.includes("SUPER_ADMIN") ?? false;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/auth/session", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!controller.signal.aborted) {
+          if (!response.ok) setRoles([]);
+          else {
+            const data = (await response.json()) as { roles: string[] };
+            if (!controller.signal.aborted) setRoles(data.roles);
+          }
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRoles([]);
+          setFailure("The current session could not be loaded.");
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!hr && !it) return;
+    const controller = new AbortController();
+    const params = cursor ? `?after=${encodeURIComponent(cursor)}` : "";
+    void fetch(`/api/clearance${params}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load clearance cases");
+        const page = (await response.json()) as Page<Clearance>;
+        if (!controller.signal.aborted) {
+          setState(page);
+          setListError("");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setState(undefined);
+          setListError("Clearance cases could not be loaded.");
+        }
+      });
+    return () => controller.abort();
+  }, [cursor, hr, it, revision]);
+
+  async function save(
+    path: string,
+    input: object,
+    success: string,
+    form?: HTMLFormElement,
+  ) {
+    setBusy(true);
+    setFailure("");
+    setMessage("");
+    try {
+      const response = await post(`/api/clearance${path}`, input);
+      if (!response.ok) {
+        setFailure(
+          response.status === 409
+            ? "This action conflicts with the current case or account status. Check the remaining obligations."
+            : "This action could not be saved. Check the references and your access.",
+        );
+        return;
+      }
+      form?.reset();
+      setCursor(undefined);
+      setRevision((current) => current + 1);
+      setMessage(success);
+    } catch {
+      setFailure(
+        "The result is unavailable. Refresh the case before trying again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>, coverage: boolean) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const employeeRef = value(data, "employeeRef");
+    if (coverage) {
+      void save(
+        "/coverage",
+        {
+          employeeRef,
+          departmentCode: value(data, "departmentCode").toUpperCase(),
+          active: value(data, "coverage") === "grant",
+        },
+        "Department coverage updated.",
+        form,
+      );
+    } else {
+      void save(
+        "",
+        { employeeRef, accessRequired: data.has("accessRequired") },
+        "Clearance started and application sign-in disabled.",
+        form,
+      );
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {!roles && <p role="status">Loading access…</p>}
+      {roles && !hr && !it && !admin && (
+        <p>Sign in with an authorized HR, IT, or administrator account.</p>
+      )}
+      {message && (
+        <p role="status" className="text-sm text-emerald-900">
+          {message}
+        </p>
+      )}
+      {failure && (
+        <p role="alert" className="text-sm text-red-900">
+          {failure}
+        </p>
+      )}
+      {admin && (
+        <form
+          onSubmit={(event) => submit(event, true)}
+          className={`${panelClass} space-y-3`}
+        >
+          <h2 className="text-lg font-semibold">HR department coverage</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm">
+              HR employee reference
+              <input
+                name="employeeRef"
+                className={inputClass}
+                maxLength={64}
+                required
+              />
+            </label>
+            <label className="text-sm">
+              Department code
+              <input
+                name="departmentCode"
+                className={inputClass}
+                maxLength={32}
+                required
+              />
+            </label>
+            <label className="text-sm">
+              Coverage
+              <select name="coverage" className={inputClass}>
+                <option value="grant">Grant</option>
+                <option value="revoke">Revoke</option>
+              </select>
+            </label>
+          </div>
+          <button className={buttonClass} disabled={busy}>
+            Save coverage
+          </button>
+        </form>
+      )}
+      {hr && (
+        <form
+          onSubmit={(event) => submit(event, false)}
+          className={`${panelClass} space-y-3`}
+        >
+          <h2 className="text-lg font-semibold">Start employee clearance</h2>
+          <label className="block text-sm">
+            Departing employee reference
+            <input
+              name="employeeRef"
+              className={inputClass}
+              maxLength={64}
+              required
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="accessRequired" />
+            Require IT access removal confirmation
+          </label>
+          <p className="text-sm text-stone-700">
+            Starting clearance disables the employee’s application sign-in and
+            revokes active sessions.
+          </p>
+          <button className={buttonClass} disabled={busy}>
+            Start clearance
+          </button>
+        </form>
+      )}
+      {(hr || it) && (
+        <section className={`${panelClass} space-y-3`}>
+          <h2 className="text-lg font-semibold">Clearance cases</h2>
+          {listError && (
+            <p role="alert" className="text-sm text-red-900">
+              {listError}
+            </p>
+          )}
+          {!listError && !state && (
+            <p role="status" className="text-sm">
+              Loading cases…
+            </p>
+          )}
+          {state?.items.length === 0 && (
+            <p className="text-sm">No clearance cases in your scope.</p>
+          )}
+          <ul className="space-y-3">
+            {state?.items.map((record) => {
+              const waitingForIt =
+                record.accessRequired && !record.accessClearedAt;
+              return (
+                <li
+                  key={record.id}
+                  className="space-y-2 rounded-md border border-stone-200 p-4"
+                >
+                  <h3 className="font-semibold">
+                    {record.employee.displayName} · {record.employeeRef}
+                  </h3>
+                  <p className="text-sm">
+                    {record.departmentCode} ·{" "}
+                    {record.closedAt
+                      ? `Cleared ${dateText(record.closedAt)}`
+                      : `Started ${dateText(record.startedAt)}`}
+                  </p>
+                  {record.accessRequired && (
+                    <p className="text-sm">
+                      IT access removal {waitingForIt ? "pending" : "confirmed"}
+                    </p>
+                  )}
+                  {record.outstandingAssets && (
+                    <div className="text-sm">
+                      <p>
+                        Outstanding assets ({record.outstandingAssets.length})
+                      </p>
+                      <ul className="ml-5 list-disc">
+                        {record.outstandingAssets.map(({ asset }) => (
+                          <li key={asset.tag}>
+                            {asset.tag} · {asset.item.name}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {!record.closedAt && it && waitingForIt && (
+                    <button
+                      className={secondaryClass}
+                      disabled={busy}
+                      onClick={() =>
+                        void save(
+                          `/${record.id}/access`,
+                          {},
+                          "IT access removal confirmed.",
+                        )
+                      }
+                    >
+                      Confirm IT access removed
+                    </button>
+                  )}
+                  {!record.closedAt &&
+                    record.canConfirm &&
+                    !waitingForIt &&
+                    record.outstandingAssets?.length === 0 && (
+                      <button
+                        className={buttonClass}
+                        disabled={busy}
+                        onClick={() =>
+                          void save(
+                            `/${record.id}/close`,
+                            {},
+                            "Employee clearance confirmed.",
+                          )
+                        }
+                      >
+                        Confirm clearance
+                      </button>
+                    )}
+                </li>
+              );
+            })}
+          </ul>
+          {cursor && (
+            <button
+              className={secondaryClass}
+              onClick={() => setCursor(undefined)}
+            >
+              First page
+            </button>
+          )}
+          {state?.nextCursor && (
+            <button
+              className={secondaryClass}
+              onClick={() => setCursor(state.nextCursor ?? undefined)}
+            >
+              Next page
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

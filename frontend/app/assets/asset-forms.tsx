@@ -319,3 +319,184 @@ export function ResponseForm({
     </form>
   );
 }
+
+export function TransferForm({
+  asset,
+  current,
+  onSave,
+}: {
+  asset: Asset;
+  current: Handover;
+  onSave: (message: string) => void;
+}) {
+  const [kind, setKind] = useState("employee");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await post(`/api/assets/${asset.id}/transfer`, {
+        assignmentId: current.id,
+        expectedVersion: asset.version,
+        locationCode: value(form, "locationCode"),
+        reason: value(form, "reason"),
+        employeeRef: value(form, "employeeRef") || undefined,
+        departmentCode: value(form, "departmentCode") || undefined,
+        custodyLocationCode: value(form, "custodyLocationCode") || undefined,
+        delegateRef: value(form, "delegateRef") || undefined,
+      });
+      if (!response.ok) {
+        setMessage(
+          "Transfer could not be recorded. Refresh the asset and check that the new custodian and location are eligible.",
+        );
+        return;
+      }
+      onSave("Custody transferred.");
+    } catch {
+      setMessage(
+        "The transfer result is unavailable. Refresh the asset before trying again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="space-y-3 rounded-md border border-stone-200 p-4"
+    >
+      <h3 className="font-semibold">Transfer custody</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          Custodian type
+          <select
+            className={inputClass}
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
+          >
+            <option value="employee">Employee</option>
+            <option value="department">Department</option>
+            <option value="location">Location</option>
+          </select>
+        </label>
+        {kind === "employee" && (
+          <Lookup
+            label="New custodian employee reference"
+            name="employeeRef"
+            source="recipients"
+          />
+        )}
+        {kind === "department" && (
+          <label className="text-sm">
+            Department code
+            <input
+              className={inputClass}
+              name="departmentCode"
+              maxLength={32}
+              required
+            />
+          </label>
+        )}
+        {kind === "location" && (
+          <Lookup
+            label="Accountable location code"
+            name="custodyLocationCode"
+            source="location-options"
+          />
+        )}
+        {kind !== "employee" && (
+          <Lookup
+            label="Accountable delegate reference"
+            name="delegateRef"
+            source="recipients"
+          />
+        )}
+        <Lookup
+          label="Physical location after transfer"
+          name="locationCode"
+          source="location-options"
+          initial={asset.physicalLocationCode}
+        />
+      </div>
+      <label className="block text-sm">
+        Transfer reason
+        <input className={inputClass} name="reason" maxLength={300} required />
+      </label>
+      {message && (
+        <p role="alert" className="text-sm text-red-900">
+          {message}
+        </p>
+      )}
+      <button className={buttonClass} disabled={busy}>
+        Transfer asset
+      </button>
+    </form>
+  );
+}
+
+export function EvidenceForm({
+  record,
+  onSave,
+}: {
+  record: Handover;
+  onSave: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(
+        `/api/assets/handovers/${record.id}/evidence`,
+        { method: "POST", body },
+      );
+      if (!response.ok) {
+        setMessage(
+          "Upload failed. Select a signed PDF up to 2 MiB and check your access.",
+        );
+        return;
+      }
+      form.reset();
+      onSave("Signed handover PDF attached.");
+    } catch {
+      setMessage(
+        "The upload result is unavailable. Refresh the handover before trying again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="mt-4 space-y-2" onSubmit={submit}>
+      <label className="block text-sm">
+        Signed handover PDF, up to 2 MiB
+        <input
+          type="file"
+          className={inputClass}
+          name="file"
+          accept="application/pdf,.pdf"
+          required
+        />
+      </label>
+      <button className={secondaryClass} disabled={busy}>
+        Attach signed PDF
+      </button>
+      {message && (
+        <p className="text-sm text-red-900" role="alert">
+          {message}
+        </p>
+      )}
+    </form>
+  );
+}

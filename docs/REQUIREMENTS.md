@@ -33,7 +33,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 3 evidence
 
 - **AUTH-01** — A preprovisioned Active account can sign in with Entra. Test PKCE, signed token and nonce validation, wrong tenant, unmapped users, callback expiry and replay. The live company tenant is pending.
-- **AUTH-02** — Logout, role change and deactivation invalidate active sessions. Expired sessions and sign-in by Leaving or Left accounts are denied. This implements the session side of **HR-01**. Inventory clearance follows in Phase 8.
+- **AUTH-02** — Logout, role change and deactivation invalidate active sessions. Expired sessions and sign-in by Leaving or Left accounts are denied. This implements the session side of **HR-01**.
 - **SEC-01 foundation** — Staff see their own account and cannot list or mutate administrative records. The API checks the administrator role and requires same-origin writes. Asset-level authorization is exercised when assets arrive.
 - **AUD-01 extension** — Provisioning, sign-in, sign-out and access changes append audit events. Role and status history records before and after values without storing credentials.
 
@@ -64,3 +64,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **PUR-01** — The tests receive four of ten laptops with one rejected for replacement. Exactly four tags exist and six remain due after a retry.
 - **PUR-02** — The requester and proposal author cannot approve. A person who issued the order cannot receive it, even with both roles.
 - **STK-03** — Reorder suggestions use issued order quantities still due and account for partial receiving or corrections.
+
+## Phase 8 evidence
+
+- **AST-02 Phase 8** — A transfer closes the outgoing handover and opens the successor in one transaction. Employee and delegate handovers and signed PDFs are scoped to their recipient.
+- **HR-01 Phase 8** — Department-scoped HR starts clearance and app sessions are revoked. An open employee or delegate handover, or pending required IT access removal, prevents confirmation.

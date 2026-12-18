@@ -22,12 +22,14 @@ import {
   assetView,
   eligibleEmployee,
   handoverView,
+  ownHandover,
 } from "./asset-read.service";
 import {
   IssueAsset,
   RegisterAsset,
   RespondToHandover,
   ReturnAsset,
+  TransferAsset,
 } from "./dto";
 
 const usableLocationKinds = [
@@ -312,6 +314,133 @@ export class AssetCustodyService {
     return assignment;
   }
 
+  async transfer(assetId: string, input: TransferAsset, request: AuthRequest) {
+    requireStore(request.sessionAccount);
+    const targets = [
+      input.employeeRef,
+      input.departmentCode,
+      input.custodyLocationCode,
+    ].filter(Boolean);
+    if (
+      targets.length !== 1 ||
+      Boolean(input.employeeRef) === Boolean(input.delegateRef)
+    )
+      throw new BadRequestException();
+    return this.database.$transaction(async (tx) => {
+      await protectReferences(tx);
+      await lockAsset(tx, assetId);
+      const actor = requireStore(await checkActor(tx, request));
+      const current = await tx.assetAssignment.findFirst({
+        where: { id: input.assignmentId, assetId },
+        include: { asset: true },
+      });
+      if (!current) throw new NotFoundException();
+      if (
+        current.returnedAt ||
+        current.transferredAt ||
+        current.asset.status !== "ASSIGNED" ||
+        current.asset.version !== input.expectedVersion
+      ) {
+        throw new ConflictException();
+      }
+      if (
+        (current.employeeRef && current.employeeRef === input.employeeRef) ||
+        (current.departmentCode &&
+          current.departmentCode === input.departmentCode &&
+          current.delegateRef === input.delegateRef) ||
+        (current.custodyLocationCode &&
+          current.custodyLocationCode === input.custodyLocationCode &&
+          current.delegateRef === input.delegateRef)
+      ) {
+        throw new ConflictException();
+      }
+      await ensureUsableLocation(tx, input.locationCode);
+      const recipient = await this.transferRecipient(tx, input);
+      const at = await databaseTime(tx);
+      await tx.assetAssignment.update({
+        where: { id: current.id },
+        data: {
+          transferredAt: at,
+          transferredById: actor.id,
+          transferredByName: actor.displayName,
+          transferReason: input.reason.trim(),
+        },
+      });
+      const next = await tx.assetAssignment.create({
+        data: {
+          assetId,
+          transferFromId: current.id,
+          employeeRef: input.employeeRef,
+          departmentCode: input.departmentCode,
+          custodyLocationCode: input.custodyLocationCode,
+          delegateRef: input.delegateRef,
+          custodianName: recipient,
+          issuedAt: at,
+          issuedById: actor.id,
+          issuedByName: actor.displayName,
+          issueCondition: current.asset.condition,
+          issueLocationCode: input.locationCode,
+        },
+        select: handoverView,
+      });
+      await tx.asset.update({
+        where: { id: assetId },
+        data: {
+          physicalLocationCode: input.locationCode,
+          version: { increment: 1 },
+        },
+      });
+      await this.audit.append(tx, {
+        action: "asset.transferred",
+        actorId: actor.id,
+        entityType: "asset",
+        entityId: assetId,
+        requestId: request.requestId ?? randomUUID(),
+        details: { previousAssignmentId: current.id, newAssignmentId: next.id },
+      });
+      return next;
+    });
+  }
+
+  private async transferRecipient(
+    tx: Prisma.TransactionClient,
+    input: TransferAsset,
+  ): Promise<string> {
+    const employee = await tx.employee.findFirst({
+      where: {
+        employeeRef: input.employeeRef ?? input.delegateRef,
+        ...eligibleEmployee,
+      },
+      select: {
+        displayName: true,
+        orgUnit: { select: { code: true, parentCode: true, active: true } },
+      },
+    });
+    if (!employee) throw new ConflictException();
+    if (input.employeeRef) return employee.displayName;
+    if (input.departmentCode) {
+      const unit = await tx.orgUnit.findFirst({
+        where: { code: input.departmentCode, active: true, kind: "DEPARTMENT" },
+      });
+      if (
+        !unit ||
+        !employee.orgUnit?.active ||
+        (employee.orgUnit.code !== unit.code &&
+          employee.orgUnit.parentCode !== unit.code)
+      )
+        throw new ConflictException();
+      return unit.name;
+    }
+    if (!input.custodyLocationCode) throw new BadRequestException();
+    await ensureUsableLocation(tx, input.custodyLocationCode);
+    return (
+      await tx.location.findUniqueOrThrow({
+        where: { code: input.custodyLocationCode },
+        select: { name: true },
+      })
+    ).name;
+  }
+
   async respond(
     assignmentId: string,
     input: RespondToHandover,
@@ -323,7 +452,7 @@ export class AssetCustodyService {
     if ((input.response === HandoverResponse.DISPUTED) !== Boolean(reason))
       throw new BadRequestException();
     return this.database.$transaction(async (tx) => {
-      const scope = { id: assignmentId, employeeRef };
+      const scope = { id: assignmentId, ...ownHandover(employeeRef) };
       const assignment = await tx.assetAssignment.findFirst({
         where: scope,
         select: { assetId: true },
@@ -334,7 +463,8 @@ export class AssetCustodyService {
       if (actor.employeeRef !== employeeRef) throw new NotFoundException();
       const current = await tx.assetAssignment.findFirst({ where: scope });
       if (!current) throw new NotFoundException();
-      if (current.returnedAt || current.response) throw new ConflictException();
+      if (current.returnedAt || current.transferredAt || current.response)
+        throw new ConflictException();
       const result = await tx.assetAssignment.update({
         where: { id: assignmentId },
         data: {
@@ -379,7 +509,11 @@ export class AssetCustodyService {
         include: { asset: true },
       });
       if (!current) throw new NotFoundException();
-      if (current.returnedAt || current.asset.status !== AssetStatus.ASSIGNED)
+      if (
+        current.returnedAt ||
+        current.transferredAt ||
+        current.asset.status !== AssetStatus.ASSIGNED
+      )
         throw new ConflictException();
       await ensureUsableLocation(tx, input.locationCode);
       const status = storageStatus(input.condition);
