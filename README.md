@@ -2,16 +2,29 @@
 
 An internal application for office equipment custody, quantity stock, purchasing, maintenance and employee clearance. See the [pilot proposal](docs/PROPOSAL.md) and [delivery status](docs/PROGRESS.md).
 
-## Phase 1 setup
+## Local development
 
-Use Git, Node.js 24 and npm 11 on Linux or a compatible shell. In a checkout with a Git working tree, run:
+Use Git, Node.js 24, npm 11, Docker and Docker Compose v2 on Linux or a compatible shell.
 
 ```sh
 npm ci
-npm run check
 git config commit.template .gitmessage
+cp deploy/.env.example deploy/.env
+cp backend/.env.example backend/.env
 ```
 
-Use `npm run format` to apply formatting. The repository checks cover formatting, secret detection on tracked files and dependency audit. Husky runs staged checks and validates commit messages when committing locally.
+Edit the two ignored files. Set `POSTGRES_PASSWORD` in `deploy/.env`. In `backend/.env`, set `DATABASE_URL` to a connection URL that begins with `postgresql://` followed by `inventory:<password>@127.0.0.1:5432/inventory?schema=public`. Replace `<password>` with the same password, percent-encoded if needed. Keep the database port consistent across both files.
 
-Phase 2 introduces the application and the local PostgreSQL setup. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) before sharing changes.
+```sh
+docker compose --env-file deploy/.env -f deploy/compose.yml up -d --wait
+npm run db:generate
+npm run db:migrate -w backend
+npm run build -w backend
+npm run start -w backend
+```
+
+In another terminal, run `npm run dev -w frontend` and visit [Office Inventory](http://localhost:3000). The web shell reports whether the API and migrated database are reachable. If the API uses a different port, copy `frontend/.env.example` to `frontend/.env` and set `INVENTORY_API_ORIGIN`.
+
+For endpoints and test setup, see the [API README](backend/README.md). To pause the local database while preserving its data, run `docker compose --env-file deploy/.env -f deploy/compose.yml stop`.
+
+`npm run check` verifies formatting, scans tracked files for secrets and audits dependencies. Use `npm run format` to apply formatting. Husky runs staged checks and validates commit messages locally. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) before sharing changes.

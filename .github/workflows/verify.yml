@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,3 +32,38 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npm run commitlint -- --from "$BASE_SHA" --to "$HEAD_SHA"
+
+  application-checks:
+    runs-on: ubuntu-latest
+    env:
+      HUSKY: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      SCARF_ANALYTICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start disposable PostgreSQL
+        shell: bash
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          POSTGRES_PASSWORD="$password" docker compose -p inventory-ci -f deploy/compose.yml up -d --wait
+          database_url="$(printf 'postgresql://%s:%s@127.0.0.1:5432/inventory?schema=public' inventory "$password")"
+          printf 'DATABASE_URL=%s\nTEST_DATABASE_URL=%s\n' "$database_url" "$database_url" >> "$GITHUB_ENV"
+      - run: npm run db:generate
+      - run: npm run db:validate -w backend
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Verify migrations against clean and migrated databases
+        run: |
+          npm run db:migrate -w backend
+          npm run db:migrate -w backend
+          npm run db:drift -w backend
+      - run: npm test

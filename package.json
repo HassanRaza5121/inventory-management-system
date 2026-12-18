@@ -13,7 +13,12 @@
     "check": "npm run format:check && npm run scan:secrets && npm audit --audit-level=high",
     "scan:secrets": "git ls-files -z | xargs -0 -r secretlint --maskSecrets",
     "commitlint": "commitlint --strict",
-    "lint:staged": "lint-staged"
+    "lint:staged": "lint-staged",
+    "db:generate": "npm run db:generate -w backend",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build --workspaces",
+    "test": "npm run test -w backend"
   },
   "lint-staged": {
     "*": [
@@ -28,5 +33,14 @@
     "lint-staged": "17.7.0",
     "prettier": "3.10.3",
     "secretlint": "14.1.0"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
   }
 }

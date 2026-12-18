@@ -24,3 +24,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 | FIN-01 | Budgets distinguish actuals and commitments.                                 | With a PKR 100,000 budget, a PKR 30,000 commitment and PKR 12,000 received, actual is 12,000, committed 18,000 and available 70,000. | Should   | Finance               | 12     |
 | LIC-01 | Restricted licenses respect entitlements and access.                         | An excess seat grant fails and an unrelated employee cannot see license details.                                                     | Should   | IT                    | 13     |
 | CNT-01 | Blind counts hide expected stock and require independent review.             | The counter cannot see expected contents or approve their count. Approval flags the missing asset.                                   | Should   | Executive             | 15     |
+
+## Phase 2 evidence
+
+- **AUD-01 foundation** — `backend/prisma/migrations/20261218000000_create_audit_events/migration.sql` adds the audit table and mutation guard. `backend/test/foundation.test.cjs` exercises transactional append and rollback and verifies that update, delete and truncate fail. Business event coverage and an authorized viewer arrive with the corresponding features.
+- **Operational foundation** — `GET /api/health/live` and `GET /api/health/ready` are tested against disposable PostgreSQL, including an unmigrated database. The same suite verifies safe error responses, correlation IDs and development-only Swagger access.

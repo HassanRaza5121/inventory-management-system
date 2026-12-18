@@ -21,3 +21,6 @@ backups/
 uploads/
 attachments/
 data/
+backend/src/generated/
+*.tsbuildinfo
+frontend/next-env.d.ts
