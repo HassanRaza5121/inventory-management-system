@@ -42,3 +42,10 @@
 - Added append-only consumable movements, exact unit conversions, atomic paired transfers, linked usable returns, adjustments and reversals. PostgreSQL prevents negative stock. The stock screen compares posted on-hand quantities with the ledger.
 - Added per-location reorder policies, low-stock alerts and suggestions that account for manually recorded expected inbound. Automated purchasing is the next milestone.
 - Verified all 41 automated tests, including concurrent issues, exact conversion and transfer, duplicate retries, low-stock calculation, and storage guardrails. Clean and repeat migration plus Prisma drift passed. The Phase 5 upgrade preserved an open asset assignment and created no stock entries. Chromium confirmed the two-box receipt, five-unit issue, six-unit transfer, reorder suggestion and ledger reconciliation. The audit gate found zero high or critical findings.
+
+## Phase 7 — Requests and purchasing
+
+- Added staff requests, stock checks, stock fulfillment, and independently approved purchase orders.
+- Added repeat-safe partial receipt and correction through the asset and stock transaction paths. Reorder estimates prefer outstanding issued orders.
+- Verified lint, type checks, production builds, all 45 tests, migration replay and schema drift. The Phase 6 upgrade preserved the existing stock balance. Chromium verified request submission through an independently approved and issued order and a partial receipt with four tags and six units due. The audit gate reported zero high or critical findings.
+- Added a Windows WSL 2 guide. The next milestone is Phase 8 custody transfers and employee clearance.

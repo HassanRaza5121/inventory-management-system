@@ -31,7 +31,20 @@ const positionView = {
 
 type Position = Prisma.StockPositionGetPayload<{ select: typeof positionView }>;
 
-function withReorder(row: Position) {
+async function orderInbound(tx: Prisma.TransactionClient, ids: string[]) {
+  if (!ids.length) return new Map<string, Prisma.Decimal>();
+  const values = await tx.$queryRaw<{ id: string; due: Prisma.Decimal }[]>`
+    SELECT p.id, SUM(CASE WHEN o.state = 'ISSUED' THEN o.quantity - o.accepted ELSE 0 END) AS due
+    FROM stock_positions p
+    JOIN supply_requests r ON r.item_code = p.item_code AND r.location_code = p.location_code
+    JOIN purchase_orders o ON o.request_id = r.id AND o.issued_at IS NOT NULL
+    WHERE p.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+    GROUP BY p.id
+  `;
+  return new Map(values.map((value) => [value.id, value.due]));
+}
+
+function withReorder(row: Position, orderDue?: Prisma.Decimal) {
   const active =
     row.item.active &&
     row.item.category.active &&
@@ -39,12 +52,19 @@ function withReorder(row: Position) {
     row.location.active;
   const low =
     active && row.reorderPoint !== null && row.onHand.lte(row.reorderPoint);
+  const inbound = orderDue ?? row.inbound;
+  const inboundReference =
+    orderDue === undefined ? row.inboundReference : "Issued purchase orders";
   const shortage =
     low && row.target
-      ? row.target.minus(row.onHand).minus(row.inbound)
+      ? row.target.minus(row.onHand).minus(inbound)
       : new Prisma.Decimal(0);
   return {
     ...row,
+    manualInbound: row.inbound,
+    manualInboundReference: row.inboundReference,
+    inbound,
+    inboundReference,
     active,
     low,
     suggestedOrder: shortage.gt(0) ? shortage : new Prisma.Decimal(0),
@@ -90,7 +110,14 @@ export class StockReadService {
       orderBy: { id: "asc" },
       select: positionView,
     });
-    return page(rows.map(withReorder), (row) => row.id);
+    const due = await orderInbound(
+      this.database,
+      rows.map((row) => row.id),
+    );
+    return page(
+      rows.map((row) => withReorder(row, due.get(row.id))),
+      (row) => row.id,
+    );
   }
 
   async movements(query: MovementQuery, request: AuthRequest) {
@@ -139,7 +166,10 @@ export class StockReadService {
         });
         const ledgerOnHand = ledger._sum.delta ?? new Prisma.Decimal(0);
         return {
-          position: withReorder(row),
+          position: withReorder(
+            row,
+            (await orderInbound(tx, [row.id])).get(row.id),
+          ),
           ledgerOnHand,
           matches: ledgerOnHand.eq(row.onHand),
         };

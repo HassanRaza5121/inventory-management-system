@@ -7,6 +7,10 @@ const config: NextConfig = {
       process.env.INVENTORY_API_ORIGIN ?? "http://127.0.0.1:3001",
     ).origin;
     return [
+      {
+        source: "/api/purchasing/:path*",
+        destination: `${origin}/api/purchasing/:path*`,
+      },
       { source: "/api/auth/:path*", destination: `${origin}/api/auth/:path*` },
       {
         source: "/api/stock/:path*",

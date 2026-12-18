@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
-import type { AuthRequest } from "../auth/access";
+import type { AccountView, AuthRequest } from "../auth/access";
 import { tokenHash } from "../auth/tokens";
 import { DatabaseService } from "../database/database.service";
 import {
@@ -137,49 +137,12 @@ export class AssetCustodyService {
           actor.id,
         );
         if (earlier) return earlier;
-        const item = await tx.itemDefinition.findFirst({
-          where: {
-            code: input.itemCode,
-            active: true,
-            category: {
-              active: true,
-              kind: ItemKind.ASSET,
-              group: { active: true },
-            },
-          },
-          include: { category: { select: { code: true, parentCode: true } } },
-        });
-        if (!item) throw new ConflictException();
-        await ensureUsableLocation(tx, input.locationCode);
-        const tag = await nextTag(
+        return this.registerWithinTransaction(
           tx,
-          item.category.parentCode,
-          item.category.code,
+          input,
+          actor,
+          request.requestId ?? randomUUID(),
         );
-        const asset = await tx.asset.create({
-          data: {
-            tag,
-            itemCode: item.code,
-            serial,
-            legacyIdentifier,
-            condition: input.condition,
-            status: storageStatus(input.condition),
-            physicalLocationCode: input.locationCode,
-            registrationKey: requestKey,
-            registrationHash,
-            registeredById: actor.id,
-          },
-          select: assetView,
-        });
-        await this.audit.append(tx, {
-          action: "asset.registered",
-          actorId: actor.id,
-          entityType: "asset",
-          entityId: asset.id,
-          requestId: request.requestId ?? randomUUID(),
-          details: { status: asset.status, location: input.locationCode },
-        });
-        return asset;
       });
     } catch (error) {
       if (
@@ -200,69 +163,78 @@ export class AssetCustodyService {
     }
   }
 
+  async registerWithinTransaction(
+    tx: Prisma.TransactionClient,
+    input: RegisterAsset,
+    actor: AccountView,
+    requestId: string,
+  ) {
+    const serial = input.serial?.trim() ?? null;
+    const legacyIdentifier = input.legacyIdentifier?.trim() ?? null;
+    const requestKey = input.requestKey.toLowerCase();
+    const registrationHash = tokenHash(
+      JSON.stringify([
+        input.itemCode,
+        input.locationCode,
+        input.condition,
+        serial,
+        legacyIdentifier,
+      ]),
+    );
+    const item = await tx.itemDefinition.findFirst({
+      where: {
+        code: input.itemCode,
+        active: true,
+        category: {
+          active: true,
+          kind: ItemKind.ASSET,
+          group: { active: true },
+        },
+      },
+      include: { category: { select: { code: true, parentCode: true } } },
+    });
+    if (!item) throw new ConflictException();
+    await ensureUsableLocation(tx, input.locationCode);
+    const tag = await nextTag(tx, item.category.parentCode, item.category.code);
+    const asset = await tx.asset.create({
+      data: {
+        tag,
+        itemCode: item.code,
+        serial,
+        legacyIdentifier,
+        condition: input.condition,
+        status: storageStatus(input.condition),
+        physicalLocationCode: input.locationCode,
+        registrationKey: requestKey,
+        registrationHash,
+        registeredById: actor.id,
+      },
+      select: assetView,
+    });
+    await this.audit.append(tx, {
+      action: "asset.registered",
+      actorId: actor.id,
+      entityType: "asset",
+      entityId: asset.id,
+      requestId: requestId,
+      details: { status: asset.status, location: input.locationCode },
+    });
+    return asset;
+  }
+
   async issue(assetId: string, input: IssueAsset, request: AuthRequest) {
     requireStore(request.sessionAccount);
     return this.database
       .$transaction(async (tx) => {
         await protectReferences(tx);
-        await lockAsset(tx, assetId);
         const actor = requireStore(await checkActor(tx, request));
-        const asset = await tx.asset.findUnique({
-          where: { id: assetId },
-          include: {
-            item: { include: { category: { include: { group: true } } } },
-          },
-        });
-        if (!asset) throw new NotFoundException();
-        if (
-          asset.status !== AssetStatus.IN_STOCK ||
-          asset.version !== input.expectedVersion ||
-          !asset.item.active ||
-          !asset.item.category.active ||
-          !asset.item.category.group.active
-        )
-          throw new ConflictException();
-        await ensureUsableLocation(tx, asset.physicalLocationCode);
-        if (asset.physicalLocationCode !== input.locationCode)
-          await ensureUsableLocation(tx, input.locationCode);
-        const employee = await tx.employee.findFirst({
-          where: { employeeRef: input.employeeRef, ...eligibleEmployee },
-          select: { employeeRef: true, displayName: true },
-        });
-        if (!employee) throw new ConflictException();
-
-        const assignment = await tx.assetAssignment.create({
-          data: {
-            assetId,
-            employeeRef: employee.employeeRef,
-            custodianName: employee.displayName,
-            issuedById: actor.id,
-            issuedByName: actor.displayName,
-            issueCondition: asset.condition,
-            issueLocationCode: input.locationCode,
-          },
-          select: handoverView,
-        });
-        await tx.asset.update({
-          where: { id: assetId },
-          data: {
-            status: AssetStatus.ASSIGNED,
-            version: { increment: 1 },
-            physicalLocationCode: input.locationCode,
-          },
-        });
-        await this.audit.append(tx, {
-          action: "asset.issued",
-          actorId: actor.id,
-          entityType: "asset",
-          entityId: assetId,
-          requestId: request.requestId ?? randomUUID(),
-          details: {
-            assignmentId: assignment.id,
-            location: input.locationCode,
-          },
-        });
-        return assignment;
+        return this.issueWithinTransaction(
+          tx,
+          assetId,
+          input,
+          actor,
+          request.requestId ?? randomUUID(),
+        );
       })
       .catch((error: unknown) => {
         if (
@@ -272,6 +244,72 @@ export class AssetCustodyService {
           throw new ConflictException();
         throw error;
       });
+  }
+
+  async issueWithinTransaction(
+    tx: Prisma.TransactionClient,
+    assetId: string,
+    input: IssueAsset,
+    actor: AccountView,
+    requestId: string,
+  ) {
+    await lockAsset(tx, assetId);
+    const asset = await tx.asset.findUnique({
+      where: { id: assetId },
+      include: {
+        item: { include: { category: { include: { group: true } } } },
+      },
+    });
+    if (!asset) throw new NotFoundException();
+    if (
+      asset.status !== AssetStatus.IN_STOCK ||
+      asset.version !== input.expectedVersion ||
+      !asset.item.active ||
+      !asset.item.category.active ||
+      !asset.item.category.group.active
+    )
+      throw new ConflictException();
+    await ensureUsableLocation(tx, asset.physicalLocationCode);
+    if (asset.physicalLocationCode !== input.locationCode)
+      await ensureUsableLocation(tx, input.locationCode);
+    const employee = await tx.employee.findFirst({
+      where: { employeeRef: input.employeeRef, ...eligibleEmployee },
+      select: { employeeRef: true, displayName: true },
+    });
+    if (!employee) throw new ConflictException();
+
+    const assignment = await tx.assetAssignment.create({
+      data: {
+        assetId,
+        employeeRef: employee.employeeRef,
+        custodianName: employee.displayName,
+        issuedById: actor.id,
+        issuedByName: actor.displayName,
+        issueCondition: asset.condition,
+        issueLocationCode: input.locationCode,
+      },
+      select: handoverView,
+    });
+    await tx.asset.update({
+      where: { id: assetId },
+      data: {
+        status: AssetStatus.ASSIGNED,
+        version: { increment: 1 },
+        physicalLocationCode: input.locationCode,
+      },
+    });
+    await this.audit.append(tx, {
+      action: "asset.issued",
+      actorId: actor.id,
+      entityType: "asset",
+      entityId: assetId,
+      requestId: requestId,
+      details: {
+        assignmentId: assignment.id,
+        location: input.locationCode,
+      },
+    });
+    return assignment;
   }
 
   async respond(

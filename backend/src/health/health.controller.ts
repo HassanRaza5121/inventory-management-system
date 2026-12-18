@@ -38,7 +38,8 @@ export class HealthController {
         FROM unnest(ARRAY['audit_events','accounts','app_sessions','oidc_flows',
           'org_units','employees','locations','vendors','item_groups','item_categories',
           'item_definitions','directory_revision','employee_imports','assets','asset_assignments','asset_tag_counters',
-          'stock_item_policies','stock_unit_conversions','stock_positions','stock_movements','stock_entries']) AS listings(name)
+          'stock_item_policies','stock_unit_conversions','stock_positions','stock_movements','stock_entries',
+          'supply_requests','purchase_orders','purchase_receipts','receipt_corrections','supply_fulfillments']) AS listings(name)
       `;
       if (!result?.ready) throw new ServiceUnavailableException();
     } catch {

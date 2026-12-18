@@ -259,7 +259,7 @@ export function StockSettings({
                   name="inbound"
                   className={inputStyle}
                   inputMode="decimal"
-                  defaultValue={locationPolicy?.inbound ?? "0"}
+                  defaultValue={locationPolicy?.manualInbound ?? "0"}
                   required
                 />
               </label>
@@ -269,7 +269,7 @@ export function StockSettings({
                   name="inboundReference"
                   className={inputStyle}
                   maxLength={100}
-                  defaultValue={locationPolicy?.inboundReference ?? ""}
+                  defaultValue={locationPolicy?.manualInboundReference ?? ""}
                 />
               </label>
             </div>

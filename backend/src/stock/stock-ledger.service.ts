@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
-import type { AuthRequest } from "../auth/access";
+import type { AccountView, AuthRequest } from "../auth/access";
 import { tokenHash } from "../auth/tokens";
 import { DatabaseService } from "../database/database.service";
 import { Prisma, StockMovementKind } from "../generated/prisma/client";
@@ -219,6 +219,15 @@ export class StockLedgerService {
           where: { id: original.id },
         });
         if (
+          (await tx.purchaseReceipt.findUnique({
+            where: { stockMovementId: id },
+          })) ||
+          (await tx.supplyFulfillment.findUnique({
+            where: { stockMovementId: id },
+          }))
+        )
+          throw new ConflictException();
+        if (
           movement.kind === "REVERSAL" ||
           (await tx.stockMovement.findUnique({
             where: { reversesId: movement.id },
@@ -278,59 +287,14 @@ export class StockLedgerService {
         );
         if (existing) return existing;
         const draft = await prepare(tx);
-        await this.checkPosition(tx, draft);
-        const [clock] = await tx.$queryRaw<
-          { at: Date }[]
-        >`SELECT clock_timestamp()::timestamptz(3) AS at`;
-        const header = await tx.stockMovement.create({
-          data: {
-            ...draft,
-            requestKey,
-            payloadHash,
-            actorId: actor.id,
-            actorName: actor.displayName,
-            postedAt: clock.at,
-          },
-          select: { id: true },
-        });
-        await tx.stockEntry.createMany({
-          data: [
-            ...(draft.fromCode
-              ? [
-                  {
-                    movementId: header.id,
-                    locationCode: draft.fromCode,
-                    delta: draft.baseQuantity.neg(),
-                  },
-                ]
-              : []),
-            ...(draft.toCode
-              ? [
-                  {
-                    movementId: header.id,
-                    locationCode: draft.toCode,
-                    delta: draft.baseQuantity,
-                  },
-                ]
-              : []),
-          ],
-        });
-        await this.audit.append(tx, {
-          actorId: actor.id,
-          action: `stock.${kind.toLowerCase()}`,
-          entityType: "stock-movement",
-          entityId: header.id,
-          requestId: request.requestId ?? randomUUID(),
-          details: {
-            itemCode,
-            baseQuantity: draft.baseQuantity.toString(),
-            reversesId: draft.reversesId,
-          },
-        });
-        return tx.stockMovement.findUniqueOrThrow({
-          where: { id: header.id },
-          select: movementView,
-        });
+        return this.save(
+          tx,
+          draft,
+          actor,
+          requestKey,
+          payloadHash,
+          request.requestId ?? randomUUID(),
+        );
       });
     } catch (error) {
       if (
@@ -349,6 +313,159 @@ export class StockLedgerService {
       }
       throw error;
     }
+  }
+
+  async postForPurchasing(
+    tx: Prisma.TransactionClient,
+    actor: AccountView,
+    requestId: string,
+    itemCode: string,
+    locationCode: string,
+    quantity: Prisma.Decimal,
+    kind: "ISSUE" | "RECEIPT",
+    reference: string,
+  ): Promise<Posting> {
+    const item = await usableItem(tx, itemCode);
+    await checkLocations(tx, locationCode);
+    validateQuantity(quantity, await getScale(tx, itemCode));
+    if (quantity.lte(0)) throw new BadRequestException();
+    return this.save(
+      tx,
+      {
+        kind,
+        itemCode,
+        fromCode: kind === "ISSUE" ? locationCode : null,
+        toCode: kind === "RECEIPT" ? locationCode : null,
+        unit: item.baseUnit,
+        entered: quantity,
+        factor: new Prisma.Decimal(1),
+        baseQuantity: quantity,
+        reference,
+        reason: null,
+        relatedIssueId: null,
+        reversesId: null,
+      },
+      actor,
+      randomUUID(),
+      tokenHash(reference),
+      requestId,
+    );
+  }
+
+  async reversePurchaseReceipt(
+    tx: Prisma.TransactionClient,
+    actor: AccountView,
+    requestId: string,
+    movementId: string,
+    reason: string,
+  ): Promise<Posting> {
+    const original = await tx.stockMovement.findUniqueOrThrow({
+      where: { id: movementId },
+    });
+    if (
+      original.kind !== "RECEIPT" ||
+      !original.toCode ||
+      (await tx.stockMovement.findUnique({ where: { reversesId: movementId } }))
+    )
+      throw new ConflictException();
+    // Refuse to remove units after any later debit at that position. The ledger has no lot allocations in this phase.
+    const debit = await tx.stockEntry.findFirst({
+      where: {
+        locationCode: original.toCode,
+        delta: { lt: 0 },
+        movement: {
+          itemCode: original.itemCode,
+          postedAt: { gte: original.postedAt },
+        },
+      },
+      select: { movementId: true },
+    });
+    if (debit) throw new ConflictException();
+    await checkLocations(tx, original.toCode);
+    return this.save(
+      tx,
+      {
+        kind: "REVERSAL",
+        itemCode: original.itemCode,
+        fromCode: original.toCode,
+        toCode: null,
+        unit: original.unit,
+        entered: original.entered,
+        factor: original.factor,
+        baseQuantity: original.baseQuantity,
+        reference: original.reference,
+        reason,
+        relatedIssueId: null,
+        reversesId: movementId,
+      },
+      actor,
+      randomUUID(),
+      tokenHash(movementId),
+      requestId,
+    );
+  }
+
+  private async save(
+    tx: Prisma.TransactionClient,
+    draft: Draft,
+    actor: AccountView,
+    requestKey: string,
+    payloadHash: string,
+    requestId: string,
+  ): Promise<Posting> {
+    await this.checkPosition(tx, draft);
+    const [clock] = await tx.$queryRaw<
+      { at: Date }[]
+    >`SELECT clock_timestamp()::timestamptz(3) AS at`;
+    const header = await tx.stockMovement.create({
+      data: {
+        ...draft,
+        requestKey,
+        payloadHash,
+        actorId: actor.id,
+        actorName: actor.displayName,
+        postedAt: clock.at,
+      },
+      select: { id: true },
+    });
+    await tx.stockEntry.createMany({
+      data: [
+        ...(draft.fromCode
+          ? [
+              {
+                movementId: header.id,
+                locationCode: draft.fromCode,
+                delta: draft.baseQuantity.neg(),
+              },
+            ]
+          : []),
+        ...(draft.toCode
+          ? [
+              {
+                movementId: header.id,
+                locationCode: draft.toCode,
+                delta: draft.baseQuantity,
+              },
+            ]
+          : []),
+      ],
+    });
+    await this.audit.append(tx, {
+      actorId: actor.id,
+      action: `stock.${draft.kind.toLowerCase()}`,
+      entityType: "stock-movement",
+      entityId: header.id,
+      requestId,
+      details: {
+        itemCode: draft.itemCode,
+        baseQuantity: draft.baseQuantity.toString(),
+        reversesId: draft.reversesId,
+      },
+    });
+    return tx.stockMovement.findUniqueOrThrow({
+      where: { id: header.id },
+      select: movementView,
+    });
   }
 
   private async conversion(

@@ -4,6 +4,8 @@ An internal application for office equipment custody, quantity stock, purchasing
 
 ## Local development
 
+Windows users can follow the [WSL 2 setup guide](docs/WINDOWS_LOCAL.md).
+
 Use Git, Node.js 24, npm 11, Docker and Docker Compose v2 on Linux or a compatible shell.
 
 ```sh
@@ -36,3 +38,5 @@ The [catalog guide](docs/CATALOG.md) covers organization and location setup, ite
 The [asset custody guide](docs/ASSET_CUSTODY.md) covers registration, issue, recipient acknowledgment, private receipts and returns.
 
 The [stock ledger guide](docs/STOCK_LEDGER.md) covers consumable movements, unit conversions, reconciliation and reorder policy.
+
+The [purchasing guide](docs/PURCHASING.md) covers stock-aware requests, approvals, issued orders and partial receiving.

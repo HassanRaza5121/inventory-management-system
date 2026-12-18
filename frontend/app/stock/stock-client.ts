@@ -45,6 +45,8 @@ export interface Position {
   target: string | null;
   inbound: string;
   inboundReference: string | null;
+  manualInbound?: string;
+  manualInboundReference?: string | null;
   suggestedOrder: string;
   active: boolean;
   low: boolean;

@@ -420,3 +420,105 @@ model StockEntry {
   @@index([locationCode])
   @@map("stock_entries")
 }
+
+enum PurchaseState {
+  PENDING
+  APPROVED
+  REJECTED
+  ISSUED
+  CANCELLED
+}
+
+model SupplyRequest {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId  String              @map("requester_id") @db.Uuid
+  employeeRef  String              @map("employee_ref") @db.VarChar(64)
+  department   String              @db.VarChar(32)
+  itemCode     String              @map("item_code") @db.VarChar(32)
+  locationCode String              @map("location_code") @db.VarChar(32)
+  kind         ItemKind
+  quantity     Decimal             @db.Decimal(18, 3)
+  fulfilled    Decimal             @default(0) @db.Decimal(18, 3)
+  purpose      String              @db.VarChar(300)
+  needBy       DateTime            @map("need_by") @db.Date
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  requestKey   String              @unique @map("request_key") @db.Uuid
+  payloadHash  String              @map("payload_hash") @db.Char(64)
+  order        PurchaseOrder?
+  fulfillments SupplyFulfillment[]
+
+  @@index([requesterId, createdAt, id])
+  @@index([itemCode, locationCode])
+  @@map("supply_requests")
+}
+
+model PurchaseOrder {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId  String            @unique @map("request_id") @db.Uuid
+  vendorCode String            @map("vendor_code") @db.VarChar(32)
+  proposedBy String            @map("proposed_by") @db.Uuid
+  approvedBy String?           @map("approved_by") @db.Uuid
+  issuedBy   String?           @map("issued_by") @db.Uuid
+  state      PurchaseState     @default(PENDING)
+  quantity   Decimal           @db.Decimal(18, 3)
+  accepted   Decimal           @default(0) @db.Decimal(18, 3)
+  unitPrice  Decimal           @map("unit_price") @db.Decimal(18, 2)
+  total      Decimal           @db.Decimal(18, 2)
+  currency   String            @default("PKR") @db.Char(3)
+  note       String?           @db.VarChar(300)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt  DateTime?         @map("decided_at") @db.Timestamptz(3)
+  issuedAt   DateTime?         @map("issued_at") @db.Timestamptz(3)
+  request    SupplyRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  receipts   PurchaseReceipt[]
+
+  @@index([state, createdAt, id])
+  @@map("purchase_orders")
+}
+
+model PurchaseReceipt {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String             @map("order_id") @db.Uuid
+  receivedBy      String             @map("received_by") @db.Uuid
+  accepted        Decimal            @db.Decimal(18, 3)
+  rejected        Decimal            @db.Decimal(18, 3)
+  reference       String             @db.VarChar(100)
+  rejectionReason String?            @map("rejection_reason") @db.VarChar(300)
+  requestKey      String             @unique @map("request_key") @db.Uuid
+  payloadHash     String             @map("payload_hash") @db.Char(64)
+  stockMovementId String?            @unique @map("stock_movement_id") @db.Uuid
+  assetIds        String[]           @map("asset_ids") @db.Uuid
+  postedAt        DateTime           @default(now()) @map("posted_at") @db.Timestamptz(3)
+  order           PurchaseOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  correction      ReceiptCorrection?
+
+  @@unique([orderId, reference])
+  @@map("purchase_receipts")
+}
+
+model ReceiptCorrection {
+  receiptId       String          @id @map("receipt_id") @db.Uuid
+  actorId         String          @map("actor_id") @db.Uuid
+  reason          String          @db.VarChar(300)
+  postedAt        DateTime        @default(now()) @map("posted_at") @db.Timestamptz(3)
+  stockMovementId String?         @unique @map("stock_movement_id") @db.Uuid
+  receipt         PurchaseReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+
+  @@map("receipt_corrections")
+}
+
+model SupplyFulfillment {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId       String        @map("request_id") @db.Uuid
+  requestKey      String        @unique @map("request_key") @db.Uuid
+  payloadHash     String        @map("payload_hash") @db.Char(64)
+  actorId         String        @map("actor_id") @db.Uuid
+  quantity        Decimal       @db.Decimal(18, 3)
+  stockMovementId String?       @unique @map("stock_movement_id") @db.Uuid
+  assignmentIds   String[]      @map("assignment_ids") @db.Uuid
+  postedAt        DateTime      @default(now()) @map("posted_at") @db.Timestamptz(3)
+  request         SupplyRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+  @@map("supply_fulfillments")
+}

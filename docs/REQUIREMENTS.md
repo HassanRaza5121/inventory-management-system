@@ -57,3 +57,10 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **STK-02** — Two boxes of twelve received, five issued, and six transferred leave 13 in Stores and six in the office. Tests also verify exact precision, factor history, matching transfer legs, return caps, append-only entries and one-time reversals.
 - **STK-03** — Alerts include the configured reorder point, target, recorded inbound and the calculated suggestion. Tests verify equality, an inbound amount that covers the shortage, and the alert clearing above the threshold. Direct purchase-order integration is Phase 7.
 - **ORG-01 and AUD-01 extensions** — Stock cannot post to archived locations, items or locations with a positive balance cannot be archived, and successful postings write one audit event in the same transaction.
+
+## Phase 7 evidence
+
+- **REQ-01** — The integration tests check six available against ten requested, six issued once and four proposed for purchase.
+- **PUR-01** — The tests receive four of ten laptops with one rejected for replacement. Exactly four tags exist and six remain due after a retry.
+- **PUR-02** — The requester and proposal author cannot approve. A person who issued the order cannot receive it, even with both roles.
+- **STK-03** — Reorder suggestions use issued order quantities still due and account for partial receiving or corrections.

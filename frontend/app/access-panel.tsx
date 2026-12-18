@@ -482,6 +482,19 @@ export function AccessPanel() {
               Stock ledger
             </Link>
           )}
+          {(account.employeeRef ||
+            account.roles.some((role) =>
+              ["IT_HEAD", "STORE_ADMIN", "PROCUREMENT", "EXECUTIVE"].includes(
+                role,
+              ),
+            )) && (
+            <Link
+              href="/purchasing"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Requests and purchasing
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}
