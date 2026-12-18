@@ -23,6 +23,7 @@ interface Clearance {
   accessClearedAt: string | null;
   closedAt: string | null;
   canConfirm: boolean;
+  licenseClearance: "NOT_REQUIRED" | "PENDING" | "CLEARED";
   outstandingAssets:
     { asset: { tag: string; item: { name: string } } }[] | null;
 }
@@ -263,6 +264,14 @@ export function ClearanceWorkspace() {
                       ? `Cleared ${dateText(record.closedAt)}`
                       : `Started ${dateText(record.startedAt)}`}
                   </p>
+                  {record.licenseClearance !== "NOT_REQUIRED" && (
+                    <p className="text-sm">
+                      License access removal{" "}
+                      {record.licenseClearance === "PENDING"
+                        ? "pending"
+                        : "confirmed"}
+                    </p>
+                  )}
                   {record.accessRequired && (
                     <p className="text-sm">
                       IT access removal {waitingForIt ? "pending" : "confirmed"}
@@ -299,6 +308,7 @@ export function ClearanceWorkspace() {
                   )}
                   {!record.closedAt &&
                     record.canConfirm &&
+                    record.licenseClearance !== "PENDING" &&
                     !waitingForIt &&
                     record.outstandingAssets?.length === 0 && (
                       <button

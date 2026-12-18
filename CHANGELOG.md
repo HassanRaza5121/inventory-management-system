@@ -26,3 +26,5 @@
 - Added configurable supplier quotation comparison, independently reviewed sourcing exceptions, sample evaluation and scoped PDF evidence.
 
 - Added department budgets, versioned approval tiers, exchange-rate and landed-cost snapshots, and independently reviewed supplier credits.
+
+- Added restricted license entitlements, capacity and renewal tracking, and license-removal tasks for employee exits.
