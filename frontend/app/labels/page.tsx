@@ -21,7 +21,11 @@ export default async function LabelsPage({
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-5 px-6 py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl space-y-5 px-6 py-12"
+      >
         <h1 className="text-3xl font-semibold tracking-tight">
           Inventory labels
         </h1>

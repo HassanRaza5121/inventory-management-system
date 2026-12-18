@@ -104,3 +104,8 @@
 - Added role-scoped dashboards and reports for monthly procurement, asset holdings, low stock, repair outcomes and restricted license use.
 - Added bounded role-checked CSV and Excel exports with formula handling and auditing.
 - Verified 58 tests, builds, lint, type checks, migration replay and schema drift. Chromium confirmed report filtering, CSV and Excel downloads, and the low-stock request shortcut. Reading the generated workbook verified the numeric suggestion.
+
+## Phase 17 — Administration and audit review
+
+- Added a dedicated administration workspace, authorized audit filters and review, and keyboard navigation improvements.
+- Verified 59 tests, builds, lint, type checks, migration replay and Prisma drift. Chromium verified audit filters and keyboard focus. Axe found no violations in its selected WCAG A and AA rules on the administration and audit screens.

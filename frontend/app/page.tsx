@@ -25,7 +25,11 @@ export default async function Home() {
           Office Inventory
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-14 sm:py-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-6 py-14 sm:py-20"
+      >
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           Inventory workspace
         </h1>
