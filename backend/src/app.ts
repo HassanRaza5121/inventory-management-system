@@ -42,6 +42,8 @@ import { LicenseController } from "./licenses/license.controller";
 import { LicenseService } from "./licenses/license.service";
 import { LabelController } from "./labels/label.controller";
 import { LabelService } from "./labels/label.service";
+import { CountController } from "./counts/count.controller";
+import { CountService } from "./counts/count.service";
 import { HealthController } from "./health/health.controller";
 import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
@@ -68,6 +70,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     FinanceController,
     LicenseController,
     LabelController,
+    CountController,
   ],
   providers: [
     DatabaseService,
@@ -92,6 +95,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     FinanceService,
     LicenseService,
     LabelService,
+    CountService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

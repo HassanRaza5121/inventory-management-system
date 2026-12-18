@@ -17,6 +17,7 @@ const roles = [
 type Role = (typeof roles)[number];
 
 interface Account {
+  blindCounting?: boolean;
   id: string;
   displayName: string;
   employeeRef: string | null;
@@ -446,131 +447,155 @@ export function AccessPanel() {
             Sign out
           </button>
           {account.roles.some((role) =>
-            [
-              "SUPER_ADMIN",
-              "IT_HEAD",
-              "STORE_ADMIN",
-              "EXECUTIVE",
-              "PROCUREMENT",
-            ].includes(role),
-          ) && (
-            <Link
-              href="/catalog"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Open inventory catalog
-            </Link>
-          )}
-          {(account.employeeRef ||
-            account.roles.some((role) =>
-              ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-            )) && (
-            <Link
-              href="/assets"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Assets and handovers
-            </Link>
-          )}
-          {account.roles.some((role) =>
             ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
           ) && (
             <Link
-              href="/stock"
+              href="/counts"
               className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
             >
-              Stock ledger
+              {account.blindCounting
+                ? "Continue blind count"
+                : "Inventory counts"}
             </Link>
           )}
-          {(account.employeeRef ||
-            account.roles.some((role) =>
-              ["IT_HEAD", "STORE_ADMIN", "PROCUREMENT", "EXECUTIVE"].includes(
-                role,
-              ),
-            )) && (
-            <Link
-              href="/purchasing"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Requests and purchasing
-            </Link>
-          )}
-          {(account.employeeRef ||
-            account.roles.includes("IT_HEAD") ||
-            account.roles.includes("EXECUTIVE")) && (
-            <Link
-              href="/maintenance"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Asset maintenance
-            </Link>
-          )}
-          {account.roles.some((role) =>
-            ["HR", "IT_HEAD", "SUPER_ADMIN"].includes(role),
-          ) && (
-            <Link
-              href="/clearance"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Employee clearance
-            </Link>
-          )}
-          {account.roles.some((role) =>
-            ["IT_HEAD", "STORE_ADMIN", "EXECUTIVE"].includes(role),
-          ) && (
-            <Link
-              href="/pilot"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Opening inventory and reconciliation
-            </Link>
-          )}
-          {account.roles.includes("SUPER_ADMIN") && (
-            <Link
-              href="/sourcing"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Quotation policy
-            </Link>
-          )}
-          {account.roles.some((role) =>
-            ["SUPER_ADMIN", "IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(
-              role,
-            ),
-          ) && (
-            <Link
-              href="/finance"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Procurement budgets
-            </Link>
-          )}
-          {account.roles.some((role) =>
-            ["IT_HEAD", "EXECUTIVE", "SUPER_ADMIN"].includes(role),
-          ) && (
-            <Link
-              href="/licenses"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Software licenses
-            </Link>
-          )}
-          {(account.employeeRef ||
-            account.roles.some((role) =>
-              ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-            )) && (
-            <Link
-              href="/labels"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              Scan inventory labels
-            </Link>
-          )}
-          {account.roles.includes("SUPER_ADMIN") && (
-            <AdminPanel
-              current={account}
-              canProvision={Boolean(methods?.entra)}
-            />
+          {account.blindCounting ? (
+            <p className="mt-2 text-sm">
+              Other inventory views are paused until this blind count is
+              submitted or cancelled.
+            </p>
+          ) : (
+            <>
+              {account.roles.some((role) =>
+                [
+                  "SUPER_ADMIN",
+                  "IT_HEAD",
+                  "STORE_ADMIN",
+                  "EXECUTIVE",
+                  "PROCUREMENT",
+                ].includes(role),
+              ) && (
+                <Link
+                  href="/catalog"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Open inventory catalog
+                </Link>
+              )}
+              {(account.employeeRef ||
+                account.roles.some((role) =>
+                  ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
+                )) && (
+                <Link
+                  href="/assets"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Assets and handovers
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
+              ) && (
+                <Link
+                  href="/stock"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Stock ledger
+                </Link>
+              )}
+              {(account.employeeRef ||
+                account.roles.some((role) =>
+                  [
+                    "IT_HEAD",
+                    "STORE_ADMIN",
+                    "PROCUREMENT",
+                    "EXECUTIVE",
+                  ].includes(role),
+                )) && (
+                <Link
+                  href="/purchasing"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Requests and purchasing
+                </Link>
+              )}
+              {(account.employeeRef ||
+                account.roles.includes("IT_HEAD") ||
+                account.roles.includes("EXECUTIVE")) && (
+                <Link
+                  href="/maintenance"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Asset maintenance
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["HR", "IT_HEAD", "SUPER_ADMIN"].includes(role),
+              ) && (
+                <Link
+                  href="/clearance"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Employee clearance
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["IT_HEAD", "STORE_ADMIN", "EXECUTIVE"].includes(role),
+              ) && (
+                <Link
+                  href="/pilot"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Opening inventory and reconciliation
+                </Link>
+              )}
+              {account.roles.includes("SUPER_ADMIN") && (
+                <Link
+                  href="/sourcing"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Quotation policy
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["SUPER_ADMIN", "IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(
+                  role,
+                ),
+              ) && (
+                <Link
+                  href="/finance"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Procurement budgets
+                </Link>
+              )}
+              {account.roles.some((role) =>
+                ["IT_HEAD", "EXECUTIVE", "SUPER_ADMIN"].includes(role),
+              ) && (
+                <Link
+                  href="/licenses"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Software licenses
+                </Link>
+              )}
+              {(account.employeeRef ||
+                account.roles.some((role) =>
+                  ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
+                )) && (
+                <Link
+                  href="/labels"
+                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Scan inventory labels
+                </Link>
+              )}
+              {account.roles.includes("SUPER_ADMIN") && (
+                <AdminPanel
+                  current={account}
+                  canProvision={Boolean(methods?.entra)}
+                />
+              )}
+            </>
           )}
         </>
       ) : (
