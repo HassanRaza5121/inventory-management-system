@@ -472,6 +472,16 @@ export function AccessPanel() {
               Assets and handovers
             </Link>
           )}
+          {account.roles.some((role) =>
+            ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
+          ) && (
+            <Link
+              href="/stock"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Stock ledger
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}

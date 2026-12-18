@@ -264,6 +264,22 @@ export class CatalogService {
       countryCode === undefined
     )
       throw new BadRequestException();
+    if (
+      active === false &&
+      (resource === CatalogResource.Locations ||
+        resource === CatalogResource.Items)
+    ) {
+      const stock = await tx.stockPosition.findFirst({
+        where: {
+          ...(resource === CatalogResource.Locations
+            ? { locationCode: code }
+            : { itemCode: code }),
+          onHand: { gt: 0 },
+        },
+        select: { id: true },
+      });
+      if (stock) throw new ConflictException();
+    }
     const activeChildren = {
       where: { active: true },
       select: { active: true },
