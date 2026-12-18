@@ -109,3 +109,7 @@
 
 - Added a dedicated administration workspace, authorized audit filters and review, and keyboard navigation improvements.
 - Verified 59 tests, builds, lint, type checks, migration replay and Prisma drift. Chromium verified audit filters and keyboard focus. Axe found no violations in its selected WCAG A and AA rules on the administration and audit screens.
+
+## Phase 18 — Cross-module integrity and performance
+
+- Verified 59 tests, both builds, lint, type checks, migration replay and drift. The read-only integrity check passed against integration fixtures. Production dependencies had zero advisories. See the [review](INTEGRITY_REVIEW.md) for query plans, coverage and the Prisma adapter limitation.

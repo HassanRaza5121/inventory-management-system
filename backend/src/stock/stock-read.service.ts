@@ -84,42 +84,47 @@ export class StockReadService {
     const contains = search
       ? { contains: search, mode: "insensitive" as const }
       : undefined;
-    const rows = await this.database.stockPosition.findMany({
-      where: {
-        id: query.after ? { gt: query.after } : undefined,
-        itemCode: query.itemCode,
-        locationCode: query.locationCode,
-        ...(query.low
-          ? {
-              reorderPoint: { not: null },
-              onHand: { lte: this.database.stockPosition.fields.reorderPoint },
-              item: {
-                active: true,
-                category: { active: true, group: { active: true } },
-              },
-              location: { active: true },
-            }
-          : {}),
-        OR: contains
-          ? [
-              { itemCode: contains },
-              { locationCode: contains },
-              { item: { name: contains } },
-              { location: { name: contains } },
-            ]
-          : undefined,
+    return this.database.$transaction(
+      async (tx) => {
+        const rows = await tx.stockPosition.findMany({
+          where: {
+            id: query.after ? { gt: query.after } : undefined,
+            itemCode: query.itemCode,
+            locationCode: query.locationCode,
+            ...(query.low
+              ? {
+                  reorderPoint: { not: null },
+                  onHand: { lte: tx.stockPosition.fields.reorderPoint },
+                  item: {
+                    active: true,
+                    category: { active: true, group: { active: true } },
+                  },
+                  location: { active: true },
+                }
+              : {}),
+            OR: contains
+              ? [
+                  { itemCode: contains },
+                  { locationCode: contains },
+                  { item: { name: contains } },
+                  { location: { name: contains } },
+                ]
+              : undefined,
+          },
+          take: 51,
+          orderBy: { id: "asc" },
+          select: positionView,
+        });
+        const due = await orderInbound(
+          tx,
+          rows.map((row) => row.id),
+        );
+        return page(
+          rows.map((row) => withReorder(row, due.get(row.id))),
+          (row) => row.id,
+        );
       },
-      take: 51,
-      orderBy: { id: "asc" },
-      select: positionView,
-    });
-    const due = await orderInbound(
-      this.database,
-      rows.map((row) => row.id),
-    );
-    return page(
-      rows.map((row) => withReorder(row, due.get(row.id))),
-      (row) => row.id,
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
 
