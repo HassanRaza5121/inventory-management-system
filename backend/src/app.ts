@@ -27,6 +27,10 @@ import { EmployeeImportService } from "./catalog/employee-import.service";
 import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
 import { HealthController } from "./health/health.controller";
+import { StockController } from "./stock/stock.controller";
+import { StockLedgerService } from "./stock/stock-ledger.service";
+import { StockReadService } from "./stock/stock-read.service";
+import { StockSettingsService } from "./stock/stock-settings.service";
 import { ErrorFilter, RequestWithId } from "./http/error.filter";
 
 @Module({
@@ -37,6 +41,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     CatalogController,
     EmployeeController,
     AssetsController,
+    StockController,
   ],
   providers: [
     DatabaseService,
@@ -48,6 +53,9 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     EmployeeImportService,
     AssetReadService,
     AssetCustodyService,
+    StockLedgerService,
+    StockReadService,
+    StockSettingsService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

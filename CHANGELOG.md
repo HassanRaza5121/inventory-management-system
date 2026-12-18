@@ -12,3 +12,5 @@
 - Added organizational units, employees, locations, vendors, item classifications and definitions, and transactional employee CSV imports.
 
 - Added tagged assets, employee issue, handover acknowledgment and disputes, private PDF receipts, and audited returns. Damaged returns stay unavailable pending inspection.
+
+- Added the consumable stock ledger, exact unit conversions, guarded transfers and reversals, ledger reconciliation, and reorder alerts.

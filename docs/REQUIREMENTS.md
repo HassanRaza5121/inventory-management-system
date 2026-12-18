@@ -50,3 +50,10 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **SEC-01** — The API and browser restrict employee views to their own handovers. Tests reject cross-employee PDF reads, list cursor requests, and acknowledgment. Reviewer and operator roles are checked for each action.
 - **ORG-01 movement check** — Asset registration and custody actions reject archived locations. A return goes to an active location, and previous custody locations remain traceable.
 - **AUD-01 custody** — Registration, issue, response, receipt access and return generate audit entries. The test suite verifies atomic issuance and retry handling.
+
+## Phase 6 evidence
+
+- **STK-01** — The integration tests race two issues of seven from ten, verify one posting and a balance of three, and check PostgreSQL independently rejects negative stock.
+- **STK-02** — Two boxes of twelve received, five issued, and six transferred leave 13 in Stores and six in the office. Tests also verify exact precision, factor history, matching transfer legs, return caps, append-only entries and one-time reversals.
+- **STK-03** — Alerts include the configured reorder point, target, recorded inbound and the calculated suggestion. Tests verify equality, an inbound amount that covers the shortage, and the alert clearing above the threshold. Direct purchase-order integration is Phase 7.
+- **ORG-01 and AUD-01 extensions** — Stock cannot post to archived locations, items or locations with a positive balance cannot be archived, and successful postings write one audit event in the same transaction.

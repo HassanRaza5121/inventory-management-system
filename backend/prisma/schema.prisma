@@ -53,6 +53,7 @@ model Account {
   employmentStatus EmploymentStatus  @default(ACTIVE) @map("employment_status")
   roles            AppRole[]         @default([EMPLOYEE])
   sessions         AppSession[]
+  stockMovements   StockMovement[]
   registrations    Asset[]           @relation("AssetRegistration")
   custodyIssues    AssetAssignment[] @relation("CustodyIssuedBy")
   custodyResponses AssetAssignment[] @relation("CustodyRespondedBy")
@@ -144,6 +145,10 @@ model Location {
   parentCode     String?           @map("parent_code") @db.VarChar(32)
   parent         Location?         @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
   children       Location[]        @relation("LocationHierarchy")
+  stockPositions StockPosition[]
+  stockEntries   StockEntry[]
+  stockFrom      StockMovement[]   @relation("StockSource")
+  stockTo        StockMovement[]   @relation("StockDestination")
   physicalAssets Asset[]           @relation("AssetPhysicalLocation")
   assetCustody   AssetAssignment[] @relation("LocationCustody")
   issuedAssets   AssetAssignment[] @relation("AssetIssueLocation")
@@ -187,13 +192,17 @@ model ItemCategory {
 }
 
 model ItemDefinition {
-  code       String       @id @db.VarChar(32)
-  name       String       @db.VarChar(120)
-  baseUnit   String       @map("base_unit") @db.VarChar(24)
-  active     Boolean      @default(true)
-  parentCode String       @map("category_code") @db.VarChar(32)
-  category   ItemCategory @relation(fields: [parentCode], references: [code], onDelete: Restrict)
-  assets     Asset[]
+  code           String                @id @db.VarChar(32)
+  name           String                @db.VarChar(120)
+  baseUnit       String                @map("base_unit") @db.VarChar(24)
+  active         Boolean               @default(true)
+  parentCode     String                @map("category_code") @db.VarChar(32)
+  category       ItemCategory          @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+  assets         Asset[]
+  stockPolicy    StockItemPolicy?
+  stockUnits     StockUnitConversion[]
+  stockPositions StockPosition[]
+  stockMovements StockMovement[]
 
   @@index([parentCode])
   @@map("item_definitions")
@@ -314,4 +323,100 @@ model AssetAssignment {
   @@index([assetId, issuedAt, id])
   @@index([employeeRef, issuedAt, id])
   @@map("asset_assignments")
+}
+
+enum StockMovementKind {
+  OPENING
+  RECEIPT
+  ISSUE
+  RETURN
+  TRANSFER
+  SUPPLIER_RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  REVERSAL
+}
+
+model StockItemPolicy {
+  itemCode String         @id @map("item_code") @db.VarChar(32)
+  scale    Int            @default(0)
+  item     ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+
+  @@map("stock_item_policies")
+}
+
+model StockUnitConversion {
+  itemCode String         @map("item_code") @db.VarChar(32)
+  unit     String         @db.VarChar(24)
+  factor   Decimal        @db.Decimal(18, 3)
+  active   Boolean        @default(true)
+  item     ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+
+  @@id([itemCode, unit])
+  @@map("stock_unit_conversions")
+}
+
+model StockPosition {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemCode         String         @map("item_code") @db.VarChar(32)
+  locationCode     String         @map("location_code") @db.VarChar(32)
+  onHand           Decimal        @default(0) @map("on_hand") @db.Decimal(18, 3)
+  reorderPoint     Decimal?       @map("reorder_point") @db.Decimal(18, 3)
+  target           Decimal?       @db.Decimal(18, 3)
+  inbound          Decimal        @default(0) @db.Decimal(18, 3)
+  inboundReference String?        @map("inbound_reference") @db.VarChar(100)
+  item             ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  location         Location       @relation(fields: [locationCode], references: [code], onDelete: Restrict)
+
+  @@unique([itemCode, locationCode])
+  @@index([locationCode])
+  @@map("stock_positions")
+}
+
+model StockMovement {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           StockMovementKind
+  itemCode       String            @map("item_code") @db.VarChar(32)
+  fromCode       String?           @map("from_code") @db.VarChar(32)
+  toCode         String?           @map("to_code") @db.VarChar(32)
+  unit           String            @db.VarChar(24)
+  entered        Decimal           @db.Decimal(18, 3)
+  factor         Decimal           @db.Decimal(18, 3)
+  baseQuantity   Decimal           @map("base_quantity") @db.Decimal(18, 3)
+  reference      String            @db.VarChar(100)
+  reason         String?           @db.VarChar(300)
+  actorId        String            @map("actor_id") @db.Uuid
+  actorName      String            @map("actor_name") @db.VarChar(120)
+  requestKey     String            @unique @map("request_key") @db.Uuid
+  payloadHash    String            @map("payload_hash") @db.Char(64)
+  postedAt       DateTime          @default(now()) @map("posted_at") @db.Timestamptz(3)
+  reversesId     String?           @unique @map("reverses_id") @db.Uuid
+  relatedIssueId String?           @map("related_issue_id") @db.Uuid
+  actor          Account           @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  item           ItemDefinition    @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  from           Location?         @relation("StockSource", fields: [fromCode], references: [code], onDelete: Restrict)
+  to             Location?         @relation("StockDestination", fields: [toCode], references: [code], onDelete: Restrict)
+  original       StockMovement?    @relation("StockReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversal       StockMovement?    @relation("StockReversal")
+  relatedIssue   StockMovement?    @relation("StockIssueReturn", fields: [relatedIssueId], references: [id], onDelete: Restrict)
+  returns        StockMovement[]   @relation("StockIssueReturn")
+  entries        StockEntry[]
+
+  @@index([itemCode, postedAt, id])
+  @@index([relatedIssueId])
+  @@index([fromCode])
+  @@index([toCode])
+  @@map("stock_movements")
+}
+
+model StockEntry {
+  movementId   String        @map("movement_id") @db.Uuid
+  locationCode String        @map("location_code") @db.VarChar(32)
+  delta        Decimal       @db.Decimal(18, 3)
+  movement     StockMovement @relation(fields: [movementId], references: [id], onDelete: Restrict)
+  location     Location      @relation(fields: [locationCode], references: [code], onDelete: Restrict)
+
+  @@id([movementId, locationCode])
+  @@index([locationCode])
+  @@map("stock_entries")
 }

@@ -35,4 +35,10 @@
 - PostgreSQL enforces one open assignment per asset. Custody transitions and audit entries are transactional. Search retains legacy IDs, and staff views are scoped to the recipient.
 - Local checks covered the locked install, lint, type checks, production builds, all 32 automated tests, clean migration, repeat migration and Prisma drift. An upgrade from Phase 4 preserved existing catalog definitions and account roles. Chromium verified the full laptop walkthrough with synthetic sign-in, including a denied receipt download for a different employee.
 - The Prisma PostgreSQL adapter emits a driver deprecation warning during custody reads. Recheck compatibility before a future pg 9 upgrade. The audit gate passed with zero high or critical findings.
-- Transfers and signed attachments follow in Phase 8. Inspection and release actions follow in Phase 9. The next milestone is Phase 6 quantity stock.
+- Transfers and signed attachments follow in Phase 8. Inspection and release actions follow in Phase 9.
+
+## Phase 6 — Consumable stock
+
+- Added append-only consumable movements, exact unit conversions, atomic paired transfers, linked usable returns, adjustments and reversals. PostgreSQL prevents negative stock. The stock screen compares posted on-hand quantities with the ledger.
+- Added per-location reorder policies, low-stock alerts and suggestions that account for manually recorded expected inbound. Automated purchasing is the next milestone.
+- Verified all 41 automated tests, including concurrent issues, exact conversion and transfer, duplicate retries, low-stock calculation, and storage guardrails. Clean and repeat migration plus Prisma drift passed. The Phase 5 upgrade preserved an open asset assignment and created no stock entries. Chromium confirmed the two-box receipt, five-unit issue, six-unit transfer, reorder suggestion and ledger reconciliation. The audit gate found zero high or critical findings.
