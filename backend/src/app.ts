@@ -5,6 +5,16 @@ import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NextFunction, Response } from "express";
+import { AccountAdminGuard, OriginGuard, SessionGuard } from "./auth/access";
+import { AccountController } from "./auth/account.controller";
+import { AccountService } from "./auth/account.service";
+import { AuthController } from "./auth/auth.controller";
+import {
+  EntraIdentityProvider,
+  IDENTITY_PROVIDER,
+  IdentityProvider,
+} from "./auth/oidc";
+import { SessionService } from "./auth/session.service";
 import { AuditService } from "./audit/audit.service";
 import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
@@ -12,18 +22,37 @@ import { HealthController } from "./health/health.controller";
 import { ErrorFilter, RequestWithId } from "./http/error.filter";
 
 @Module({
-  controllers: [HealthController],
-  providers: [DatabaseService, AuditService],
+  controllers: [HealthController, AuthController, AccountController],
+  providers: [
+    DatabaseService,
+    AuditService,
+    SessionService,
+    AccountService,
+    SessionGuard,
+    AccountAdminGuard,
+    OriginGuard,
+  ],
 })
 class AppModule {}
 
 export async function createApp(
   settings: ApiSettings,
+  providerOverride?: IdentityProvider,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     {
       module: AppModule,
-      providers: [{ provide: API_SETTINGS, useValue: settings }],
+      providers: [
+        { provide: API_SETTINGS, useValue: settings },
+        {
+          provide: IDENTITY_PROVIDER,
+          useValue:
+            providerOverride ??
+            (settings.auth.entra
+              ? new EntraIdentityProvider(settings.auth.entra)
+              : null),
+        },
+      ],
     },
     { abortOnError: false, logger: ["error", "warn"] },
   );

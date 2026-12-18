@@ -1,3 +1,5 @@
+import { AccessPanel } from "./access-panel";
+
 export const dynamic = "force-dynamic";
 
 async function isApiReady(): Promise<boolean> {
@@ -46,6 +48,7 @@ export default async function Home() {
             </p>
           )}
         </section>
+        <AccessPanel />
       </main>
     </>
   );

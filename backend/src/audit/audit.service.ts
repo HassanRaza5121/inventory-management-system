@@ -7,6 +7,7 @@ export interface AuditEntry {
   entityType: string;
   entityId: string;
   requestId: string;
+  details?: Prisma.InputJsonObject;
 }
 
 @Injectable()
@@ -23,6 +24,7 @@ export class AuditService {
         entityType: event.entityType,
         entityId: event.entityId,
         requestId: event.requestId,
+        details: event.details,
       },
     });
   }

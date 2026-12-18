@@ -34,7 +34,7 @@ export class HealthController {
   async ready() {
     try {
       await this.database
-        .$queryRaw`SELECT 1 FROM "public"."audit_events" LIMIT 0`;
+        .$queryRaw`SELECT 1 FROM "public"."audit_events", "public"."accounts", "public"."app_sessions", "public"."oidc_flows" LIMIT 0`;
     } catch {
       throw new ServiceUnavailableException();
     }

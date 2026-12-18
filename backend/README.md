@@ -17,3 +17,7 @@ Run `npm run db:generate`, `npm run lint`, `npm run typecheck` and `npm run buil
 ## Audit events
 
 Call `AuditService.append` with a Prisma transaction client inside the transaction that performs the business change. The service accepts explicit actor, action, entity and request identifiers. Null actor IDs denote machine activity. Use opaque identifiers and keep raw request bodies, credentials and personal details out of audit records. PostgreSQL blocks updates, deletes and truncation through its audit trigger. The local Compose account owns the schema for developer convenience. Provision separate migration and restricted application roles before a shared deployment. PostgreSQL administrators with DDL privileges can still change the trigger and are responsible for restricted administration and retention.
+
+## Authentication
+
+See the [authentication guide](../docs/AUTHENTICATION.md) for Entra registration, database-backed sessions, account administration, emergency access and the local verification setup.

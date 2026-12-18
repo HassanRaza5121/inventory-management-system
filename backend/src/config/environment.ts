@@ -1,3 +1,5 @@
+import { AuthSettings, readAuthSettings } from "../auth/settings";
+
 export const API_SETTINGS = Symbol("API_SETTINGS");
 
 export interface ApiSettings {
@@ -5,6 +7,7 @@ export interface ApiSettings {
   host: string;
   port: number;
   docsEnabled: boolean;
+  auth: AuthSettings;
 }
 
 export function readEnvironment(env: NodeJS.ProcessEnv): ApiSettings {
@@ -52,5 +55,11 @@ export function readEnvironment(env: NodeJS.ProcessEnv): ApiSettings {
     );
   }
 
-  return { databaseUrl, host, port, docsEnabled: docs === "true" };
+  return {
+    databaseUrl,
+    host,
+    port,
+    docsEnabled: docs === "true",
+    auth: readAuthSettings(env, host),
+  };
 }

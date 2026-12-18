@@ -16,6 +16,7 @@ const messages: Partial<Record<number, string>> = {
   [HttpStatus.FORBIDDEN]: "Access is denied.",
   [HttpStatus.NOT_FOUND]: "The resource was not found.",
   [HttpStatus.CONFLICT]: "The request conflicts with the current state.",
+  [HttpStatus.TOO_MANY_REQUESTS]: "Too many attempts. Try again later.",
   [HttpStatus.SERVICE_UNAVAILABLE]: "A required service is unavailable.",
 };
 

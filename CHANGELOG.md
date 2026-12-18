@@ -6,3 +6,5 @@
 
 - Added the NestJS API and Next.js web foundation, local PostgreSQL, health endpoints, safe API errors and the append-only audit migration.
 - Added application builds, lint, type checks, migration checks and PostgreSQL integration tests to CI.
+
+- Added Microsoft Entra ID sign-in, session revocation, audited account administration and operator-managed emergency access.

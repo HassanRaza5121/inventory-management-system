@@ -15,10 +15,67 @@ model AuditEvent {
   action     String   @db.VarChar(100)
   entityType String   @map("entity_type") @db.VarChar(100)
   entityId   String   @map("entity_id") @db.VarChar(128)
+  details    Json?
   requestId  String   @map("request_id") @db.Uuid
   occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
 
   @@index([entityType, entityId, occurredAt])
   @@index([requestId])
   @@map("audit_events")
+}
+
+enum AppRole {
+  EMPLOYEE
+  HR
+  IT_HEAD
+  STORE_ADMIN
+  DEPARTMENT_HEAD
+  PROCUREMENT
+  EXECUTIVE
+  SUPER_ADMIN
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  LEAVING
+  LEFT
+}
+
+model Account {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef      String?          @unique @map("employee_ref") @db.VarChar(64)
+  displayName      String           @map("display_name") @db.VarChar(120)
+  tenantId         String?          @map("tenant_id") @db.Uuid
+  objectId         String?          @map("object_id") @db.Uuid
+  emergencyLogin   String?          @unique @map("emergency_login") @db.VarChar(64)
+  passwordHash     String?          @map("password_hash") @db.VarChar(192)
+  enabled          Boolean          @default(true)
+  employmentStatus EmploymentStatus @default(ACTIVE) @map("employment_status")
+  roles            AppRole[]        @default([EMPLOYEE])
+  sessions         AppSession[]
+
+  @@unique([tenantId, objectId])
+  @@map("accounts")
+}
+
+model AppSession {
+  tokenHash String   @id @map("token_hash") @db.Char(64)
+  accountId String   @map("account_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("app_sessions")
+}
+
+model OidcFlow {
+  tokenHash String   @id @map("token_hash") @db.Char(64)
+  state     String   @db.Char(43)
+  nonce     String   @db.Char(43)
+  verifier  String   @db.Char(43)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("oidc_flows")
 }

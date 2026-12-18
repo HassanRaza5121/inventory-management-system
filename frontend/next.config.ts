@@ -1,5 +1,19 @@
 import type { NextConfig } from "next";
 
-const config: NextConfig = { poweredByHeader: false };
+const config: NextConfig = {
+  poweredByHeader: false,
+  async rewrites() {
+    const origin = new URL(
+      process.env.INVENTORY_API_ORIGIN ?? "http://127.0.0.1:3001",
+    ).origin;
+    return [
+      { source: "/api/auth/:path*", destination: `${origin}/api/auth/:path*` },
+      {
+        source: "/api/admin/accounts/:path*",
+        destination: `${origin}/api/admin/accounts/:path*`,
+      },
+    ];
+  },
+};
 
 export default config;
