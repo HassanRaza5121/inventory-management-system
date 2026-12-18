@@ -74,3 +74,9 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **MNT-01** — A fault holds the asset. IT records inspection, repair custody, vendor, cost and release. Staff see their reported incident and authorized attachment. The integration test confirms that an additional issue and unauthorized release are denied.
 - **AST-03** — IT records missing, recovery, and proposals. An independent executive approves or rejects with reasons and audit evidence. A finalized loss discharges outstanding custody and permits HR clearance once the other obligations are resolved.
+
+## Phase 10 evidence
+
+- **IMP-01 opening inventory** — The tests validate a mixed opening asset and quantity CSV, reject changed content, unauthorized commits, repeated identifiers and stale opening positions, and verify one commit under concurrent retry.
+- **REC-01** — An independent reviewer approves a proposed difference. The ledger applies the correction once. Stock movement invalidates stale counts. A missing tagged item opens a maintenance incident after approval.
+- **OPS-01 pilot rehearsal** — Follow the [pilot guide](PILOT.md) to restore a synthetic backup in isolation and compare custody, stock, attachment integrity and access controls.

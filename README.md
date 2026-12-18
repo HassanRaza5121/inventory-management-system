@@ -37,6 +37,8 @@ The [catalog guide](docs/CATALOG.md) covers organization and location setup, ite
 
 The [asset custody guide](docs/ASSET_CUSTODY.md) covers registration, issue, transfers, signed PDFs and returns. The [employee clearance guide](docs/CLEARANCE.md) covers department access, outstanding assets and departure confirmation. The [maintenance guide](docs/MAINTENANCE.md) covers repairs, missing assets and independently approved dispositions.
 
+The [pilot staff guide](docs/PILOT.md) covers opening inventory, reconciliation and isolated recovery.
+
 The [stock ledger guide](docs/STOCK_LEDGER.md) covers consumable movements, unit conversions, reconciliation and reorder policy.
 
 The [purchasing guide](docs/PURCHASING.md) covers stock-aware requests, approvals, issued orders and partial receiving.

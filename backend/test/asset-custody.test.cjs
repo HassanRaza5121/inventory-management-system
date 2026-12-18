@@ -855,4 +855,204 @@ describe("asset custody", () => {
       ]),
     );
   });
+  test("previews opening inventory and posts a mixed batch atomically and once", async () => {
+    const importer = await person("IT_HEAD", "OPENING");
+    const second = await person("IT_HEAD", "OPENING2");
+    const employee = await person("EMPLOYEE", "OPENHOLDER");
+    const place = code("OPENROOM");
+    const itemCode = code("PEN");
+    await database.location.create({
+      data: {
+        code: place,
+        name: "Synthetic opening room",
+        kind: "ROOM",
+        parentCode: code("F1"),
+      },
+    });
+    const header =
+      "kind,itemCode,locationCode,legacyIdentifier,serial,condition,employeeRef,quantity";
+    const makeFile = (legacy, location, quantity) =>
+      [
+        header,
+        ["ASSET", laptop, location, legacy, "", "GOOD", employee.ref, ""].join(
+          ",",
+        ),
+        ["STOCK", itemCode, location, "", "", "", "", quantity].join(","),
+      ].join("\n");
+    const file = makeFile(code("OPEN-LEGACY"), place, 12);
+    const preview = (csv, actor = importer) =>
+      api("post", "/api/pilot/opening/preview", actor).send({ csv });
+    await preview(file, store).expect(403);
+    const invalid = (await preview(makeFile(code("BAD"), place, 0)).expect(201))
+      .body;
+    expect(invalid).toMatchObject({
+      valid: false,
+      issues: [expect.objectContaining({ row: 3, field: "quantity" })],
+    });
+    const validated = (await preview(file).expect(201)).body;
+    expect(validated).toMatchObject({
+      valid: true,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ row: 2, kind: "ASSET" }),
+      ]),
+    });
+    const commit = (csv, previewToken, actor = importer) =>
+      api("post", "/api/pilot/opening/commit", actor).send({
+        csv,
+        previewToken,
+      });
+    await commit(file.replace(/12$/, "13"), validated.previewToken).expect(409);
+    await commit(file, validated.previewToken, second).expect(409);
+    const outcomes = await Promise.all([
+      commit(file, validated.previewToken),
+      commit(file, validated.previewToken),
+    ]);
+    expect(outcomes.map((response) => response.status)).toEqual([201, 201]);
+    expect(outcomes[0].body).toEqual(outcomes[1].body);
+    const result = outcomes[0].body;
+    expect(result.assets).toHaveLength(1);
+    expect(result.stock).toHaveLength(1);
+    expect(
+      await database.assetAssignment.findUnique({
+        where: { id: result.assets[0].assignmentId },
+      }),
+    ).toMatchObject({
+      employeeRef: employee.ref,
+      returnedAt: null,
+    });
+    expect(
+      await database.stockMovement.findUnique({
+        where: { id: result.stock[0].movementId },
+      }),
+    ).toMatchObject({ kind: "OPENING" });
+    expect(
+      (
+        await database.stockPosition.findUnique({
+          where: { itemCode_locationCode: { itemCode, locationCode: place } },
+        })
+      ).onHand.toString(),
+    ).toBe("12");
+    expect((await preview(file).expect(201)).body.valid).toBe(false);
+
+    const staleFile = makeFile(code("STALE-LEGACY"), office, 8);
+    const stale = (await preview(staleFile).expect(201)).body;
+    expect(stale.valid).toBe(true);
+    await api("post", "/api/stock/movements")
+      .send({
+        requestKey: randomUUID(),
+        itemCode,
+        kind: "RECEIPT",
+        toCode: office,
+        quantity: "1",
+        unit: "each",
+        reference: "Synthetic before commit",
+      })
+      .expect(201);
+    await commit(staleFile, stale.previewToken).expect(409);
+    expect(
+      await database.asset.findFirst({
+        where: { legacyIdentifier: code("STALE-LEGACY") },
+      }),
+    ).toBeNull();
+
+    const summary = (
+      await api(
+        "get",
+        `/api/pilot/reports?locationCode=${place}`,
+        executive,
+      ).expect(200)
+    ).body;
+    expect(summary).toMatchObject({
+      assets: [{ status: "ASSIGNED", count: 1 }],
+      stock: { positions: 1, mismatches: 0 },
+    });
+    await api("get", "/api/pilot/reports", employee).expect(403);
+  });
+
+  test("requires independent reconciliation and applies each approved correction once", async () => {
+    const proposer = await person(["IT_HEAD", "EXECUTIVE"], "RECON");
+    const place = code("COUNTROOM");
+    const itemCode = code("PEN");
+    await database.location.create({
+      data: {
+        code: place,
+        name: "Synthetic count room",
+        kind: "ROOM",
+        parentCode: code("F1"),
+      },
+    });
+    const receive = () =>
+      api("post", "/api/stock/movements")
+        .send({
+          requestKey: randomUUID(),
+          itemCode,
+          kind: "RECEIPT",
+          toCode: place,
+          quantity: "10",
+          unit: "each",
+          reference: "Synthetic receipt",
+        })
+        .expect(201);
+    await receive();
+    const reconcile = (counted) =>
+      api("post", "/api/pilot/reconciliation", proposer).send({
+        kind: "STOCK_COUNT",
+        itemCode,
+        locationCode: place,
+        counted,
+        reason: "Synthetic count evidence",
+      });
+    const approve = (id, actor = executive) =>
+      api("post", `/api/pilot/reconciliation/${id}/decision`, actor).send({
+        decision: "approve",
+        reason: "Reviewed synthetic count evidence",
+      });
+    await reconcile("10").expect(409);
+    const stale = (await reconcile("9").expect(201)).body;
+    await receive();
+    await approve(stale.id).expect(409);
+    const record = (await reconcile("18").expect(201)).body;
+    await approve(record.id, proposer).expect(403);
+    const outcomes = await Promise.all([
+      approve(record.id),
+      approve(record.id),
+    ]);
+    expect(outcomes.map((response) => response.status)).toEqual([201, 201]);
+    expect(outcomes[0].body.correctionId).toBe(outcomes[1].body.correctionId);
+    expect(
+      (
+        await database.stockPosition.findUnique({
+          where: { itemCode_locationCode: { itemCode, locationCode: place } },
+        })
+      ).onHand.toString(),
+    ).toBe("18");
+    expect(
+      await database.stockMovement.count({
+        where: { reference: `Reconciliation ${record.id}` },
+      }),
+    ).toBe(1);
+
+    const asset = await register();
+    const missing = (
+      await api("post", "/api/pilot/reconciliation", proposer)
+        .send({
+          kind: "ASSET_MISSING",
+          tag: asset.tag,
+          reason: "Synthetic asset absent from shelf",
+        })
+        .expect(201)
+    ).body;
+    expect(
+      (await database.asset.findUnique({ where: { id: asset.id } })).status,
+    ).toBe("IN_STOCK");
+    const outcome = (await approve(missing.id).expect(201)).body;
+    expect(
+      (await database.asset.findUnique({ where: { id: asset.id } })).status,
+    ).toBe("MISSING");
+    expect(
+      await database.assetIncident.findUnique({
+        where: { id: outcome.correctionId },
+      }),
+    ).toMatchObject({ state: "MISSING" });
+  });
 });

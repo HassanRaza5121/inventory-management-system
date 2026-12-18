@@ -433,7 +433,7 @@ export class PurchasingService {
           }
         } else {
           stockMovementId = (
-            await this.ledger.postForPurchasing(
+            await this.ledger.postBaseUnits(
               tx,
               actor,
               requestId,
@@ -557,7 +557,7 @@ export class PurchasingService {
           if (serials.length) throw new BadRequestException();
           if (accepted.gt(0))
             stockMovementId = (
-              await this.ledger.postForPurchasing(
+              await this.ledger.postBaseUnits(
                 tx,
                 actor,
                 requestId,

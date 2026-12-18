@@ -8,6 +8,10 @@ const config: NextConfig = {
     ).origin;
     return [
       {
+        source: "/api/pilot/:path*",
+        destination: `${origin}/api/pilot/:path*`,
+      },
+      {
         source: "/api/maintenance/:path*",
         destination: `${origin}/api/maintenance/:path*`,
       },
