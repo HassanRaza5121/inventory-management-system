@@ -40,7 +40,13 @@ import {
 } from "./dto";
 
 import { cost, lockPurchasing, shortfall } from "./purchasing-rules";
-import { selectQuote } from "../sourcing/sourcing-rules";
+import { landed, selectQuote } from "../sourcing/sourcing-rules";
+import {
+  acceptedWithoutCredits,
+  checkBudget,
+  fiscalYear,
+  maximumMoney,
+} from "../finance/finance-rules";
 
 type Tx = Prisma.TransactionClient;
 const readers: AppRole[] = [
@@ -269,6 +275,7 @@ export class PurchasingService {
           kind: item.kind,
           quantity,
           minimumQuotes: policy.minimumQuotes,
+          financeRequired: true,
           purpose,
           needBy,
           requestKey,
@@ -309,6 +316,7 @@ export class PurchasingService {
           tx,
           row,
           input.quoteId,
+          shortage,
           input.selectionReason?.trim(),
         );
       } else if (
@@ -327,9 +335,30 @@ export class PurchasingService {
       if (!vendor) throw new ConflictException();
       const unitPrice =
         quote?.unitPrice ?? new Prisma.Decimal(input.unitPrice!);
-      const total = cost(shortage, unitPrice);
-      if (unitPrice.lte(0) || total.lte(0) || total.gt("9999999999999999.99"))
+      const pricing = quote
+        ? landed(shortage, quote)
+        : {
+            native: cost(shortage, unitPrice),
+            reporting: cost(shortage, unitPrice),
+          };
+      if (
+        shortage.lte(0) ||
+        unitPrice.lte(0) ||
+        pricing.native.lte(0) ||
+        pricing.native.gt(maximumMoney) ||
+        pricing.reporting.lte(0) ||
+        pricing.reporting.gt(maximumMoney)
+      )
         throw new BadRequestException();
+
+      const budgetYear = row.financeRequired ? fiscalYear() : null;
+      const policy = row.financeRequired
+        ? await tx.purchaseApprovalPolicy.findFirstOrThrow({
+            orderBy: { version: "desc" },
+          })
+        : null;
+      if (budgetYear !== null)
+        await checkBudget(tx, row.department, budgetYear, pricing.reporting);
       const rowData = {
         vendorCode: vendor.code,
         quoteId: quote?.id ?? null,
@@ -338,7 +367,21 @@ export class PurchasingService {
         proposedBy: actor.id,
         quantity: shortage,
         unitPrice,
-        total,
+        total: pricing.native,
+        currency: quote?.currency ?? "PKR",
+        freight: quote?.freight ?? new Prisma.Decimal(0),
+        duties: quote?.duties ?? new Prisma.Decimal(0),
+        exchangeRate: quote?.exchangeRate ?? new Prisma.Decimal(1),
+        exchangeDate: quote?.exchangeDate ?? null,
+        exchangeSource: quote?.exchangeSource ?? null,
+        reportingTotal: pricing.reporting,
+        budgetYear,
+        policyVersion: policy?.version ?? null,
+        requiresSecond:
+          policy !== null && pricing.reporting.gte(policy.secondApprovalFrom),
+        firstApprover: null,
+        firstApprovedAt: null,
+        firstApprovalNote: null,
         state: "PENDING" as const,
         approvedBy: null,
         decidedAt: null,
@@ -354,8 +397,14 @@ export class PurchasingService {
         quantity: shortage.toString(),
         vendor: vendor.code,
         unitPrice: unitPrice.toString(),
-        total: total.toString(),
-        currency: "PKR",
+        total: rowData.total.toString(),
+        currency: rowData.currency,
+        reportingTotal: rowData.reportingTotal.toString(),
+        exchangeRate: rowData.exchangeRate.toString(),
+        freight: rowData.freight.toString(),
+        duties: rowData.duties.toString(),
+        policyVersion: rowData.policyVersion,
+        requiresSecond: rowData.requiresSecond,
         ...(quote
           ? {
               quoteId: quote.id,
@@ -380,19 +429,46 @@ export class PurchasingService {
       const request = await this.request(tx, order.requestId);
       const note = input.note?.trim() ?? null;
       let data: Prisma.PurchaseOrderUpdateInput;
+      let action: string = input.action;
       if (input.action === "approve" || input.action === "reject") {
         if (order.state !== "PENDING") throw new ConflictException();
         if (actor.id === request.requesterId || actor.id === order.proposedBy)
           throw new ForbiddenException();
         if (input.action === "reject" && !note) throw new BadRequestException();
-        if (input.action === "approve")
+        if (input.action === "approve") {
           await this.checkOrderStillNeeded(tx, request, order);
-        data = {
-          state: input.action === "approve" ? "APPROVED" : "REJECTED",
-          approvedBy: input.action === "approve" ? actor.id : null,
-          note,
-          decidedAt: new Date(),
-        };
+          if (order.budgetYear !== null) {
+            if (order.budgetYear !== fiscalYear())
+              throw new ConflictException();
+            await checkBudget(
+              tx,
+              request.department,
+              order.budgetYear,
+              order.reportingTotal,
+            );
+          }
+          if (order.requiresSecond && order.firstApprover === actor.id)
+            throw new ForbiddenException();
+        }
+        if (
+          input.action === "approve" &&
+          order.requiresSecond &&
+          !order.firstApprover
+        ) {
+          action = "first_approval";
+          data = {
+            firstApprover: actor.id,
+            firstApprovedAt: new Date(),
+            firstApprovalNote: note,
+          };
+        } else {
+          data = {
+            state: input.action === "approve" ? "APPROVED" : "REJECTED",
+            approvedBy: input.action === "approve" ? actor.id : null,
+            note,
+            decidedAt: new Date(),
+          };
+        }
       } else if (input.action === "issue") {
         if (order.state !== "APPROVED") throw new ConflictException();
         await this.checkOrderStillNeeded(tx, request, order);
@@ -404,7 +480,7 @@ export class PurchasingService {
         data = { state: "CANCELLED", note };
       }
       const updated = await tx.purchaseOrder.update({ where: { id }, data });
-      await this.record(tx, actor, requestId, `purchase.${input.action}`, id, {
+      await this.record(tx, actor, requestId, `purchase.${action}`, id, {
         state: updated.state,
         note,
       });
@@ -664,6 +740,17 @@ export class PurchasingService {
       if (order.state !== "ISSUED") throw new ConflictException();
       const row = await this.request(tx, order.requestId);
       await lockStockItem(tx, row.itemCode);
+      if (
+        (
+          await acceptedWithoutCredits(
+            tx,
+            order,
+            order.accepted.minus(receipt.accepted),
+          )
+        ).isNegative()
+      ) {
+        throw new ConflictException();
+      }
       let stockMovementId: string | undefined;
       const reason = input.reason.trim();
       if (receipt.stockMovementId) {
@@ -802,11 +889,13 @@ export class PurchasingService {
         tx,
         row,
         order.quoteId,
+        order.quantity,
         order.selectionReason ?? undefined,
       );
       if (
         quote.version !== order.quoteVersion ||
-        !quote.unitPrice.eq(order.unitPrice)
+        !quote.unitPrice.eq(order.unitPrice) ||
+        !landed(order.quantity, quote).reporting.eq(order.reportingTotal)
       )
         throw new ConflictException();
     }

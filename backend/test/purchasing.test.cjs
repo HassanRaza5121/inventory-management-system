@@ -11,6 +11,7 @@ const { createApp } = require("../dist/app");
 const { readEnvironment } = require("../dist/config/environment");
 const { DatabaseService } = require("../dist/database/database.service");
 const { newToken, tokenHash } = require("../dist/auth/tokens");
+const { fiscalYear } = require("../dist/finance/finance-rules");
 
 const origin = "https://inventory.example";
 const suffix = randomUUID().slice(0, 7).toUpperCase();
@@ -34,7 +35,7 @@ describe("stock-aware requests and purchasing", () => {
   let clerk;
   let other;
 
-  async function person(label, roles) {
+  async function person(label, roles, orgUnitCode = department) {
     const account = await database.account.create({
       data: {
         displayName: label,
@@ -45,7 +46,7 @@ describe("stock-aware requests and purchasing", () => {
           create: {
             employeeRef: code(label),
             displayName: label,
-            orgUnitCode: department,
+            orgUnitCode,
           },
         },
       },
@@ -139,6 +140,13 @@ describe("stock-aware requests and purchasing", () => {
         code: department,
         name: "Synthetic department",
         kind: "DEPARTMENT",
+      },
+    });
+    await database.departmentBudget.create({
+      data: {
+        departmentCode: department,
+        year: fiscalYear(),
+        allocation: "1000000",
       },
     });
     requester = await person("REQUESTER", ["EMPLOYEE", "EXECUTIVE"]);
@@ -530,6 +538,170 @@ describe("stock-aware requests and purchasing", () => {
     } finally {
       await api("post", policyPath, admin)
         .send({ minimumQuotes: 3 })
+        .expect(201);
+    }
+  });
+  test("values landed costs, reserves department budgets and applies independent supplier credits", async () => {
+    const financedDepartment = code("FINANCE");
+    const financeItem = code("FIN-LAP");
+    const year = fiscalYear();
+    await database.orgUnit.create({
+      data: {
+        code: financedDepartment,
+        name: "Synthetic finance department",
+        kind: "DEPARTMENT",
+      },
+    });
+    await database.itemDefinition.create({
+      data: {
+        code: financeItem,
+        name: "Synthetic financed laptops",
+        parentCode: code("ASSET"),
+        baseUnit: "unit",
+      },
+    });
+    const financeRequester = await person(
+      "FINREQ",
+      ["EMPLOYEE"],
+      financedDepartment,
+    );
+    const financeAdmin = await person(
+      "FINADMIN",
+      ["SUPER_ADMIN"],
+      financedDepartment,
+    );
+    const secondExecutive = await person(
+      "FINEXEC",
+      ["EXECUTIVE"],
+      financedDepartment,
+    );
+    const creditWriter = await person(
+      "FINBUYER",
+      ["PROCUREMENT", "EXECUTIVE"],
+      financedDepartment,
+    );
+    const orderRequest = (
+      await supply(
+        { itemCode: financeItem, quantity: "3" },
+        financeRequester,
+      ).expect(201)
+    ).body;
+    const missingRate = { currency: "USD", exchangeRate: "750" };
+    await offer(orderRequest.id, vendor, "10", missingRate).expect(400);
+    const quotation = (
+      await offer(orderRequest.id, vendor, "10", {
+        ...missingRate,
+        freight: "4",
+        duties: "6",
+        exchangeDate: "2026-01-01",
+        exchangeSource: "Synthetic rate sheet",
+      }).expect(201)
+    ).body;
+    await offer(orderRequest.id, alternative, "18000").expect(201);
+    await offer(orderRequest.id, thirdVendor, "20000").expect(201);
+    await proposeQuote(orderRequest.id, quotation.id).expect(409);
+    const financePath = "/api/purchasing/finance";
+    const budget = (allocation, who = financeAdmin) =>
+      api("post", `${financePath}/budgets`, who).send({
+        departmentCode: financedDepartment,
+        year,
+        allocation,
+      });
+    await budget("100000", agent).expect(403);
+    await budget("100000").expect(201);
+    await api("post", `${financePath}/policy`, financeAdmin)
+      .send({ secondApprovalFrom: "25000" })
+      .expect(201);
+    try {
+      const order = (
+        await proposeQuote(orderRequest.id, quotation.id).expect(201)
+      ).body;
+      expect(order).toMatchObject({
+        currency: "USD",
+        total: "40",
+        reportingTotal: "30000",
+        requiresSecond: true,
+      });
+      expect(
+        (await transition(order.id, "approve", executive).expect(201)).body
+          .state,
+      ).toBe("PENDING");
+      await transition(order.id, "issue", issuer).expect(409);
+      await transition(order.id, "approve", executive).expect(403);
+      await transition(order.id, "approve", secondExecutive).expect(201);
+      await transition(order.id, "issue", issuer).expect(201);
+      const delivery = (
+        await receipt(order.id, {
+          accepted: "2",
+          rejected: "0",
+          reason: undefined,
+        }).expect(201)
+      ).body;
+
+      const summary = async () =>
+        (
+          await api("get", `${financePath}/budgets`, executive)
+            .query({ year: String(year), departmentCode: financedDepartment })
+            .expect(200)
+        ).body.items[0];
+      expect(await summary()).toMatchObject({
+        allocation: "100000.00",
+        committed: "10000.00",
+        actual: "20000.00",
+        available: "70000.00",
+      });
+      const creditPath = `${financePath}/orders/${order.id}/credits`;
+      const creditInput = {
+        reference: "SYNTHETIC-CREDIT",
+        amount: "4",
+        reason: "Synthetic invoice allowance",
+      };
+      const credit = (
+        await api("post", creditPath, creditWriter)
+          .send(creditInput)
+          .expect(201)
+      ).body;
+      expect(credit.reportingPkr).toBe("3000");
+      expect(
+        (
+          await api("post", creditPath, creditWriter)
+            .send(creditInput)
+            .expect(201)
+        ).body.id,
+      ).toBe(credit.id);
+      await api("post", creditPath, creditWriter)
+        .send({ ...creditInput, reference: "EXCESS-CREDIT", amount: "100" })
+        .expect(409);
+      const decision = (actor) =>
+        api("post", `${creditPath}/${credit.id}/decision`, actor).send({
+          decision: "approve",
+          reason: "Independently reviewed the supplier credit",
+        });
+      await decision(creditWriter).expect(403);
+      await decision(secondExecutive).expect(201);
+      await decision(secondExecutive).expect(201);
+      expect(await summary()).toMatchObject({
+        committed: "10000.00",
+        actual: "17000.00",
+        available: "73000.00",
+      });
+      await budget("20000").expect(409);
+      await api(
+        "post",
+        `/api/purchasing/receipts/${delivery.id}/correction`,
+        executive,
+      )
+        .send({ reason: "Synthetic invalid receipt reversal" })
+        .expect(409);
+      await api("get", creditPath, clerk).expect(403);
+      expect(
+        (
+          await database.purchaseOrder.findUnique({ where: { id: order.id } })
+        ).accepted.toString(),
+      ).toBe("2");
+    } finally {
+      await api("post", `${financePath}/policy`, financeAdmin)
+        .send({ secondApprovalFrom: "250000" })
         .expect(201);
     }
   });

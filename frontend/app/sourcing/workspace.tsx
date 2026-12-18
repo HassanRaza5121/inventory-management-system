@@ -17,6 +17,13 @@ interface Quote {
   vendorCode: string;
   vendor: { name: string };
   unitPrice: string;
+  currency: string;
+  nativeTotal: string;
+  freight: string;
+  duties: string;
+  exchangeRate: string;
+  exchangeDate: string | null;
+  exchangeSource: string | null;
   total: string;
   deliveryDays: number;
   validUntil: string;
@@ -300,9 +307,9 @@ export function SourcingWorkspace({ requestId }: { requestId: string }) {
                   (exception?.quoteId === quote.id &&
                     exception.state === "APPROVED"))
               }
-              requiresReason={
-                Number(quote.unitPrice) > Number(active[0]?.unitPrice)
-              }
+              requiresReason={Boolean(
+                active[0] && quote.total !== active[0].total,
+              )}
               busy={busy}
               run={run}
             />
@@ -412,6 +419,8 @@ function QuoteForm({
   run: Submit;
   busy: boolean;
 }) {
+  const [currency, setCurrency] = useState("PKR");
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
     const data = input(event);
@@ -419,6 +428,12 @@ function QuoteForm({
       () =>
         post(`${path}/quotes`, {
           vendorCode: value(data, "vendorCode"),
+          currency,
+          freight: value(data, "freight") || undefined,
+          duties: value(data, "duties") || undefined,
+          exchangeRate: value(data, "exchangeRate") || undefined,
+          exchangeDate: value(data, "exchangeDate") || undefined,
+          exchangeSource: value(data, "exchangeSource") || undefined,
           unitPrice: value(data, "unitPrice"),
           deliveryDays: Number(value(data, "deliveryDays")),
           terms: value(data, "terms"),
@@ -428,7 +443,10 @@ function QuoteForm({
         }),
       "Supplier quotation recorded.",
     );
-    if (saved) form.reset();
+    if (saved) {
+      form.reset();
+      setCurrency("PKR");
+    }
   }
   return (
     <form
@@ -438,11 +456,7 @@ function QuoteForm({
       <h2 className="text-lg font-semibold">Record or revise a quotation</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField name="vendorCode" label="Vendor code" max={32} />
-        <TextField
-          name="unitPrice"
-          label="Delivered unit price in PKR"
-          max={11}
-        />
+        <TextField name="unitPrice" label="Supplier unit price" max={11} />
         <label className="block text-sm">
           Delivery lead time in days
           <input
@@ -462,6 +476,51 @@ function QuoteForm({
           type="date"
           required={false}
         />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block text-sm">
+          Quotation currency
+          <select
+            className={inputClass}
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+          >
+            {["PKR", "USD", "EUR", "GBP", "AED", "SAR"].map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        </label>
+        <TextField
+          name="freight"
+          label="Freight, optional"
+          required={false}
+          max={11}
+        />
+        <TextField
+          name="duties"
+          label="Duties and fees, optional"
+          required={false}
+          max={11}
+        />
+        {currency !== "PKR" && (
+          <>
+            <TextField
+              name="exchangeRate"
+              label={`PKR per 1 ${currency}`}
+              max={13}
+            />
+            <TextField
+              name="exchangeDate"
+              label="Exchange rate date"
+              type="date"
+            />
+            <TextField
+              name="exchangeSource"
+              label="Exchange rate source"
+              max={100}
+            />
+          </>
+        )}
       </div>
       <TextField name="terms" label="Payment and delivery terms" />
       <button className={buttonClass} disabled={busy}>
@@ -507,12 +566,18 @@ function QuoteCard({
         </span>
       </div>
       <p className="text-sm">
-        PKR {quote.unitPrice} per unit · PKR {quote.total} for the shortage ·{" "}
-        {quote.deliveryDays} days
+        {quote.currency} {quote.unitPrice} per unit · PKR {quote.total} landed
+        for the shortage · {quote.deliveryDays} days
       </p>
       <p className="break-words text-sm">
         {quote.reference} · Valid until {quote.validUntil.slice(0, 10)} ·{" "}
         {quote.terms}
+      </p>
+      <p className="text-sm">
+        {quote.currency} {quote.nativeTotal} landed · Freight {quote.freight} ·
+        Duties and fees {quote.duties}
+        {quote.exchangeSource &&
+          ` · PKR ${quote.exchangeRate} per ${quote.currency} · ${quote.exchangeSource} · ${quote.exchangeDate?.slice(0, 10)}`}
       </p>
       {quote.sampleState !== "NOT_REQUIRED" && (
         <div className="space-y-1 text-sm">

@@ -113,16 +113,17 @@ enum ItemKind {
 }
 
 model OrgUnit {
-  code         String            @id @db.VarChar(32)
-  name         String            @db.VarChar(120)
+  code         String             @id @db.VarChar(32)
+  name         String             @db.VarChar(120)
   kind         OrgUnitKind
-  active       Boolean           @default(true)
-  parentCode   String?           @map("parent_code") @db.VarChar(32)
-  parent       OrgUnit?          @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
-  children     OrgUnit[]         @relation("OrgHierarchy")
+  active       Boolean            @default(true)
+  parentCode   String?            @map("parent_code") @db.VarChar(32)
+  parent       OrgUnit?           @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children     OrgUnit[]          @relation("OrgHierarchy")
   employees    Employee[]
   hrCoverage   HrCoverage[]
-  assetCustody AssetAssignment[] @relation("DepartmentCustody")
+  budgets      DepartmentBudget[]
+  assetCustody AssetAssignment[]  @relation("DepartmentCustody")
 
   @@index([parentCode])
   @@map("org_units")
@@ -460,25 +461,26 @@ enum PurchaseState {
 }
 
 model SupplyRequest {
-  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requesterId   String              @map("requester_id") @db.Uuid
-  employeeRef   String              @map("employee_ref") @db.VarChar(64)
-  department    String              @db.VarChar(32)
-  itemCode      String              @map("item_code") @db.VarChar(32)
-  locationCode  String              @map("location_code") @db.VarChar(32)
-  kind          ItemKind
-  quantity      Decimal             @db.Decimal(18, 3)
-  fulfilled     Decimal             @default(0) @db.Decimal(18, 3)
-  purpose       String              @db.VarChar(300)
-  needBy        DateTime            @map("need_by") @db.Date
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  requestKey    String              @unique @map("request_key") @db.Uuid
-  payloadHash   String              @map("payload_hash") @db.Char(64)
-  minimumQuotes Int                 @default(0) @map("minimum_quotes")
-  quotes        SupplierQuote[]
-  exception     SourcingException?
-  order         PurchaseOrder?
-  fulfillments  SupplyFulfillment[]
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId     String              @map("requester_id") @db.Uuid
+  employeeRef     String              @map("employee_ref") @db.VarChar(64)
+  department      String              @db.VarChar(32)
+  itemCode        String              @map("item_code") @db.VarChar(32)
+  locationCode    String              @map("location_code") @db.VarChar(32)
+  kind            ItemKind
+  quantity        Decimal             @db.Decimal(18, 3)
+  fulfilled       Decimal             @default(0) @db.Decimal(18, 3)
+  purpose         String              @db.VarChar(300)
+  needBy          DateTime            @map("need_by") @db.Date
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  requestKey      String              @unique @map("request_key") @db.Uuid
+  payloadHash     String              @map("payload_hash") @db.Char(64)
+  minimumQuotes   Int                 @default(0) @map("minimum_quotes")
+  financeRequired Boolean             @default(false) @map("finance_required")
+  quotes          SupplierQuote[]
+  exception       SourcingException?
+  order           PurchaseOrder?
+  fulfillments    SupplyFulfillment[]
 
   @@index([requesterId, createdAt, id])
   @@index([itemCode, locationCode])
@@ -486,28 +488,42 @@ model SupplyRequest {
 }
 
 model PurchaseOrder {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId       String            @unique @map("request_id") @db.Uuid
-  vendorCode      String            @map("vendor_code") @db.VarChar(32)
-  proposedBy      String            @map("proposed_by") @db.Uuid
-  approvedBy      String?           @map("approved_by") @db.Uuid
-  issuedBy        String?           @map("issued_by") @db.Uuid
-  state           PurchaseState     @default(PENDING)
-  quantity        Decimal           @db.Decimal(18, 3)
-  accepted        Decimal           @default(0) @db.Decimal(18, 3)
-  unitPrice       Decimal           @map("unit_price") @db.Decimal(18, 2)
-  total           Decimal           @db.Decimal(18, 2)
-  currency        String            @default("PKR") @db.Char(3)
-  note            String?           @db.VarChar(300)
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  decidedAt       DateTime?         @map("decided_at") @db.Timestamptz(3)
-  issuedAt        DateTime?         @map("issued_at") @db.Timestamptz(3)
-  quoteId         String?           @map("quote_id") @db.Uuid
-  quoteVersion    Int?              @map("quote_version")
-  selectionReason String?           @map("selection_reason") @db.VarChar(300)
-  quote           SupplierQuote?    @relation(fields: [quoteId], references: [id], onDelete: Restrict)
-  request         SupplyRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  receipts        PurchaseReceipt[]
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId         String                  @unique @map("request_id") @db.Uuid
+  vendorCode        String                  @map("vendor_code") @db.VarChar(32)
+  proposedBy        String                  @map("proposed_by") @db.Uuid
+  approvedBy        String?                 @map("approved_by") @db.Uuid
+  issuedBy          String?                 @map("issued_by") @db.Uuid
+  state             PurchaseState           @default(PENDING)
+  quantity          Decimal                 @db.Decimal(18, 3)
+  accepted          Decimal                 @default(0) @db.Decimal(18, 3)
+  unitPrice         Decimal                 @map("unit_price") @db.Decimal(18, 2)
+  total             Decimal                 @db.Decimal(18, 2)
+  currency          String                  @default("PKR") @db.Char(3)
+  freight           Decimal                 @default(0) @db.Decimal(18, 2)
+  duties            Decimal                 @default(0) @db.Decimal(18, 2)
+  exchangeRate      Decimal                 @default(1) @map("exchange_rate") @db.Decimal(12, 6)
+  exchangeDate      DateTime?               @map("exchange_date") @db.Date
+  exchangeSource    String?                 @map("exchange_source") @db.VarChar(100)
+  reportingTotal    Decimal                 @map("reporting_total") @db.Decimal(18, 2)
+  budgetYear        Int?                    @map("budget_year") @db.SmallInt
+  policyVersion     Int?                    @map("policy_version")
+  requiresSecond    Boolean                 @default(false) @map("requires_second")
+  firstApprover     String?                 @map("first_approver") @db.Uuid
+  firstApprovedAt   DateTime?               @map("first_approved_at") @db.Timestamptz(3)
+  firstApprovalNote String?                 @map("first_approval_note") @db.VarChar(300)
+  approvalPolicy    PurchaseApprovalPolicy? @relation(fields: [policyVersion], references: [version], onDelete: Restrict)
+  supplierCredits   SupplierCredit[]
+  note              String?                 @db.VarChar(300)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt         DateTime?               @map("decided_at") @db.Timestamptz(3)
+  issuedAt          DateTime?               @map("issued_at") @db.Timestamptz(3)
+  quoteId           String?                 @map("quote_id") @db.Uuid
+  quoteVersion      Int?                    @map("quote_version")
+  selectionReason   String?                 @map("selection_reason") @db.VarChar(300)
+  quote             SupplierQuote?          @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  request           SupplyRequest           @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  receipts          PurchaseReceipt[]
 
   @@index([state, createdAt, id])
   @@map("purchase_orders")
@@ -724,6 +740,12 @@ model SupplierQuote {
   requestId        String                     @map("request_id") @db.Uuid
   vendorCode       String                     @map("vendor_code") @db.VarChar(32)
   unitPrice        Decimal                    @map("unit_price") @db.Decimal(18, 2)
+  currency         String                     @default("PKR") @db.Char(3)
+  freight          Decimal                    @default(0) @db.Decimal(18, 2)
+  duties           Decimal                    @default(0) @db.Decimal(18, 2)
+  exchangeRate     Decimal                    @default(1) @map("exchange_rate") @db.Decimal(12, 6)
+  exchangeDate     DateTime?                  @map("exchange_date") @db.Date
+  exchangeSource   String?                    @map("exchange_source") @db.VarChar(100)
   deliveryDays     Int                        @map("delivery_days")
   terms            String                     @db.VarChar(300)
   reference        String                     @db.VarChar(100)
@@ -780,4 +802,50 @@ model SupplierSampleAttachment {
 
   @@unique([quoteId, digest])
   @@map("supplier_sample_attachments")
+}
+
+model DepartmentBudget {
+  departmentCode String  @map("department_code") @db.VarChar(32)
+  year           Int     @db.SmallInt
+  allocation     Decimal @db.Decimal(18, 2)
+  department     OrgUnit @relation(fields: [departmentCode], references: [code], onDelete: Restrict)
+
+  @@id([departmentCode, year])
+  @@index([year])
+  @@map("department_budgets")
+}
+
+model PurchaseApprovalPolicy {
+  version            Int             @id @default(autoincrement())
+  secondApprovalFrom Decimal         @map("second_approval_from") @db.Decimal(18, 2)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  purchaseOrders     PurchaseOrder[]
+
+  @@map("purchase_approval_policies")
+}
+
+enum SupplierCreditState {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SupplierCredit {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId      String              @map("order_id") @db.Uuid
+  reference    String              @db.VarChar(100)
+  amount       Decimal             @db.Decimal(18, 2)
+  reportingPkr Decimal             @map("reporting_pkr") @db.Decimal(18, 2)
+  proposerId   String              @map("proposer_id") @db.Uuid
+  reviewerId   String?             @map("reviewer_id") @db.Uuid
+  state        SupplierCreditState @default(PENDING)
+  reason       String              @db.VarChar(300)
+  reviewNote   String?             @map("review_note") @db.VarChar(300)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt    DateTime?           @map("decided_at") @db.Timestamptz(3)
+  order        PurchaseOrder       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, reference])
+  @@index([orderId, state])
+  @@map("supplier_credits")
 }

@@ -43,6 +43,9 @@ interface Order {
   currency?: string;
   selectionReason?: string | null;
   quoteId?: string | null;
+  reportingTotal?: string;
+  requiresSecond?: boolean;
+  firstApprover?: string | null;
   request: { itemCode: string; locationCode: string; kind: string };
 }
 interface Receipt {
@@ -496,9 +499,21 @@ function Orders({
             <p className="text-sm">Destination {row.request.locationCode}</p>
             {row.total && (
               <p className="text-sm">
-                {row.currency} {row.total} total · {row.unitPrice} per base unit
+                {row.currency} {row.total} landed · {row.unitPrice} per base
+                unit
+                {row.currency !== "PKR" &&
+                  ` · PKR ${row.reportingTotal} reporting total`}
               </p>
             )}
+            {(exec || buyer || it) &&
+              ["ISSUED", "CANCELLED"].includes(row.state) && (
+                <Link
+                  className="inline-block text-sm font-semibold underline underline-offset-4"
+                  href={`/finance?order=${encodeURIComponent(row.id)}`}
+                >
+                  Supplier credits
+                </Link>
+              )}
             {row.selectionReason && (
               <p className="break-words text-sm">{row.selectionReason}</p>
             )}
@@ -512,12 +527,31 @@ function Orders({
             )}
             {row.state === "PENDING" && exec && row.proposedBy !== actor.id && (
               <>
-                <Action
-                  path={`/api/purchasing/orders/${row.id}/transition`}
-                  shape={() => ({ action: "approve" })}
-                  label="Approve order"
-                  changed={() => changed("Purchase terms approved.")}
-                />
+                {row.requiresSecond && row.firstApprover && (
+                  <p className="text-sm">
+                    First approval recorded. A different Executive must approve.
+                  </p>
+                )}
+                {row.firstApprover !== actor.id && (
+                  <Action
+                    path={`/api/purchasing/orders/${row.id}/transition`}
+                    shape={() => ({ action: "approve" })}
+                    label={
+                      row.requiresSecond
+                        ? row.firstApprover
+                          ? "Record final approval"
+                          : "Record first approval"
+                        : "Approve order"
+                    }
+                    changed={() =>
+                      changed(
+                        row.requiresSecond && !row.firstApprover
+                          ? "First approval recorded."
+                          : "Purchase terms approved.",
+                      )
+                    }
+                  />
+                )}
                 <Action
                   path={`/api/purchasing/orders/${row.id}/transition`}
                   shape={(data) => ({ ...data, action: "reject" })}

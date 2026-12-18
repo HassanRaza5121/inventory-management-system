@@ -12,18 +12,14 @@ import { AccountView, AuthRequest } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
 import { AppRole, Prisma } from "../generated/prisma/client";
 import { isPdf, PdfUpload } from "../http/pdf-upload";
-import {
-  cost,
-  lockPurchasing,
-  shortfall,
-} from "../purchasing/purchasing-rules";
+import { lockPurchasing, shortfall } from "../purchasing/purchasing-rules";
 import {
   ExceptionDecision,
   ExceptionInput,
   QuoteInput,
   SampleInput,
 } from "./dto";
-import { activeOffers, utcDate } from "./sourcing-rules";
+import { activeOffers, landed, pricingView, utcDate } from "./sourcing-rules";
 
 type Tx = Prisma.TransactionClient;
 const offerWriters: AppRole[] = ["IT_HEAD", "PROCUREMENT"];
@@ -48,7 +44,7 @@ const quoteView = {
   id: true,
   vendorCode: true,
   version: true,
-  unitPrice: true,
+  ...pricingView,
   deliveryDays: true,
   terms: true,
   reference: true,
@@ -136,17 +132,20 @@ export class SourcingService {
             shortage: shortage.toString(),
             orderState: order?.state ?? null,
           },
-          quotes: quotes.map((quote) => ({
-            ...quote,
-            total: cost(shortage, quote.unitPrice).toFixed(2),
-            active:
-              quote.vendor.active &&
-              quote.validUntil >= today &&
-              quote.sampleState !== "FAILED",
-            delayed:
-              quote.sampleState === "EXPECTED" &&
-              Boolean(quote.sampleDue && quote.sampleDue < today),
-          })),
+          quotes: quotes
+            .map((quote) => ({
+              ...quote,
+              total: landed(shortage, quote).reporting.toFixed(2),
+              nativeTotal: landed(shortage, quote).native.toFixed(2),
+              active:
+                quote.vendor.active &&
+                quote.validUntil >= today &&
+                quote.sampleState !== "FAILED",
+              delayed:
+                quote.sampleState === "EXPECTED" &&
+                Boolean(quote.sampleDue && quote.sampleDue < today),
+            }))
+            .sort((a, b) => new Prisma.Decimal(a.total).comparedTo(b.total)),
           exception: exception
             ? {
                 quoteId: exception.quoteId,
@@ -207,7 +206,31 @@ export class SourcingService {
       ) {
         throw new ConflictException();
       }
+      const currency = input.currency ?? "PKR";
+      const exchangeRate = new Prisma.Decimal(input.exchangeRate ?? 1);
+      const exchangeDate = input.exchangeDate ? date(input.exchangeDate) : null;
+      const exchangeSource = input.exchangeSource?.trim() ?? null;
+      if (
+        currency === "PKR"
+          ? !exchangeRate.eq(1) || exchangeDate || exchangeSource
+          : !input.exchangeRate ||
+            exchangeRate.lte(0) ||
+            !exchangeDate ||
+            exchangeDate > utcDate() ||
+            !exchangeSource
+      ) {
+        throw new BadRequestException();
+      }
+      const foreignTerms = {
+        currency,
+        exchangeRate,
+        exchangeDate,
+        exchangeSource,
+        freight: new Prisma.Decimal(input.freight ?? 0),
+        duties: new Prisma.Decimal(input.duties ?? 0),
+      };
       const data = {
+        ...foreignTerms,
         unitPrice,
         validUntil,
         sampleDue,
@@ -235,6 +258,12 @@ export class SourcingService {
         requestId,
         vendorCode: vendor.code,
         unitPrice: unitPrice.toString(),
+        currency,
+        rateToPkr: exchangeRate.toString(),
+        exchangeDate: input.exchangeDate ?? null,
+        exchangeSource,
+        freight: foreignTerms.freight.toString(),
+        duties: foreignTerms.duties.toString(),
         reference: data.reference,
         terms: data.terms,
         version: quote.version,

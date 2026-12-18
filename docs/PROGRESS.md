@@ -75,3 +75,9 @@
 - Added a quotation minimum captured on new requests, delivered PKR comparison, documented higher-cost selection and independent exception review.
 - Added required sample receipt, delay, evaluation and private PDFs. Existing purchase requests retain their original workflow.
 - Verified both builds, 53 automated tests, clean and repeat migrations and Prisma drift. Upgrading from Phase 10 preserved four existing purchase orders and four requests. Chromium verified comparison, sample receipt and evaluation, independent supplier exception approval and purchase order approval.
+
+## Phase 12 — Procurement finance
+
+- Added department budgets, versioned approval thresholds, and independent second approval for higher-value orders.
+- Added foreign-currency quotations, native and PKR landed costs, proportional actuals, and independently reviewed supplier credits.
+- Verified both builds, lint, type checks, 54 automated tests, clean and repeat migrations, and Prisma drift. The Phase 11 upgrade preserved seven legacy orders. Chromium verified landed costs, two independent approvals, partial receiving, supplier credits, and reconciled budget balances.

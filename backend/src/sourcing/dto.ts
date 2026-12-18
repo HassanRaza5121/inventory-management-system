@@ -11,6 +11,8 @@ import {
 } from "class-validator";
 import { codePattern, namePattern } from "../catalog/dto";
 
+import { supportedCurrencies } from "../finance/finance-rules";
+
 const day = /^\d{4}-\d{2}-\d{2}$/;
 
 export class SourcingPolicyInput {
@@ -29,6 +31,31 @@ export class QuoteInput {
 
   @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
   unitPrice!: string;
+
+  @IsOptional()
+  @IsIn(supportedCurrencies)
+  currency?: (typeof supportedCurrencies)[number];
+
+  @IsOptional()
+  @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
+  freight?: string;
+
+  @IsOptional()
+  @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
+  duties?: string;
+
+  @IsOptional()
+  @Matches(/^\d{1,6}(?:\.\d{1,6})?$/)
+  exchangeRate?: string;
+
+  @IsOptional()
+  @Matches(day)
+  exchangeDate?: string;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(100)
+  exchangeSource?: string;
 
   @IsInt()
   @Min(0)

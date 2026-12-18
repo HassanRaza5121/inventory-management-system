@@ -24,3 +24,5 @@
 - Added opening inventory CSV imports, independent reconciliation, inventory summary reports, and the pilot staff and recovery guide.
 
 - Added configurable supplier quotation comparison, independently reviewed sourcing exceptions, sample evaluation and scoped PDF evidence.
+
+- Added department budgets, versioned approval tiers, exchange-rate and landed-cost snapshots, and independently reviewed supplier credits.
