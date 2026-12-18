@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
 import type { AuthRequest } from "../auth/access";
 import { page } from "../catalog/catalog.service";
@@ -55,6 +59,7 @@ export const handoverView = {
     select: { id: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   },
+  dispositionAt: true,
   returnedAt: true,
   returnCondition: true,
   returnLocationCode: true,
@@ -85,6 +90,12 @@ export const eligibleEmployee = {
     { account: { enabled: true, employmentStatus: EmploymentStatus.ACTIVE } },
   ],
 } satisfies Prisma.EmployeeWhereInput;
+
+export const openCustody = {
+  returnedAt: null,
+  transferredAt: null,
+  dispositionAt: null,
+} satisfies Prisma.AssetAssignmentWhereInput;
 
 export function ownHandover(
   employeeRef?: string | null,
@@ -177,7 +188,12 @@ export class AssetReadService {
   }
 
   async locationOptions(query: RecipientQuery, request: AuthRequest) {
-    requireStore(request.sessionAccount);
+    const actor = requireReviewer(request.sessionAccount);
+    if (
+      !actor.roles.some((role) => role === "STORE_ADMIN" || role === "IT_HEAD")
+    ) {
+      throw new ForbiddenException();
+    }
     const search = query.search?.trim();
     const contains = search
       ? { contains: search, mode: "insensitive" as const }

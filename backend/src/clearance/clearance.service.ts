@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
 import { checkActor } from "../assets/asset-access";
-import { ownHandover } from "../assets/asset-read.service";
+import { openCustody, ownHandover } from "../assets/asset-read.service";
 import { AuthRequest } from "../auth/access";
 import { lockCatalog } from "../catalog/catalog-access";
 import { DatabaseService } from "../database/database.service";
@@ -24,11 +24,6 @@ const caseView = {
   closedAt: true,
   employee: { select: { displayName: true } },
 } satisfies Prisma.ClearanceCaseSelect;
-
-const openCustody = {
-  returnedAt: null,
-  transferredAt: null,
-} satisfies Prisma.AssetAssignmentWhereInput;
 
 @Injectable()
 export class ClearanceService {

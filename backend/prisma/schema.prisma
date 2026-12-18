@@ -42,25 +42,27 @@ enum EmploymentStatus {
 }
 
 model Account {
-  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  employeeRef      String?           @unique @map("employee_ref") @db.VarChar(64)
-  displayName      String            @map("display_name") @db.VarChar(120)
-  tenantId         String?           @map("tenant_id") @db.Uuid
-  objectId         String?           @map("object_id") @db.Uuid
-  emergencyLogin   String?           @unique @map("emergency_login") @db.VarChar(64)
-  passwordHash     String?           @map("password_hash") @db.VarChar(192)
-  enabled          Boolean           @default(true)
-  employmentStatus EmploymentStatus  @default(ACTIVE) @map("employment_status")
-  roles            AppRole[]         @default([EMPLOYEE])
-  sessions         AppSession[]
-  stockMovements   StockMovement[]
-  registrations    Asset[]           @relation("AssetRegistration")
-  custodyIssues    AssetAssignment[] @relation("CustodyIssuedBy")
-  custodyResponses AssetAssignment[] @relation("CustodyRespondedBy")
-  custodyTransfers AssetAssignment[] @relation("CustodyTransferredBy")
-  hrCoverage       HrCoverage[]
-  custodyReturns   AssetAssignment[] @relation("CustodyReturnedBy")
-  employee         Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef       String?           @unique @map("employee_ref") @db.VarChar(64)
+  displayName       String            @map("display_name") @db.VarChar(120)
+  tenantId          String?           @map("tenant_id") @db.Uuid
+  objectId          String?           @map("object_id") @db.Uuid
+  emergencyLogin    String?           @unique @map("emergency_login") @db.VarChar(64)
+  passwordHash      String?           @map("password_hash") @db.VarChar(192)
+  enabled           Boolean           @default(true)
+  employmentStatus  EmploymentStatus  @default(ACTIVE) @map("employment_status")
+  roles             AppRole[]         @default([EMPLOYEE])
+  sessions          AppSession[]
+  stockMovements    StockMovement[]
+  registrations     Asset[]           @relation("AssetRegistration")
+  custodyIssues     AssetAssignment[] @relation("CustodyIssuedBy")
+  custodyResponses  AssetAssignment[] @relation("CustodyRespondedBy")
+  incidentReports   AssetIncident[]   @relation("IncidentReporter")
+  incidentProposals AssetIncident[]   @relation("IncidentProposer")
+  custodyTransfers  AssetAssignment[] @relation("CustodyTransferredBy")
+  hrCoverage        HrCoverage[]
+  custodyReturns    AssetAssignment[] @relation("CustodyReturnedBy")
+  employee          Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
   @@unique([tenantId, objectId])
   @@map("accounts")
@@ -168,6 +170,8 @@ model Vendor {
   name        String  @db.VarChar(120)
   countryCode String? @map("country_code") @db.Char(2)
   active      Boolean @default(true)
+
+  assetRepairs AssetIncident[]
 
   @@map("vendors")
 }
@@ -287,6 +291,7 @@ model Asset {
   physicalLocation     Location          @relation("AssetPhysicalLocation", fields: [physicalLocationCode], references: [code], onDelete: Restrict)
   registeredBy         Account           @relation("AssetRegistration", fields: [registeredById], references: [id], onDelete: Restrict)
   assignments          AssetAssignment[]
+  incidents            AssetIncident[]
 
   @@index([itemCode])
   @@index([physicalLocationCode])
@@ -318,6 +323,8 @@ model AssetAssignment {
   transferredById     String?           @map("transferred_by_id") @db.Uuid
   transferredByName   String?           @map("transferred_by_name") @db.VarChar(120)
   transferReason      String?           @map("transfer_reason") @db.VarChar(300)
+  dispositionAt       DateTime?         @map("disposition_at") @db.Timestamptz(3)
+  dispositionId       String?           @unique @map("disposition_id") @db.Uuid
   returnedAt          DateTime?         @map("returned_at") @db.Timestamptz(3)
   returnCondition     AssetCondition?   @map("return_condition")
   returnLocationCode  String?           @map("return_location_code") @db.VarChar(32)
@@ -336,6 +343,7 @@ model AssetAssignment {
   predecessor   AssetAssignment?   @relation("CustodyTransferChain", fields: [transferFromId], references: [id], onDelete: Restrict)
   successor     AssetAssignment?   @relation("CustodyTransferChain")
   evidence      HandoverEvidence[]
+  disposition   AssetIncident?     @relation(fields: [dispositionId], references: [id], onDelete: Restrict)
 
   @@index([delegateRef, issuedAt, id])
   @@index([assetId, issuedAt, id])
@@ -581,4 +589,61 @@ model ClearanceCase {
 
   @@index([departmentCode, startedAt, id])
   @@map("clearance_cases")
+}
+
+enum IncidentState {
+  REPORTED
+  INSPECTING
+  REPAIRING
+  REPAIRED
+  UNREPAIRABLE
+  MISSING
+  PROPOSED
+  RELEASED
+  FINALIZED
+}
+
+enum AssetDisposition {
+  LOSS
+  RETIREMENT
+  WRITE_OFF
+}
+
+model AssetIncident {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId          String            @map("asset_id") @db.Uuid
+  reporterId       String            @map("reporter_id") @db.Uuid
+  state            IncidentState
+  description      String            @db.VarChar(600)
+  reportedAt       DateTime          @default(now()) @map("reported_at") @db.Timestamptz(3)
+  inspectionAt     DateTime?         @map("inspection_at") @db.Timestamptz(3)
+  repairStartedAt  DateTime?         @map("repair_started_at") @db.Timestamptz(3)
+  repairFinishedAt DateTime?         @map("repair_finished_at") @db.Timestamptz(3)
+  vendorCode       String?           @map("vendor_code") @db.VarChar(32)
+  repairCost       Decimal?          @map("repair_cost") @db.Decimal(15, 2)
+  disposition      AssetDisposition?
+  proposerId       String?           @map("proposer_id") @db.Uuid
+  proposalReason   String?           @map("proposal_reason") @db.VarChar(600)
+  evidenceRef      String?           @map("evidence_ref") @db.VarChar(120)
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz(3)
+  asset            Asset             @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  reporter         Account           @relation("IncidentReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  proposer         Account?          @relation("IncidentProposer", fields: [proposerId], references: [id], onDelete: Restrict)
+  vendor           Vendor?           @relation(fields: [vendorCode], references: [code], onDelete: Restrict)
+  discharged       AssetAssignment?
+  photo            AssetFaultPhoto?
+
+  @@index([assetId, id])
+  @@index([reporterId, id])
+  @@index([state, id])
+  @@map("asset_incidents")
+}
+
+model AssetFaultPhoto {
+  incidentId String        @id @map("incident_id") @db.Uuid
+  mime       String        @db.VarChar(16)
+  content    Bytes
+  incident   AssetIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@map("asset_fault_photos")
 }

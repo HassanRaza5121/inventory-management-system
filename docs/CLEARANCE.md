@@ -4,7 +4,7 @@ Use **Employee clearance** from the home page with an HR, IT Head or Super Admin
 
 1. As Super Admin, grant the HR employee reference coverage for a department. Grant each department explicitly. HR can open and confirm cases only for departments with active coverage. Team members are covered through their parent department.
 2. As HR, enter the departing employee reference and select whether IT access removal requires confirmation. Starting the case disables application sign-in and revokes existing sessions immediately. Existing custody and signed handovers remain on record.
-3. Stores uses **Assets and handovers** to accept physical returns or record transfers. An open employee assignment or delegate assignment keeps clearance pending. Consumable issues do not create return obligations.
+3. Stores uses **Assets and handovers** to accept physical returns or record transfers. An open employee assignment or delegate assignment keeps clearance pending. An independently approved loss can discharge it. See the [maintenance guide](MAINTENANCE.md). Consumable issues do not create return obligations.
 4. If requested, IT confirms access removal after completing it. IT sees the access task without the HR asset list. The case stores only the access task result.
 5. HR confirms clearance after the asset list is empty and IT has confirmed any required access removal. The application account remains disabled with status **Left**.
 

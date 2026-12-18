@@ -44,7 +44,7 @@ function storageStatus(condition: AssetCondition): AssetStatus {
     : AssetStatus.IN_STOCK;
 }
 
-async function ensureUsableLocation(
+export async function ensureUsableLocation(
   tx: Prisma.TransactionClient,
   code: string,
 ): Promise<void> {
@@ -55,7 +55,7 @@ async function ensureUsableLocation(
   if (!location) throw new ConflictException();
 }
 
-async function lockAsset(
+export async function lockAsset(
   tx: Prisma.TransactionClient,
   id: string,
 ): Promise<void> {
@@ -100,7 +100,9 @@ async function existingRegistration(
   });
 }
 
-async function databaseTime(tx: Prisma.TransactionClient): Promise<Date> {
+export async function databaseTime(
+  tx: Prisma.TransactionClient,
+): Promise<Date> {
   const [row] = await tx.$queryRaw<
     { at: Date }[]
   >`SELECT clock_timestamp()::timestamptz(3) AS at`;
@@ -338,6 +340,7 @@ export class AssetCustodyService {
       if (
         current.returnedAt ||
         current.transferredAt ||
+        current.dispositionAt ||
         current.asset.status !== "ASSIGNED" ||
         current.asset.version !== input.expectedVersion
       ) {
@@ -463,7 +466,12 @@ export class AssetCustodyService {
       if (actor.employeeRef !== employeeRef) throw new NotFoundException();
       const current = await tx.assetAssignment.findFirst({ where: scope });
       if (!current) throw new NotFoundException();
-      if (current.returnedAt || current.transferredAt || current.response)
+      if (
+        current.returnedAt ||
+        current.transferredAt ||
+        current.dispositionAt ||
+        current.response
+      )
         throw new ConflictException();
       const result = await tx.assetAssignment.update({
         where: { id: assignmentId },
@@ -512,6 +520,7 @@ export class AssetCustodyService {
       if (
         current.returnedAt ||
         current.transferredAt ||
+        current.dispositionAt ||
         current.asset.status !== AssetStatus.ASSIGNED
       )
         throw new ConflictException();
