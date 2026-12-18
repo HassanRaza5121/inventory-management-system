@@ -1,4 +1,6 @@
 import { ConflictException } from "@nestjs/common";
+import { convertToPkr } from "../finance/finance-rules";
+import { cost } from "../purchasing/purchasing-rules";
 import { Prisma, SupplyRequest } from "../generated/prisma/client";
 
 export function utcDate(value = new Date()): Date {
@@ -16,26 +18,52 @@ export function activeOffers(
   };
 }
 
+export const pricingView = {
+  currency: true,
+  unitPrice: true,
+  freight: true,
+  duties: true,
+  exchangeRate: true,
+  exchangeDate: true,
+  exchangeSource: true,
+} satisfies Prisma.SupplierQuoteSelect;
+
+export function landed(
+  quantity: Prisma.Decimal,
+  terms: {
+    unitPrice: Prisma.Decimal;
+    freight: Prisma.Decimal;
+    duties: Prisma.Decimal;
+    exchangeRate: Prisma.Decimal;
+  },
+) {
+  const native = cost(quantity, terms.unitPrice)
+    .plus(terms.freight)
+    .plus(terms.duties);
+  return { native, reporting: convertToPkr(native, terms.exchangeRate) };
+}
+
 export async function selectQuote(
   tx: Prisma.TransactionClient,
   request: SupplyRequest,
   quoteId: string,
+  quantity: Prisma.Decimal,
   reason?: string,
 ) {
   const offers = await tx.supplierQuote.findMany({
     where: activeOffers(request.id),
-    orderBy: [{ unitPrice: "asc" }, { id: "asc" }],
     select: {
+      ...pricingView,
       id: true,
       vendorCode: true,
-      unitPrice: true,
       version: true,
       sampleState: true,
     },
   });
   const quote = offers.find(({ id }) => id === quoteId);
-  if (!quote || !["NOT_REQUIRED", "PASSED"].includes(quote.sampleState))
+  if (!quote || !["NOT_REQUIRED", "PASSED"].includes(quote.sampleState)) {
     throw new ConflictException();
+  }
   if (offers.length < request.minimumQuotes) {
     const exception = await tx.sourcingException.findUnique({
       where: { requestId: request.id },
@@ -48,7 +76,11 @@ export async function selectQuote(
       throw new ConflictException();
     }
   }
-  if (quote.unitPrice.gt(offers[0].unitPrice) && !reason)
+  const comparable = landed(quantity, quote).reporting;
+  if (
+    offers.some((entry) => landed(quantity, entry).reporting.lt(comparable)) &&
+    !reason
+  )
     throw new ConflictException();
   return quote;
 }

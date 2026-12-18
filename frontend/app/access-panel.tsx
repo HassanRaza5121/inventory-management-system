@@ -533,6 +533,18 @@ export function AccessPanel() {
               Quotation policy
             </Link>
           )}
+          {account.roles.some((role) =>
+            ["SUPER_ADMIN", "IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(
+              role,
+            ),
+          ) && (
+            <Link
+              href="/finance"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Procurement budgets
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}
