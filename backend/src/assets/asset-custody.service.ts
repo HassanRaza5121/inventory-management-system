@@ -1,0 +1,384 @@
+import { randomUUID } from "node:crypto";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { AuditService } from "../audit/audit.service";
+import type { AuthRequest } from "../auth/access";
+import { tokenHash } from "../auth/tokens";
+import { DatabaseService } from "../database/database.service";
+import {
+  AssetCondition,
+  AssetStatus,
+  HandoverResponse,
+  ItemKind,
+  LocationKind,
+  Prisma,
+} from "../generated/prisma/client";
+import { checkActor, protectReferences, requireStore } from "./asset-access";
+import {
+  assetView,
+  eligibleEmployee,
+  handoverView,
+} from "./asset-read.service";
+import {
+  IssueAsset,
+  RegisterAsset,
+  RespondToHandover,
+  ReturnAsset,
+} from "./dto";
+
+const usableLocationKinds = [
+  LocationKind.ROOM,
+  LocationKind.AREA,
+  LocationKind.BIN,
+];
+
+function storageStatus(condition: AssetCondition): AssetStatus {
+  return condition === AssetCondition.DAMAGED
+    ? AssetStatus.UNDER_MAINTENANCE
+    : AssetStatus.IN_STOCK;
+}
+
+async function ensureUsableLocation(
+  tx: Prisma.TransactionClient,
+  code: string,
+): Promise<void> {
+  const location = await tx.location.findFirst({
+    where: { code, active: true, kind: { in: usableLocationKinds } },
+    select: { code: true },
+  });
+  if (!location) throw new ConflictException();
+}
+
+async function lockAsset(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "assets" WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
+async function nextTag(
+  tx: Prisma.TransactionClient,
+  groupCode: string,
+  categoryCode: string,
+): Promise<string> {
+  const [counter] = await tx.$queryRaw<{ last_value: bigint }[]>`
+    INSERT INTO "asset_tag_counters" ("group_code", "category_code", "last_value")
+    VALUES (${groupCode}, ${categoryCode}, 1)
+    ON CONFLICT ("group_code", "category_code") DO UPDATE
+      SET "last_value" = "asset_tag_counters"."last_value" + 1
+    RETURNING "last_value"
+  `;
+  return `${groupCode}.${categoryCode}.${counter.last_value.toString().padStart(6, "0")}`;
+}
+
+async function existingRegistration(
+  tx: Prisma.TransactionClient,
+  requestKey: string,
+  registrationHash: string,
+  actorId: string,
+) {
+  const existing = await tx.asset.findUnique({
+    where: { registrationKey: requestKey },
+    select: { id: true, registrationHash: true, registeredById: true },
+  });
+  if (!existing) return null;
+  if (
+    existing.registrationHash !== registrationHash ||
+    existing.registeredById !== actorId
+  ) {
+    throw new ConflictException();
+  }
+  return tx.asset.findUniqueOrThrow({
+    where: { id: existing.id },
+    select: assetView,
+  });
+}
+
+async function databaseTime(tx: Prisma.TransactionClient): Promise<Date> {
+  const [row] = await tx.$queryRaw<
+    { at: Date }[]
+  >`SELECT clock_timestamp()::timestamptz(3) AS at`;
+  return row.at;
+}
+
+@Injectable()
+export class AssetCustodyService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async register(input: RegisterAsset, request: AuthRequest) {
+    requireStore(request.sessionAccount);
+    const serial = input.serial?.trim() ?? null;
+    const legacyIdentifier = input.legacyIdentifier?.trim() ?? null;
+    const requestKey = input.requestKey.toLowerCase();
+    const registrationHash = tokenHash(
+      JSON.stringify([
+        input.itemCode,
+        input.locationCode,
+        input.condition,
+        serial,
+        legacyIdentifier,
+      ]),
+    );
+    try {
+      return await this.database.$transaction(async (tx) => {
+        const actor = requireStore(await checkActor(tx, request));
+        await protectReferences(tx);
+        const earlier = await existingRegistration(
+          tx,
+          requestKey,
+          registrationHash,
+          actor.id,
+        );
+        if (earlier) return earlier;
+        const item = await tx.itemDefinition.findFirst({
+          where: {
+            code: input.itemCode,
+            active: true,
+            category: {
+              active: true,
+              kind: ItemKind.ASSET,
+              group: { active: true },
+            },
+          },
+          include: { category: { select: { code: true, parentCode: true } } },
+        });
+        if (!item) throw new ConflictException();
+        await ensureUsableLocation(tx, input.locationCode);
+        const tag = await nextTag(
+          tx,
+          item.category.parentCode,
+          item.category.code,
+        );
+        const asset = await tx.asset.create({
+          data: {
+            tag,
+            itemCode: item.code,
+            serial,
+            legacyIdentifier,
+            condition: input.condition,
+            status: storageStatus(input.condition),
+            physicalLocationCode: input.locationCode,
+            registrationKey: requestKey,
+            registrationHash,
+            registeredById: actor.id,
+          },
+          select: assetView,
+        });
+        await this.audit.append(tx, {
+          action: "asset.registered",
+          actorId: actor.id,
+          entityType: "asset",
+          entityId: asset.id,
+          requestId: request.requestId ?? randomUUID(),
+          details: { status: asset.status, location: input.locationCode },
+        });
+        return asset;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        const actor = requireStore(await checkActor(this.database, request));
+        const known = await existingRegistration(
+          this.database,
+          requestKey,
+          registrationHash,
+          actor.id,
+        );
+        if (known) return known;
+        throw new ConflictException();
+      }
+      throw error;
+    }
+  }
+
+  async issue(assetId: string, input: IssueAsset, request: AuthRequest) {
+    requireStore(request.sessionAccount);
+    return this.database
+      .$transaction(async (tx) => {
+        await protectReferences(tx);
+        await lockAsset(tx, assetId);
+        const actor = requireStore(await checkActor(tx, request));
+        const asset = await tx.asset.findUnique({
+          where: { id: assetId },
+          include: {
+            item: { include: { category: { include: { group: true } } } },
+          },
+        });
+        if (!asset) throw new NotFoundException();
+        if (
+          asset.status !== AssetStatus.IN_STOCK ||
+          asset.version !== input.expectedVersion ||
+          !asset.item.active ||
+          !asset.item.category.active ||
+          !asset.item.category.group.active
+        )
+          throw new ConflictException();
+        await ensureUsableLocation(tx, asset.physicalLocationCode);
+        if (asset.physicalLocationCode !== input.locationCode)
+          await ensureUsableLocation(tx, input.locationCode);
+        const employee = await tx.employee.findFirst({
+          where: { employeeRef: input.employeeRef, ...eligibleEmployee },
+          select: { employeeRef: true, displayName: true },
+        });
+        if (!employee) throw new ConflictException();
+
+        const assignment = await tx.assetAssignment.create({
+          data: {
+            assetId,
+            employeeRef: employee.employeeRef,
+            custodianName: employee.displayName,
+            issuedById: actor.id,
+            issuedByName: actor.displayName,
+            issueCondition: asset.condition,
+            issueLocationCode: input.locationCode,
+          },
+          select: handoverView,
+        });
+        await tx.asset.update({
+          where: { id: assetId },
+          data: {
+            status: AssetStatus.ASSIGNED,
+            version: { increment: 1 },
+            physicalLocationCode: input.locationCode,
+          },
+        });
+        await this.audit.append(tx, {
+          action: "asset.issued",
+          actorId: actor.id,
+          entityType: "asset",
+          entityId: assetId,
+          requestId: request.requestId ?? randomUUID(),
+          details: {
+            assignmentId: assignment.id,
+            location: input.locationCode,
+          },
+        });
+        return assignment;
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        )
+          throw new ConflictException();
+        throw error;
+      });
+  }
+
+  async respond(
+    assignmentId: string,
+    input: RespondToHandover,
+    request: AuthRequest,
+  ) {
+    const employeeRef = request.sessionAccount?.employeeRef;
+    if (!employeeRef) throw new NotFoundException();
+    const reason = input.reason?.trim() ?? null;
+    if ((input.response === HandoverResponse.DISPUTED) !== Boolean(reason))
+      throw new BadRequestException();
+    return this.database.$transaction(async (tx) => {
+      const scope = { id: assignmentId, employeeRef };
+      const assignment = await tx.assetAssignment.findFirst({
+        where: scope,
+        select: { assetId: true },
+      });
+      if (!assignment) throw new NotFoundException();
+      await lockAsset(tx, assignment.assetId);
+      const actor = await checkActor(tx, request);
+      if (actor.employeeRef !== employeeRef) throw new NotFoundException();
+      const current = await tx.assetAssignment.findFirst({ where: scope });
+      if (!current) throw new NotFoundException();
+      if (current.returnedAt || current.response) throw new ConflictException();
+      const result = await tx.assetAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          response: input.response,
+          responseReason: reason,
+          respondedAt: await databaseTime(tx),
+          respondedById: actor.id,
+        },
+        select: handoverView,
+      });
+      await this.audit.append(tx, {
+        action:
+          input.response === HandoverResponse.ACKNOWLEDGED
+            ? "asset.handover_acknowledged"
+            : "asset.handover_disputed",
+        actorId: actor.id,
+        entityType: "asset-assignment",
+        entityId: assignmentId,
+        requestId: request.requestId ?? randomUUID(),
+      });
+      return result;
+    });
+  }
+
+  async acceptReturn(
+    assignmentId: string,
+    input: ReturnAsset,
+    request: AuthRequest,
+  ) {
+    requireStore(request.sessionAccount);
+    return this.database.$transaction(async (tx) => {
+      await protectReferences(tx);
+      const assignment = await tx.assetAssignment.findUnique({
+        where: { id: assignmentId },
+        select: { assetId: true },
+      });
+      if (!assignment) throw new NotFoundException();
+      await lockAsset(tx, assignment.assetId);
+      const actor = requireStore(await checkActor(tx, request));
+      const current = await tx.assetAssignment.findUnique({
+        where: { id: assignmentId },
+        include: { asset: true },
+      });
+      if (!current) throw new NotFoundException();
+      if (current.returnedAt || current.asset.status !== AssetStatus.ASSIGNED)
+        throw new ConflictException();
+      await ensureUsableLocation(tx, input.locationCode);
+      const status = storageStatus(input.condition);
+      const result = await tx.assetAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          returnedAt: await databaseTime(tx),
+          returnedById: actor.id,
+          returnedByName: actor.displayName,
+          returnCondition: input.condition,
+          returnLocationCode: input.locationCode,
+        },
+        select: handoverView,
+      });
+      await tx.asset.update({
+        where: { id: current.assetId },
+        data: {
+          status,
+          condition: input.condition,
+          physicalLocationCode: input.locationCode,
+          version: { increment: 1 },
+        },
+      });
+      await this.audit.append(tx, {
+        action: "asset.return_accepted",
+        actorId: actor.id,
+        entityType: "asset",
+        entityId: current.assetId,
+        requestId: request.requestId ?? randomUUID(),
+        details: {
+          assignmentId,
+          condition: input.condition,
+          status,
+          location: input.locationCode,
+        },
+      });
+      return result;
+    });
+  }
+}

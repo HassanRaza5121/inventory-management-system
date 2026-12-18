@@ -42,3 +42,11 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **ORG-01 foundation** — Organization and location hierarchies require valid active parents. Archiving preserves codes and parent links. The integration tests reject children under archived locations and reporting cycles. The movement side of ORG-01 will be exercised when assets and stock are implemented.
 - **IMP-01 employee import** — The integration tests cover row errors, duplicate employee references, invalid managers or teams, changes after preview, actor and file binding, stale previews, and concurrent retry of the same batch. Reimports preserve account roles and disabled state.
 - **SEC-01 and AUD-01 extensions** — Catalog reads are role-scoped, license category and item searches exclude restricted records, and only super admins can view the directory or make changes. Successful catalog, employee and import writes append audit events.
+
+## Phase 5 evidence
+
+- **AST-01** — The register uses a transactional group/category tag counter, and PostgreSQL enforces one open assignment per asset and exactly one custodian. Integration tests race registration and issue requests and reject stale issue versions.
+- **AST-02 Phase 5** — Stores issues and accepts a return against the specific handover. The recipient acknowledges or disputes it. History survives return and reissue. Transfer remains in Phase 8. A damaged return closes the handover and holds the asset for inspection.
+- **SEC-01** — The API and browser restrict employee views to their own handovers. Tests reject cross-employee PDF reads, list cursor requests, and acknowledgment. Reviewer and operator roles are checked for each action.
+- **ORG-01 movement check** — Asset registration and custody actions reject archived locations. A return goes to an active location, and previous custody locations remain traceable.
+- **AUD-01 custody** — Registration, issue, response, receipt access and return generate audit entries. The test suite verifies atomic issuance and retry handling.

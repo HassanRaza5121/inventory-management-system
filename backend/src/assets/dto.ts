@@ -1,0 +1,114 @@
+import { Transform } from "class-transformer";
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
+import { codePattern, namePattern, referencePattern } from "../catalog/dto";
+import {
+  AssetCondition,
+  AssetStatus,
+  HandoverResponse,
+} from "../generated/prisma/client";
+
+function normalizeCode({ value }: { value: unknown }): unknown {
+  return typeof value === "string" ? value.trim().toUpperCase() : value;
+}
+
+export class AssetQuery {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z0-9_.-]{1,96}$/)
+  after?: string;
+
+  @IsOptional()
+  @IsEnum(AssetStatus)
+  status?: AssetStatus;
+}
+
+export class HandoverQuery {
+  @IsOptional()
+  @IsUUID()
+  after?: string;
+}
+
+export class RecipientQuery {
+  @IsOptional()
+  @Matches(referencePattern)
+  after?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  search?: string;
+}
+
+export class RegisterAsset {
+  @IsUUID("4")
+  requestKey!: string;
+
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  itemCode!: string;
+
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  locationCode!: string;
+
+  @IsOptional()
+  @Matches(/^[ -~]*\S[ -~]*$/)
+  @MaxLength(100)
+  serial?: string;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(100)
+  legacyIdentifier?: string;
+
+  @IsEnum(AssetCondition)
+  condition!: AssetCondition;
+}
+
+export class IssueAsset {
+  @Matches(referencePattern)
+  employeeRef!: string;
+
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  locationCode!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  expectedVersion!: number;
+}
+
+export class RespondToHandover {
+  @IsEnum(HandoverResponse)
+  response!: HandoverResponse;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class ReturnAsset {
+  @Transform(normalizeCode)
+  @Matches(codePattern)
+  locationCode!: string;
+
+  @IsEnum(AssetCondition)
+  condition!: AssetCondition;
+}

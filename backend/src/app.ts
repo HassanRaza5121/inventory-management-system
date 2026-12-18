@@ -15,6 +15,9 @@ import {
   IdentityProvider,
 } from "./auth/oidc";
 import { SessionService } from "./auth/session.service";
+import { AssetsController } from "./assets/assets.controller";
+import { AssetReadService } from "./assets/asset-read.service";
+import { AssetCustodyService } from "./assets/asset-custody.service";
 import { AuditService } from "./audit/audit.service";
 import { CatalogController } from "./catalog/catalog.controller";
 import { CatalogService } from "./catalog/catalog.service";
@@ -33,6 +36,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     AccountController,
     CatalogController,
     EmployeeController,
+    AssetsController,
   ],
   providers: [
     DatabaseService,
@@ -42,6 +46,8 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     CatalogService,
     EmployeeService,
     EmployeeImportService,
+    AssetReadService,
+    AssetCustodyService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

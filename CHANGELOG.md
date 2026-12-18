@@ -10,3 +10,5 @@
 - Added Microsoft Entra ID sign-in, session revocation, audited account administration and operator-managed emergency access.
 
 - Added organizational units, employees, locations, vendors, item classifications and definitions, and transactional employee CSV imports.
+
+- Added tagged assets, employee issue, handover acknowledgment and disputes, private PDF receipts, and audited returns. Damaged returns stay unavailable pending inspection.

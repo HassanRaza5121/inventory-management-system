@@ -37,7 +37,7 @@ export class HealthController {
         SELECT bool_and(to_regclass('public.' || name) IS NOT NULL) AS ready
         FROM unnest(ARRAY['audit_events','accounts','app_sessions','oidc_flows',
           'org_units','employees','locations','vendors','item_groups','item_categories',
-          'item_definitions','directory_revision','employee_imports']) AS listings(name)
+          'item_definitions','directory_revision','employee_imports','assets','asset_assignments','asset_tag_counters']) AS listings(name)
       `;
       if (!result?.ready) throw new ServiceUnavailableException();
     } catch {
