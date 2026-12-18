@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
@@ -22,6 +23,7 @@ interface RequestRow {
   itemCode: string;
   locationCode: string;
   quantity: string;
+  minimumQuotes: number;
   fulfilled: string;
   purpose: string;
   needBy: string;
@@ -39,6 +41,8 @@ interface Order {
   unitPrice?: string;
   total?: string;
   currency?: string;
+  selectionReason?: string | null;
+  quoteId?: string | null;
   request: { itemCode: string; locationCode: string; kind: string };
 }
 interface Receipt {
@@ -343,6 +347,17 @@ function Requests({
                 Check stock
               </button>
             )}
+            {row.minimumQuotes > 0 &&
+              actor.roles.some((role) =>
+                ["IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(role),
+              ) && (
+                <Link
+                  className="ml-3 text-sm font-semibold underline underline-offset-4"
+                  href={`/sourcing?request=${encodeURIComponent(row.id)}`}
+                >
+                  Compare supplier quotations
+                </Link>
+              )}
             {checking === row.id && (
               <>
                 {!availability && <p role="status">Checking stock…</p>}
@@ -356,24 +371,26 @@ function Requests({
                       {availability.data.onHand} · Shortfall{" "}
                       {availability.data.shortage}
                     </p>
-                    {it && availability.data.shortage !== "0" && (
-                      <Action
-                        path={`/api/purchasing/requests/${row.id}/order`}
-                        label="Propose purchase"
-                        changed={() =>
-                          changed(
-                            "Purchase proposed for the current shortfall.",
-                          )
-                        }
-                      >
-                        <Field
-                          name="vendorCode"
-                          label="Vendor code"
-                          length={32}
-                        />
-                        <Field name="unitPrice" label="Unit price (PKR)" />
-                      </Action>
-                    )}
+                    {it &&
+                      row.minimumQuotes === 0 &&
+                      availability.data.shortage !== "0" && (
+                        <Action
+                          path={`/api/purchasing/requests/${row.id}/order`}
+                          label="Propose purchase"
+                          changed={() =>
+                            changed(
+                              "Purchase proposed for the current shortfall.",
+                            )
+                          }
+                        >
+                          <Field
+                            name="vendorCode"
+                            label="Vendor code"
+                            length={32}
+                          />
+                          <Field name="unitPrice" label="Unit price (PKR)" />
+                        </Action>
+                      )}
                     {store &&
                       availability.data.remaining !== "0" &&
                       availability.data.onHand !== "0" && (
@@ -481,6 +498,17 @@ function Orders({
               <p className="text-sm">
                 {row.currency} {row.total} total · {row.unitPrice} per base unit
               </p>
+            )}
+            {row.selectionReason && (
+              <p className="break-words text-sm">{row.selectionReason}</p>
+            )}
+            {row.quoteId && (
+              <Link
+                className="inline-block text-sm font-semibold underline underline-offset-4"
+                href={`/sourcing?request=${encodeURIComponent(row.requestId)}`}
+              >
+                View sourcing evidence
+              </Link>
             )}
             {row.state === "PENDING" && exec && row.proposedBy !== actor.id && (
               <>

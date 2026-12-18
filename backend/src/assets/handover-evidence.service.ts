@@ -11,9 +11,7 @@ import { DatabaseService } from "../database/database.service";
 import { canReviewAssets, checkActor, protectReferences } from "./asset-access";
 import { openCustody, ownHandover } from "./asset-read.service";
 
-export const maxEvidenceBytes = 2 * 1024 * 1024;
-
-export type EvidenceUpload = { buffer: Buffer; size: number; mimetype: string };
+import { isPdf, PdfUpload } from "../http/pdf-upload";
 
 @Injectable()
 export class HandoverEvidenceService {
@@ -24,19 +22,10 @@ export class HandoverEvidenceService {
 
   async upload(
     assignmentId: string,
-    file: EvidenceUpload | undefined,
+    file: PdfUpload | undefined,
     request: AuthRequest,
   ) {
-    if (
-      !file ||
-      file.size < 16 ||
-      file.size > maxEvidenceBytes ||
-      file.mimetype !== "application/pdf" ||
-      !/^%PDF-\d\.\d/.test(file.buffer.subarray(0, 8).toString("ascii")) ||
-      !file.buffer.subarray(-128).toString("latin1").trimEnd().endsWith("%%EOF")
-    ) {
-      throw new BadRequestException();
-    }
+    if (!isPdf(file)) throw new BadRequestException();
     const digest = createHash("sha256").update(file.buffer).digest("hex");
     return this.db.$transaction(async (tx) => {
       await protectReferences(tx);

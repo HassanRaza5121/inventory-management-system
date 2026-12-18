@@ -53,12 +53,23 @@ export class RequestInput {
 }
 
 export class TermsInput {
+  @IsOptional()
   @Transform(code)
   @Matches(codePattern)
-  vendorCode!: string;
+  vendorCode?: string;
 
+  @IsOptional()
   @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
-  unitPrice!: string;
+  unitPrice?: string;
+
+  @IsOptional()
+  @IsUUID()
+  quoteId?: string;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(300)
+  selectionReason?: string;
 }
 
 export class PurchaseDecision {

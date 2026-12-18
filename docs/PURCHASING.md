@@ -26,3 +26,7 @@ Each asset receipt or fulfillment can process up to 100 assets at a time. Staff 
 Stock six pens against a request for ten. Stores issues six and the purchase proposal covers four. Separately, approve and issue a purchase order for ten laptops. A delivery of five with one rejected produces four asset tags and leaves six due. Retry the same delivery and confirm the order, four tags and audit record stay unchanged.
 
 Routes under `/api/purchasing` cover requests, availability, fulfillment, order proposals, transitions, receipts and receipt corrections. Session and origin checks apply. Lists are paginated.
+
+## Sourcing for new requests
+
+Follow the [supplier sourcing guide](SOURCING.md) for new requests. The basic purchase proposal remains available on supply requests created before quotation requirements were introduced.

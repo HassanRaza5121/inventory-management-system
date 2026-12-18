@@ -175,6 +175,7 @@ model Vendor {
   active      Boolean @default(true)
 
   assetRepairs AssetIncident[]
+  quotations   SupplierQuote[]
 
   @@map("vendors")
 }
@@ -459,22 +460,25 @@ enum PurchaseState {
 }
 
 model SupplyRequest {
-  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requesterId  String              @map("requester_id") @db.Uuid
-  employeeRef  String              @map("employee_ref") @db.VarChar(64)
-  department   String              @db.VarChar(32)
-  itemCode     String              @map("item_code") @db.VarChar(32)
-  locationCode String              @map("location_code") @db.VarChar(32)
-  kind         ItemKind
-  quantity     Decimal             @db.Decimal(18, 3)
-  fulfilled    Decimal             @default(0) @db.Decimal(18, 3)
-  purpose      String              @db.VarChar(300)
-  needBy       DateTime            @map("need_by") @db.Date
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  requestKey   String              @unique @map("request_key") @db.Uuid
-  payloadHash  String              @map("payload_hash") @db.Char(64)
-  order        PurchaseOrder?
-  fulfillments SupplyFulfillment[]
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId   String              @map("requester_id") @db.Uuid
+  employeeRef   String              @map("employee_ref") @db.VarChar(64)
+  department    String              @db.VarChar(32)
+  itemCode      String              @map("item_code") @db.VarChar(32)
+  locationCode  String              @map("location_code") @db.VarChar(32)
+  kind          ItemKind
+  quantity      Decimal             @db.Decimal(18, 3)
+  fulfilled     Decimal             @default(0) @db.Decimal(18, 3)
+  purpose       String              @db.VarChar(300)
+  needBy        DateTime            @map("need_by") @db.Date
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  requestKey    String              @unique @map("request_key") @db.Uuid
+  payloadHash   String              @map("payload_hash") @db.Char(64)
+  minimumQuotes Int                 @default(0) @map("minimum_quotes")
+  quotes        SupplierQuote[]
+  exception     SourcingException?
+  order         PurchaseOrder?
+  fulfillments  SupplyFulfillment[]
 
   @@index([requesterId, createdAt, id])
   @@index([itemCode, locationCode])
@@ -482,24 +486,28 @@ model SupplyRequest {
 }
 
 model PurchaseOrder {
-  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId  String            @unique @map("request_id") @db.Uuid
-  vendorCode String            @map("vendor_code") @db.VarChar(32)
-  proposedBy String            @map("proposed_by") @db.Uuid
-  approvedBy String?           @map("approved_by") @db.Uuid
-  issuedBy   String?           @map("issued_by") @db.Uuid
-  state      PurchaseState     @default(PENDING)
-  quantity   Decimal           @db.Decimal(18, 3)
-  accepted   Decimal           @default(0) @db.Decimal(18, 3)
-  unitPrice  Decimal           @map("unit_price") @db.Decimal(18, 2)
-  total      Decimal           @db.Decimal(18, 2)
-  currency   String            @default("PKR") @db.Char(3)
-  note       String?           @db.VarChar(300)
-  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  decidedAt  DateTime?         @map("decided_at") @db.Timestamptz(3)
-  issuedAt   DateTime?         @map("issued_at") @db.Timestamptz(3)
-  request    SupplyRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  receipts   PurchaseReceipt[]
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId       String            @unique @map("request_id") @db.Uuid
+  vendorCode      String            @map("vendor_code") @db.VarChar(32)
+  proposedBy      String            @map("proposed_by") @db.Uuid
+  approvedBy      String?           @map("approved_by") @db.Uuid
+  issuedBy        String?           @map("issued_by") @db.Uuid
+  state           PurchaseState     @default(PENDING)
+  quantity        Decimal           @db.Decimal(18, 3)
+  accepted        Decimal           @default(0) @db.Decimal(18, 3)
+  unitPrice       Decimal           @map("unit_price") @db.Decimal(18, 2)
+  total           Decimal           @db.Decimal(18, 2)
+  currency        String            @default("PKR") @db.Char(3)
+  note            String?           @db.VarChar(300)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt       DateTime?         @map("decided_at") @db.Timestamptz(3)
+  issuedAt        DateTime?         @map("issued_at") @db.Timestamptz(3)
+  quoteId         String?           @map("quote_id") @db.Uuid
+  quoteVersion    Int?              @map("quote_version")
+  selectionReason String?           @map("selection_reason") @db.VarChar(300)
+  quote           SupplierQuote?    @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  request         SupplyRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  receipts        PurchaseReceipt[]
 
   @@index([state, createdAt, id])
   @@map("purchase_orders")
@@ -694,4 +702,82 @@ model InventoryReconciliation {
 
   @@index([status, id])
   @@map("inventory_reconciliations")
+}
+
+model SourcingPolicy {
+  id            Int @id @db.SmallInt
+  minimumQuotes Int @map("minimum_quotes") @db.SmallInt
+
+  @@map("sourcing_policy")
+}
+
+enum SupplierSampleState {
+  NOT_REQUIRED
+  EXPECTED
+  RECEIVED
+  PASSED
+  FAILED
+}
+
+model SupplierQuote {
+  id               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId        String                     @map("request_id") @db.Uuid
+  vendorCode       String                     @map("vendor_code") @db.VarChar(32)
+  unitPrice        Decimal                    @map("unit_price") @db.Decimal(18, 2)
+  deliveryDays     Int                        @map("delivery_days")
+  terms            String                     @db.VarChar(300)
+  reference        String                     @db.VarChar(100)
+  version          Int                        @default(0)
+  validUntil       DateTime                   @map("valid_until") @db.Date
+  sampleState      SupplierSampleState        @default(NOT_REQUIRED) @map("sample_state")
+  sampleDue        DateTime?                  @map("sample_due") @db.Date
+  sampleReceivedAt DateTime?                  @map("sample_received_at") @db.Timestamptz(3)
+  sampleTestedAt   DateTime?                  @map("sample_tested_at") @db.Timestamptz(3)
+  sampleTestedBy   String?                    @map("sample_tested_by") @db.Uuid
+  sampleNotes      String?                    @map("sample_notes") @db.VarChar(300)
+  sampleEvidence   String?                    @map("sample_evidence") @db.VarChar(120)
+  request          SupplyRequest              @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  vendor           Vendor                     @relation(fields: [vendorCode], references: [code], onDelete: Restrict)
+  orders           PurchaseOrder[]
+  exceptions       SourcingException[]
+  attachments      SupplierSampleAttachment[]
+
+  @@unique([requestId, vendorCode])
+  @@index([vendorCode])
+  @@map("supplier_quotes")
+}
+
+enum SourcingExceptionState {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SourcingException {
+  requestId    String                 @id @map("request_id") @db.Uuid
+  quoteId      String                 @map("quote_id") @db.Uuid
+  quoteVersion Int                    @map("quote_version")
+  proposerId   String                 @map("proposer_id") @db.Uuid
+  rationale    String                 @db.VarChar(300)
+  state        SourcingExceptionState @default(PENDING)
+  reviewerId   String?                @map("reviewer_id") @db.Uuid
+  reviewNote   String?                @map("review_note") @db.VarChar(300)
+  reviewedAt   DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  request      SupplyRequest          @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  quote        SupplierQuote          @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+
+  @@index([quoteId])
+  @@map("sourcing_exceptions")
+}
+
+model SupplierSampleAttachment {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quoteId    String        @map("quote_id") @db.Uuid
+  digest     String        @db.Char(64)
+  content    Bytes
+  uploadedAt DateTime      @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  quote      SupplierQuote @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+
+  @@unique([quoteId, digest])
+  @@map("supplier_sample_attachments")
 }
