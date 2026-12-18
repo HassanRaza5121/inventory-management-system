@@ -98,3 +98,9 @@
 - Added location and category counts, independent counters, and spot checks. Inventory endpoints and label lookup are blocked for the assigned account while a count is open.
 - Added cutoff comparison, recount history, variances and independent stock corrections and missing-asset investigations.
 - Verified 57 tests, production builds, lint, type checks, migration replay and Prisma drift. Chromium verified the blind workflow, stock correction, and missing-asset investigation after an independent decision.
+
+## Phase 16 — Dashboards and reports
+
+- Added role-scoped dashboards and reports for monthly procurement, asset holdings, low stock, repair outcomes and restricted license use.
+- Added bounded role-checked CSV and Excel exports with formula handling and auditing.
+- Verified 58 tests, builds, lint, type checks, migration replay and schema drift. Chromium confirmed report filtering, CSV and Excel downloads, and the low-stock request shortcut. Reading the generated workbook verified the numeric suggestion.

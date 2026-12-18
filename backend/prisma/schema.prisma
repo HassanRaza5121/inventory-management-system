@@ -674,6 +674,9 @@ model AssetIncident {
   discharged       AssetAssignment?
   photo            AssetFaultPhoto?
 
+  reportDepartment String? @map("report_department") @db.VarChar(32)
+  reportCategory   String? @map("report_category") @db.VarChar(32)
+
   @@index([assetId, id])
   @@index([reporterId, id])
   @@index([state, id])

@@ -32,3 +32,5 @@
 - Added local Code 128 inventory label PDFs, A4 and individual layouts, and permission-checked camera, scanner and manual lookup.
 
 - Added blind location and category counts, spot checks, recounts, and independently approved stock adjustments and missing-asset investigations.
+
+- Added scoped dashboards, five inventory reports, and audited CSV and Excel exports.

@@ -7,7 +7,7 @@ import { requireStockReader } from "./stock-access";
 import { movementView } from "./stock-ledger.service";
 import { MovementQuery, PositionQuery } from "./dto";
 
-const positionView = {
+export const positionView = {
   id: true,
   itemCode: true,
   locationCode: true,
@@ -31,7 +31,10 @@ const positionView = {
 
 type Position = Prisma.StockPositionGetPayload<{ select: typeof positionView }>;
 
-async function orderInbound(tx: Prisma.TransactionClient, ids: string[]) {
+export async function orderInbound(
+  tx: Prisma.TransactionClient,
+  ids: string[],
+) {
   if (!ids.length) return new Map<string, Prisma.Decimal>();
   const values = await tx.$queryRaw<{ id: string; due: Prisma.Decimal }[]>`
     SELECT p.id, SUM(CASE WHEN o.state = 'ISSUED' THEN o.quantity - o.accepted ELSE 0 END) AS due
@@ -44,7 +47,7 @@ async function orderInbound(tx: Prisma.TransactionClient, ids: string[]) {
   return new Map(values.map((value) => [value.id, value.due]));
 }
 
-function withReorder(row: Position, orderDue?: Prisma.Decimal) {
+export function withReorder(row: Position, orderDue?: Prisma.Decimal) {
   const active =
     row.item.active &&
     row.item.category.active &&

@@ -222,9 +222,33 @@ export class MaintenanceService {
         version: { increment: 1 },
       },
     });
+    const source = await tx.asset.findUniqueOrThrow({
+      where: { id: asset.id },
+      select: {
+        item: { select: { parentCode: true } },
+        assignments: {
+          where: openCustody,
+          take: 1,
+          select: {
+            departmentCode: true,
+            employee: {
+              select: { orgUnit: { select: { code: true, parentCode: true } } },
+            },
+            delegate: {
+              select: { orgUnit: { select: { code: true, parentCode: true } } },
+            },
+          },
+        },
+      },
+    });
+    const current = source.assignments[0];
+    const unit = current?.employee?.orgUnit ?? current?.delegate?.orgUnit;
     const incident = await tx.assetIncident.create({
       data: {
         assetId: asset.id,
+        reportDepartment:
+          current?.departmentCode ?? unit?.parentCode ?? unit?.code,
+        reportCategory: source.item.parentCode,
         reporterId: actor.id,
         state,
         description: input.description.trim(),
