@@ -3,3 +3,6 @@
 ## [Unreleased]
 
 - Added the pilot proposal, requirements, milestone backlog and repository checks.
+
+- Added the NestJS API and Next.js web foundation, local PostgreSQL, health endpoints, safe API errors and the append-only audit migration.
+- Added application builds, lint, type checks, migration checks and PostgreSQL integration tests to CI.

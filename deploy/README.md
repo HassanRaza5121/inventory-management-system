@@ -1,3 +1,5 @@
-# Deployment
+# Local PostgreSQL
 
-Phase 2 introduces the local PostgreSQL Compose setup. The LAN deployment and recovery rehearsal are scheduled separately. Keep live server settings and credentials in private configuration.
+`compose.yml` runs PostgreSQL 17 with a persistent named volume and a port bound to IPv4 loopback. Start it using the [root setup guide](../README.md).
+
+For testing use a separate Compose project and host port so the test volume and connection are distinct from your normal development database. This configuration uses a local development owner account. The eventual LAN deployment requires separate database roles, restricted network ingress, trusted HTTPS, backup and recovery verification.
