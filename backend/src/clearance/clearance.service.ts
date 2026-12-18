@@ -12,6 +12,7 @@ import { AuthRequest } from "../auth/access";
 import { lockCatalog } from "../catalog/catalog-access";
 import { DatabaseService } from "../database/database.service";
 import { AppRole, EmploymentStatus, Prisma } from "../generated/prisma/client";
+import { captureLicenseTasks } from "../licenses/license-rules";
 import { CoverageInput, StartClearance } from "./dto";
 
 const caseView = {
@@ -67,11 +68,34 @@ export class ClearanceService {
         const assets = employeeRefs.length
           ? await this.outstanding(tx, employeeRefs)
           : [];
+        const caseIds = records.map(({ id }) => id);
+        const taskScope = { caseId: { in: caseIds } };
+        const taskCases = new Set(
+          (
+            await tx.licenseExitTask.groupBy({
+              by: ["caseId"],
+              where: taskScope,
+            })
+          ).map(({ caseId }) => caseId),
+        );
+        const pendingCases = new Set(
+          (
+            await tx.licenseExitTask.groupBy({
+              by: ["caseId"],
+              where: { ...taskScope, clearedAt: null },
+            })
+          ).map(({ caseId }) => caseId),
+        );
         const items = records.map((record) => {
           const canConfirm = departments.includes(record.departmentCode);
           return {
             ...record,
             canConfirm,
+            licenseClearance: pendingCases.has(record.id)
+              ? "PENDING"
+              : taskCases.has(record.id)
+                ? "CLEARED"
+                : "NOT_REQUIRED",
             outstandingAssets: canConfirm
               ? assets
                   .filter(
@@ -189,9 +213,15 @@ export class ClearanceService {
         },
         select: caseView,
       });
+      const licenseClearance = await captureLicenseTasks(
+        tx,
+        record.id,
+        record.employeeRef,
+        unit.kind === "TEAM" ? unit.code : undefined,
+      );
       await this.updateAccess(tx, record.employeeRef, EmploymentStatus.LEAVING);
       await this.log(tx, request, actor.id, record.id, "clearance.started");
-      return record;
+      return { ...record, licenseClearance };
     });
   }
 
@@ -218,6 +248,10 @@ export class ClearanceService {
       if (
         step === "close" &&
         ((record.accessRequired && !record.accessClearedAt) ||
+          (await tx.licenseExitTask.findFirst({
+            where: { caseId: id, clearedAt: null },
+            select: { id: true },
+          })) ||
           (await tx.assetAssignment.findFirst({
             where: { ...openCustody, ...ownHandover(record.employeeRef) },
             select: { id: true },

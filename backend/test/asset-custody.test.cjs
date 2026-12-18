@@ -1055,4 +1055,159 @@ describe("asset custody", () => {
       }),
     ).toMatchObject({ state: "MISSING" });
   });
+  test("enforces license limits and gives HR only the clearance result", async () => {
+    const tech = await person("IT_HEAD", "LICTECH");
+    const hr = await person("HR", "LICHR");
+    const exiting = await person("EMPLOYEE", "LICEXIT");
+    const remaining = await person("EMPLOYEE", "LICSTAY");
+    const departmentCode = code("LICDEPT");
+    const teamCode = code("LICTEAM");
+    const itemCode = code("LICPRODUCT");
+    const categoryCode = code("LICCAT");
+    const vendorCode = code("LICVENDOR");
+    await database.orgUnit.create({
+      data: {
+        code: departmentCode,
+        name: "Synthetic department",
+        kind: "DEPARTMENT",
+      },
+    });
+    await database.orgUnit.create({
+      data: {
+        code: teamCode,
+        name: "Synthetic team",
+        kind: "TEAM",
+        parentCode: departmentCode,
+      },
+    });
+    await database.employee.update({
+      where: { employeeRef: exiting.ref },
+      data: { orgUnitCode: teamCode },
+    });
+    await database.itemCategory.create({
+      data: {
+        code: categoryCode,
+        name: "Restricted synthetic items",
+        kind: "LICENSE",
+        parentCode: group,
+      },
+    });
+    await database.itemDefinition.create({
+      data: {
+        code: itemCode,
+        name: "Restricted synthetic product",
+        baseUnit: "seat",
+        parentCode: categoryCode,
+      },
+    });
+    await database.vendor.create({
+      data: { code: vendorCode, name: "Restricted synthetic vendor" },
+    });
+    const today = new Date();
+    const expires = new Date(today.getTime() + 8 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const terms = {
+      ownerRef: tech.ref,
+      quantity: 1,
+      cycle: "YEARLY",
+      cost: "1200.75",
+      currency: "USD",
+      renewsOn: expires,
+    };
+    const create = (kind, reference, actor = tech) =>
+      api("post", "/api/licenses", actor).send({
+        ...terms,
+        itemCode,
+        vendorCode,
+        kind,
+        reference,
+      });
+    await create("PER_SEAT", "TEST-LIC", administrator).expect(403);
+    const license = (await create("PER_SEAT", "TEST-LIC").expect(201)).body;
+    const teamLicense = (await create("PER_TEAM", "TEST-TEAM").expect(201))
+      .body;
+    const grant = (id, target) =>
+      api("post", `/api/licenses/${id}/grants`, tech).send(target);
+    await grant(teamLicense.id, { employeeRef: exiting.ref }).expect(400);
+    await grant(teamLicense.id, { teamCode }).expect(201);
+    const first = await grant(license.id, { employeeRef: exiting.ref }).expect(
+      201,
+    );
+    await grant(license.id, { employeeRef: exiting.ref }).expect(409);
+    await grant(license.id, { employeeRef: remaining.ref }).expect(409);
+    await expect(
+      database.licenseGrant.create({
+        data: {
+          licenseId: license.id,
+          employeeRef: remaining.ref,
+          grantedBy: tech.id,
+        },
+      }),
+    ).rejects.toThrow();
+    await create("PER_SEAT", "test-lic").expect(409);
+    const list = (who) => api("get", "/api/licenses", who);
+    await list(hr).expect(403);
+    await list(exiting).expect(403);
+    await list(store).expect(403);
+    const viewed = (await list(executive).expect(200)).body.items.find(
+      (row) => row.id === license.id,
+    );
+    expect(viewed).toMatchObject({
+      currency: "USD",
+      cost: "1200.75",
+      allocated: 1,
+      renewal: "DUE_30",
+    });
+    await api("post", "/api/clearance/coverage", administrator)
+      .send({ employeeRef: hr.ref, departmentCode, active: true })
+      .expect(201);
+    const offboarding = (
+      await api("post", "/api/clearance", hr)
+        .send({ employeeRef: exiting.ref, accessRequired: false })
+        .expect(201)
+    ).body;
+    expect(offboarding.licenseClearance).toBe("PENDING");
+    const clear = () =>
+      api("post", `/api/clearance/${offboarding.id}/close`, hr).send({});
+    await clear().expect(409);
+    const hrView = (await api("get", "/api/clearance", hr).expect(200)).body
+      .items[0];
+    expect(hrView.licenseClearance).toBe("PENDING");
+    for (const sensitive of [
+      itemCode,
+      "1200.75",
+      vendorCode,
+      license.id,
+      teamLicense.id,
+    ])
+      expect(JSON.stringify(hrView)).not.toContain(sensitive);
+    await api("get", "/api/licenses/exit-tasks", hr).expect(403);
+    const tasks = (
+      await api("get", "/api/licenses/exit-tasks", tech).expect(200)
+    ).body.items;
+    expect(tasks).toHaveLength(2);
+    for (const task of tasks) {
+      await api("post", `/api/licenses/exit-tasks/${task.id}/clear`, tech)
+        .send({ reason: "Synthetic provider confirmation" })
+        .expect(201);
+    }
+    await clear().expect(201);
+    expect(
+      (await database.licenseGrant.findUnique({ where: { id: first.body.id } }))
+        .revokedAt,
+    ).toEqual(expect.any(Date));
+    expect(
+      await database.licenseGrant.count({
+        where: { licenseId: teamLicense.id, revokedAt: null },
+      }),
+    ).toBe(1);
+    await grant(license.id, { employeeRef: remaining.ref }).expect(201);
+    const next = new Date(today.getTime() + 90 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    await api("post", `/api/licenses/${license.id}/renew`, tech)
+      .send({ ...terms, renewsOn: next, quantity: 2 })
+      .expect(201);
+  });
 });

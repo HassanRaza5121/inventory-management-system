@@ -67,6 +67,8 @@ model Account {
   custodyReturns          AssetAssignment[]         @relation("CustodyReturnedBy")
   employee                Employee?                 @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
+  licenses SoftwareLicense[]
+
   @@unique([tenantId, objectId])
   @@map("accounts")
 }
@@ -125,6 +127,8 @@ model OrgUnit {
   budgets      DepartmentBudget[]
   assetCustody AssetAssignment[]  @relation("DepartmentCustody")
 
+  licenseGrants LicenseGrant[]
+
   @@index([parentCode])
   @@map("org_units")
 }
@@ -142,6 +146,8 @@ model Employee {
   delegatedCustody AssetAssignment[] @relation("CustodyDelegate")
   clearance        ClearanceCase?
   assetCustody     AssetAssignment[] @relation("EmployeeCustody")
+
+  licenseGrants LicenseGrant[]
 
   @@index([orgUnitCode])
   @@index([managerRef])
@@ -177,6 +183,8 @@ model Vendor {
 
   assetRepairs AssetIncident[]
   quotations   SupplierQuote[]
+
+  licenses SoftwareLicense[]
 
   @@map("vendors")
 }
@@ -217,6 +225,8 @@ model ItemDefinition {
   stockUnits     StockUnitConversion[]
   stockPositions StockPosition[]
   stockMovements StockMovement[]
+
+  licenses SoftwareLicense[]
 
   @@index([parentCode])
   @@map("item_definitions")
@@ -614,6 +624,8 @@ model ClearanceCase {
   closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
   employee        Employee  @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
+  licenseTasks LicenseExitTask[]
+
   @@index([departmentCode, startedAt, id])
   @@map("clearance_cases")
 }
@@ -848,4 +860,73 @@ model SupplierCredit {
   @@unique([orderId, reference])
   @@index([orderId, state])
   @@map("supplier_credits")
+}
+
+enum LicenseKind {
+  PER_SEAT
+  PER_TEAM
+  SHARED_ACCOUNT
+}
+
+enum LicenseCycle {
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+model SoftwareLicense {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemCode   String         @map("item_code") @db.VarChar(32)
+  vendorCode String         @map("vendor_code") @db.VarChar(32)
+  ownerId    String         @map("owner_id") @db.Uuid
+  reference  String         @db.VarChar(100)
+  kind       LicenseKind
+  quantity   Int
+  cycle      LicenseCycle
+  cost       Decimal        @db.Decimal(18, 2)
+  currency   String         @db.Char(3)
+  renewsOn   DateTime       @map("renews_on") @db.Date
+  item       ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  vendor     Vendor         @relation(fields: [vendorCode], references: [code], onDelete: Restrict)
+  owner      Account        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  grants     LicenseGrant[]
+
+  @@unique([vendorCode, reference])
+  @@index([renewsOn, id])
+  @@map("software_licenses")
+}
+
+model LicenseGrant {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenseId    String            @map("license_id") @db.Uuid
+  employeeRef  String?           @map("employee_ref") @db.VarChar(64)
+  teamCode     String?           @map("team_code") @db.VarChar(32)
+  grantedAt    DateTime          @default(now()) @map("granted_at") @db.Timestamptz(3)
+  grantedBy    String            @map("granted_by") @db.Uuid
+  revokedAt    DateTime?         @map("revoked_at") @db.Timestamptz(3)
+  revokedBy    String?           @map("revoked_by") @db.Uuid
+  revokeReason String?           @map("revoke_reason") @db.VarChar(300)
+  license      SoftwareLicense   @relation(fields: [licenseId], references: [id], onDelete: Restrict)
+  employee     Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  team         OrgUnit?          @relation(fields: [teamCode], references: [code], onDelete: Restrict)
+  exitTasks    LicenseExitTask[]
+
+  @@index([licenseId, id])
+  @@index([employeeRef])
+  @@index([teamCode])
+  @@map("license_grants")
+}
+
+model LicenseExitTask {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId    String        @map("case_id") @db.Uuid
+  grantId   String        @map("grant_id") @db.Uuid
+  clearedAt DateTime?     @map("cleared_at") @db.Timestamptz(3)
+  clearedBy String?       @map("cleared_by") @db.Uuid
+  clearance ClearanceCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  grant     LicenseGrant  @relation(fields: [grantId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, grantId])
+  @@index([grantId])
+  @@map("license_exit_tasks")
 }

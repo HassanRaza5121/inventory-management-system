@@ -93,3 +93,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **FIN-01** — Department budgets reserve committed value at final approval. Accepted amounts and approved supplier credits determine actual spend. Repeated decisions do not post additional credits. The integration test verifies allocation of PKR 100,000, commitment of 10,000, actual of 20,000 and availability of 70,000 after partial receipt of a PKR 30,000 order.
 - **PUR-05** — Foreign-currency orders preserve currency, landed charges and the captured rate. Versioned thresholds require a second independent Executive when the reporting total reaches the configured threshold. Financial credits and physical receipt corrections preserve coherent accepted value.
+
+## Phase 13 evidence
+
+- **LIC-01** — Scoped IT, Executive and administrator views protect license details. PostgreSQL enforces purchased capacity and prevents duplicate live grants. HR receives only a clearance status, and IT confirms removal before HR closure.

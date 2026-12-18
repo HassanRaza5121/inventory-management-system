@@ -81,3 +81,8 @@
 - Added department budgets, versioned approval thresholds, and independent second approval for higher-value orders.
 - Added foreign-currency quotations, native and PKR landed costs, proportional actuals, and independently reviewed supplier credits.
 - Verified both builds, lint, type checks, 54 automated tests, clean and repeat migrations, and Prisma drift. The Phase 11 upgrade preserved seven legacy orders. Chromium verified landed costs, two independent approvals, partial receiving, supplier credits, and reconciled budget balances.
+
+## Phase 13 — Restricted software licenses
+
+- Added software license entitlements, restricted access and grants, renewal windows, and license clearance tasks.
+- Verified 55 tests, production builds, lint, type checks, clean and repeat migrations, and Prisma drift. Chromium verified registration, renewal notices, access grants and scoped exit clearance.

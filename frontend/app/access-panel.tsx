@@ -545,6 +545,16 @@ export function AccessPanel() {
               Procurement budgets
             </Link>
           )}
+          {account.roles.some((role) =>
+            ["IT_HEAD", "EXECUTIVE", "SUPER_ADMIN"].includes(role),
+          ) && (
+            <Link
+              href="/licenses"
+              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Software licenses
+            </Link>
+          )}
           {account.roles.includes("SUPER_ADMIN") && (
             <AdminPanel
               current={account}
