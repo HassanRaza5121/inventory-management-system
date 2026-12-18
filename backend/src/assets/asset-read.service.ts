@@ -47,6 +47,14 @@ export const handoverView = {
   responseReason: true,
   respondedAt: true,
   returnedByName: true,
+  transferredAt: true,
+  transferredByName: true,
+  transferReason: true,
+  delegateRef: true,
+  evidence: {
+    select: { id: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  },
   returnedAt: true,
   returnCondition: true,
   returnLocationCode: true,
@@ -71,11 +79,19 @@ export type Receipt = Prisma.AssetAssignmentGetPayload<{
 
 export const eligibleEmployee = {
   active: true,
+  clearance: null,
   OR: [
     { account: null },
     { account: { enabled: true, employmentStatus: EmploymentStatus.ACTIVE } },
   ],
 } satisfies Prisma.EmployeeWhereInput;
+
+export function ownHandover(
+  employeeRef?: string | null,
+): Prisma.AssetAssignmentWhereInput {
+  if (!employeeRef) return { employeeRef: "" };
+  return { OR: [{ employeeRef }, { delegateRef: employeeRef }] };
+}
 
 function assignmentList(query: HandoverQuery) {
   return {
@@ -230,13 +246,16 @@ export class AssetReadService {
     if (!employeeRef) return { items: [], nextCursor: null };
     return this.database.$transaction(
       async (tx) => {
-        const where = { employeeRef };
+        const where = ownHandover(employeeRef);
         await validateCursor(tx, query.after, where);
         const assignments = await tx.assetAssignment.findMany({
           where,
           ...assignmentList(query),
         });
-        return page(assignments, (row) => row.id);
+        return page(
+          assignments.map((row) => ({ ...row, transferReason: null })),
+          (row) => row.id,
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -251,7 +270,7 @@ export class AssetReadService {
       const actor = await checkActor(tx, request);
       const scope = canReviewAssets(actor)
         ? {}
-        : { employeeRef: actor.employeeRef ?? "" };
+        : ownHandover(actor.employeeRef);
       const result = await tx.assetAssignment.findFirst({
         where: { id, ...scope },
         select: receiptView,

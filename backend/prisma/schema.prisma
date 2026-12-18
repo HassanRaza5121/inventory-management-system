@@ -57,6 +57,8 @@ model Account {
   registrations    Asset[]           @relation("AssetRegistration")
   custodyIssues    AssetAssignment[] @relation("CustodyIssuedBy")
   custodyResponses AssetAssignment[] @relation("CustodyRespondedBy")
+  custodyTransfers AssetAssignment[] @relation("CustodyTransferredBy")
+  hrCoverage       HrCoverage[]
   custodyReturns   AssetAssignment[] @relation("CustodyReturnedBy")
   employee         Employee?         @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
@@ -114,6 +116,7 @@ model OrgUnit {
   parent       OrgUnit?          @relation("OrgHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
   children     OrgUnit[]         @relation("OrgHierarchy")
   employees    Employee[]
+  hrCoverage   HrCoverage[]
   assetCustody AssetAssignment[] @relation("DepartmentCustody")
 
   @@index([parentCode])
@@ -121,16 +124,18 @@ model OrgUnit {
 }
 
 model Employee {
-  employeeRef  String            @id @map("employee_ref") @db.VarChar(64)
-  displayName  String            @map("display_name") @db.VarChar(120)
-  active       Boolean           @default(true)
-  orgUnitCode  String?           @map("org_unit_code") @db.VarChar(32)
-  managerRef   String?           @map("manager_ref") @db.VarChar(64)
-  orgUnit      OrgUnit?          @relation(fields: [orgUnitCode], references: [code], onDelete: Restrict)
-  manager      Employee?         @relation("Management", fields: [managerRef], references: [employeeRef], onDelete: Restrict)
-  reports      Employee[]        @relation("Management")
-  account      Account?
-  assetCustody AssetAssignment[] @relation("EmployeeCustody")
+  employeeRef      String            @id @map("employee_ref") @db.VarChar(64)
+  displayName      String            @map("display_name") @db.VarChar(120)
+  active           Boolean           @default(true)
+  orgUnitCode      String?           @map("org_unit_code") @db.VarChar(32)
+  managerRef       String?           @map("manager_ref") @db.VarChar(64)
+  orgUnit          OrgUnit?          @relation(fields: [orgUnitCode], references: [code], onDelete: Restrict)
+  manager          Employee?         @relation("Management", fields: [managerRef], references: [employeeRef], onDelete: Restrict)
+  reports          Employee[]        @relation("Management")
+  account          Account?
+  delegatedCustody AssetAssignment[] @relation("CustodyDelegate")
+  clearance        ClearanceCase?
+  assetCustody     AssetAssignment[] @relation("EmployeeCustody")
 
   @@index([orgUnitCode])
   @@index([managerRef])
@@ -307,6 +312,12 @@ model AssetAssignment {
   respondedAt         DateTime?         @map("responded_at") @db.Timestamptz(3)
   returnedById        String?           @map("returned_by_id") @db.Uuid
   returnedByName      String?           @map("returned_by_name") @db.VarChar(120)
+  delegateRef         String?           @map("delegate_ref") @db.VarChar(64)
+  transferFromId      String?           @unique @map("transfer_from_id") @db.Uuid
+  transferredAt       DateTime?         @map("transferred_at") @db.Timestamptz(3)
+  transferredById     String?           @map("transferred_by_id") @db.Uuid
+  transferredByName   String?           @map("transferred_by_name") @db.VarChar(120)
+  transferReason      String?           @map("transfer_reason") @db.VarChar(300)
   returnedAt          DateTime?         @map("returned_at") @db.Timestamptz(3)
   returnCondition     AssetCondition?   @map("return_condition")
   returnLocationCode  String?           @map("return_location_code") @db.VarChar(32)
@@ -320,6 +331,13 @@ model AssetAssignment {
   respondedBy         Account?          @relation("CustodyRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
   returnedBy          Account?          @relation("CustodyReturnedBy", fields: [returnedById], references: [id], onDelete: Restrict)
 
+  delegate      Employee?          @relation("CustodyDelegate", fields: [delegateRef], references: [employeeRef], onDelete: Restrict)
+  transferredBy Account?           @relation("CustodyTransferredBy", fields: [transferredById], references: [id], onDelete: Restrict)
+  predecessor   AssetAssignment?   @relation("CustodyTransferChain", fields: [transferFromId], references: [id], onDelete: Restrict)
+  successor     AssetAssignment?   @relation("CustodyTransferChain")
+  evidence      HandoverEvidence[]
+
+  @@index([delegateRef, issuedAt, id])
   @@index([assetId, issuedAt, id])
   @@index([employeeRef, issuedAt, id])
   @@map("asset_assignments")
@@ -521,4 +539,46 @@ model SupplyFulfillment {
 
   @@index([requestId])
   @@map("supply_fulfillments")
+}
+
+model HandoverEvidence {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId String          @map("assignment_id") @db.Uuid
+  actorId      String          @map("actor_id") @db.Uuid
+  digest       String          @db.Char(64)
+  content      Bytes
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  assignment   AssetAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, digest])
+  @@map("handover_evidence")
+}
+
+model HrCoverage {
+  accountId      String  @map("account_id") @db.Uuid
+  departmentCode String  @map("department_code") @db.VarChar(32)
+  active         Boolean @default(true)
+  account        Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  department     OrgUnit @relation(fields: [departmentCode], references: [code], onDelete: Restrict)
+
+  @@id([accountId, departmentCode])
+  @@index([departmentCode])
+  @@map("hr_coverage")
+}
+
+model ClearanceCase {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef     String    @unique @map("employee_ref") @db.VarChar(64)
+  departmentCode  String    @map("department_code") @db.VarChar(32)
+  startedBy       String    @map("started_by") @db.Uuid
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  accessRequired  Boolean   @map("access_required")
+  accessClearedBy String?   @map("access_cleared_by") @db.Uuid
+  accessClearedAt DateTime? @map("access_cleared_at") @db.Timestamptz(3)
+  closedBy        String?   @map("closed_by") @db.Uuid
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
+  employee        Employee  @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+
+  @@index([departmentCode, startedAt, id])
+  @@map("clearance_cases")
 }

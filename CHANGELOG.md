@@ -16,3 +16,5 @@
 - Added the consumable stock ledger, exact unit conversions, guarded transfers and reversals, ledger reconciliation, and reorder alerts.
 
 - Added stock-aware requests, purchase approval, partial receiving and receipt corrections. Added a Windows local setup guide.
+
+- Added asset custody transfers, scoped signed handover PDFs, and department-scoped employee clearance with IT access confirmation.

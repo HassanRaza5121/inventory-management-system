@@ -17,7 +17,10 @@ import {
 import { SessionService } from "./auth/session.service";
 import { AssetsController } from "./assets/assets.controller";
 import { AssetReadService } from "./assets/asset-read.service";
+import { HandoverEvidenceService } from "./assets/handover-evidence.service";
 import { AssetCustodyService } from "./assets/asset-custody.service";
+import { ClearanceController } from "./clearance/clearance.controller";
+import { ClearanceService } from "./clearance/clearance.service";
 import { AuditService } from "./audit/audit.service";
 import { CatalogController } from "./catalog/catalog.controller";
 import { CatalogService } from "./catalog/catalog.service";
@@ -45,6 +48,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     AssetsController,
     StockController,
     PurchasingController,
+    ClearanceController,
   ],
   providers: [
     DatabaseService,
@@ -56,10 +60,12 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     EmployeeImportService,
     AssetReadService,
     AssetCustodyService,
+    HandoverEvidenceService,
     StockLedgerService,
     StockReadService,
     StockSettingsService,
     PurchasingService,
+    ClearanceService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,

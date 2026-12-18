@@ -21,7 +21,7 @@ Use synthetic records. Role grants, tenant configuration and production data rem
 
 Only Stores can register, issue and accept returns. IT Head and Executive have read access for review. Emergency and account administrators need a separate custody role for operational actions. Employees can list their own open and historical handovers, respond to their own open handovers, and download their own receipts. An earlier holder's history never displays the current holder or the asset's current location. HR and department access remain closed pending an explicit record scope.
 
-Assignment and physical location are separate. The asset keeps its current physical location. Each handover retains its custodian, issue and return locations, actor snapshots, times and conditions. PostgreSQL enforces one open assignment per asset and exactly one custodian reference. The Phase 5 actions assign to employees. Department or location custody, transfers and signed attachments follow Phase 8. Inspection release, missing and loss actions follow Phase 9. No general status edit is available.
+Assignment and physical location are separate. The asset keeps its current physical location. Each handover retains its custodian, issue and return locations, actor snapshots, times and conditions. PostgreSQL enforces one open assignment per asset and exactly one custodian reference. Initial issue assigns to employees. Transfers also support accountable departments and locations. Inspection release, missing and loss actions follow Phase 9. No general status edit is available.
 
 A tag counter is scoped to the item's group and category. Periods delimit the catalog codes and counter because catalog codes can contain hyphens. The registration transaction checks active references and records the audit event. Search covers tag, serial, legacy ID and item name. Serial and legacy IDs are unique without regard to case. Review duplicates before registering an item. Registering again with the same request key and input returns the same asset and does not allocate a second tag. The PDF uses stable references and UTC times. The authorized screen shows actor names and the full dispute reason.
 
@@ -43,3 +43,12 @@ All endpoints require a session. Writes also require the configured origin.
 | `POST /api/assets/<id>/issue`                                         | Issue with `employeeRef`, `locationCode` and `expectedVersion`                                                    |
 | `POST /api/assets/handovers/<id>/response`                            | Submit `ACKNOWLEDGED` or `DISPUTED` with a reason required for disputes                                           |
 | `POST /api/assets/handovers/<id>/return`                              | Accept the assigned asset with `condition` and `locationCode`                                                     |
+
+## Transfers and signed handovers
+
+1. In **Assets and handovers**, open an assigned asset. Under **Transfer custody**, select an employee, department or accountable location. Assign an eligible employee as delegate for department and location custody. A department delegate must work in that department or one of its teams.
+2. Enter the physical destination and reason, then record the transfer. The original handover stays in history with its transfer date and response. The successor is the only open handover and starts with its own acknowledgment. The previous custodian retains access to their own handover.
+3. Download the handover PDF for signature. Attach the signed PDF under the corresponding handover. Stores can attach evidence to historical handovers. A recipient or delegate can attach evidence while their handover is open.
+4. Stores, IT Head, Executive and the relevant recipient or delegate can download the evidence. The application records attachments and downloads in the audit trail.
+
+Each handover accepts up to three distinct PDF files, each up to 2 MiB. An exact repeat returns the existing attachment. Treat the uploaded document as user-supplied material. Signature verification, malware scanning and retention policy require a company decision before use with live signed records.

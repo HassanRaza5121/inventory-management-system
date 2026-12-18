@@ -299,7 +299,13 @@ export class CatalogService {
           if (!row) throw new NotFoundException();
           if (
             (active && row.parent && !row.parent.active) ||
-            (!active && (row.children.length || row.employees.length))
+            (!active &&
+              (row.children.length ||
+                row.employees.length ||
+                (await tx.clearanceCase.findFirst({
+                  where: { departmentCode: code, closedAt: null },
+                  select: { id: true },
+                }))))
           ) {
             throw new ConflictException();
           }

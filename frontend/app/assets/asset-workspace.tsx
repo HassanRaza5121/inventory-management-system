@@ -15,7 +15,13 @@ import {
   statusLabel,
   statuses,
 } from "./asset-client";
-import { CustodyForm, RegisterForm, ResponseForm } from "./asset-forms";
+import {
+  CustodyForm,
+  RegisterForm,
+  ResponseForm,
+  TransferForm,
+  EvidenceForm,
+} from "./asset-forms";
 
 function useResource<T>(path: string, revision = 0) {
   const [state, setState] = useState<{
@@ -97,10 +103,12 @@ function Paging({
 function HandoverCard({
   record,
   own = false,
+  canWrite = false,
   onResponse = () => {},
 }: {
   record: Handover;
   own?: boolean;
+  canWrite?: boolean;
   onResponse?: (message: string) => void;
 }) {
   const label =
@@ -120,7 +128,11 @@ function HandoverCard({
             : record.custodianName}
         </h3>
         <span className="text-sm text-emerald-900">
-          {record.returnedAt ? "Returned" : "Open"}
+          {record.returnedAt
+            ? "Returned"
+            : record.transferredAt
+              ? "Transferred"
+              : "Open"}
         </span>
       </div>
       <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -155,6 +167,21 @@ function HandoverCard({
             {record.respondedAt ? ` · ${dateText(record.respondedAt)}` : ""}
           </dd>
         </div>
+        {record.delegateRef && (
+          <div>
+            <dt className="text-stone-600">Accountable delegate</dt>
+            <dd>{record.delegateRef}</dd>
+          </div>
+        )}
+        {record.transferredAt && (
+          <div>
+            <dt className="text-stone-600">Transfer recorded</dt>
+            <dd>
+              {dateText(record.transferredAt)} · {record.transferredByName}
+            </dd>
+            {!own && <dd className="break-words">{record.transferReason}</dd>}
+          </div>
+        )}
         {record.returnedAt && (
           <>
             <div>
@@ -178,9 +205,12 @@ function HandoverCard({
           {record.responseReason}
         </p>
       )}
-      {own && !record.response && !record.returnedAt && (
-        <ResponseForm record={record} onSave={onResponse} />
-      )}
+      {own &&
+        !record.response &&
+        !record.returnedAt &&
+        !record.transferredAt && (
+          <ResponseForm record={record} onSave={onResponse} />
+        )}
       <a
         href={`/api/assets/handovers/${record.id}/receipt`}
         className="mt-3 inline-block text-sm font-semibold underline underline-offset-4"
@@ -188,6 +218,24 @@ function HandoverCard({
       >
         Download handover PDF
       </a>
+      {record.evidence.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm">
+          {record.evidence.map((entry) => (
+            <li key={entry.id}>
+              <a
+                className="underline underline-offset-4"
+                href={`/api/assets/handovers/${record.id}/evidence/${entry.id}`}
+              >
+                Download signed PDF · {dateText(entry.createdAt)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {record.evidence.length < 3 &&
+        (canWrite || (own && !record.returnedAt && !record.transferredAt)) && (
+          <EvidenceForm record={record} onSave={onResponse} />
+        )}
     </li>
   );
 }
@@ -285,7 +333,9 @@ function AssetDetails({
   const asset = state?.data?.asset;
   const history = state?.data?.history;
   const current = !cursor
-    ? history?.items.find((record) => !record.returnedAt)
+    ? history?.items.find(
+        (record) => !record.returnedAt && !record.transferredAt,
+      )
     : undefined;
 
   function onSave(text: string) {
@@ -373,6 +423,14 @@ function AssetDetails({
             onSave={onSave}
           />
         )}
+      {asset?.status === "ASSIGNED" && canWrite && current && (
+        <TransferForm
+          key={`${asset.id}-transfer-${asset.version}`}
+          asset={asset}
+          current={current}
+          onSave={onSave}
+        />
+      )}
       {asset?.status === "UNDER_MAINTENANCE" && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           This asset is unavailable for issue while it awaits inspection.
@@ -386,7 +444,12 @@ function AssetDetails({
           )}
           <ul className="space-y-3">
             {history.items.map((record) => (
-              <HandoverCard key={record.id} record={record} />
+              <HandoverCard
+                key={record.id}
+                record={record}
+                canWrite={canWrite}
+                onResponse={onSave}
+              />
             ))}
           </ul>
           <Paging
