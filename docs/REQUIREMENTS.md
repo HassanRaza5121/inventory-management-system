@@ -29,3 +29,10 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **AUD-01 foundation** — `backend/prisma/migrations/20261218000000_create_audit_events/migration.sql` adds the audit table and mutation guard. `backend/test/foundation.test.cjs` exercises transactional append and rollback and verifies that update, delete and truncate fail. Business event coverage and an authorized viewer arrive with the corresponding features.
 - **Operational foundation** — `GET /api/health/live` and `GET /api/health/ready` are tested against disposable PostgreSQL, including an unmigrated database. The same suite verifies safe error responses, correlation IDs and development-only Swagger access.
+
+## Phase 3 evidence
+
+- **AUTH-01** — A preprovisioned Active account can sign in with Entra. Test PKCE, signed token and nonce validation, wrong tenant, unmapped users, callback expiry and replay. The live company tenant is pending.
+- **AUTH-02** — Logout, role change and deactivation invalidate active sessions. Expired sessions and sign-in by Leaving or Left accounts are denied. This implements the session side of **HR-01**. Inventory clearance follows in Phase 8.
+- **SEC-01 foundation** — Staff see their own account and cannot list or mutate administrative records. The API checks the administrator role and requires same-origin writes. Asset-level authorization is exercised when assets arrive.
+- **AUD-01 extension** — Provisioning, sign-in, sign-out and access changes append audit events. Role and status history records before and after values without storing credentials.
