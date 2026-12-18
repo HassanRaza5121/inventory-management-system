@@ -254,14 +254,19 @@ describe("authentication and account access", () => {
     const created = await post(payload).expect(201);
     expect(created.body.roles).toEqual(["EMPLOYEE"]);
     await post({ ...payload, employeeRef: `duplicate-${prefix}` }).expect(409);
-    const list = await client()
-      .get("/api/admin/accounts")
-      .set("Cookie", adminCookie)
-      .expect(200);
-    expect(list.body.items.some((item) => item.id === created.body.id)).toBe(
-      true,
-    );
-    expect(JSON.stringify(list.body)).not.toContain("passwordHash");
+    let after;
+    let found = false;
+    do {
+      const page = await client()
+        .get("/api/admin/accounts")
+        .query(after ? { after } : {})
+        .set("Cookie", adminCookie)
+        .expect(200);
+      found = page.body.items.some((item) => item.id === created.body.id);
+      expect(JSON.stringify(page.body)).not.toContain("passwordHash");
+      after = page.body.nextCursor;
+    } while (!found && after);
+    expect(found).toBe(true);
   });
 
   test("revokes all active sessions on role change, deactivation and departure", async () => {
