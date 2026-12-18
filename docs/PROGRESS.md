@@ -20,4 +20,11 @@
 - Implemented Entra OIDC, emergency sign-in and a same-origin account interface with audited provisioning and role management.
 - Implemented short-lived PostgreSQL sessions, logout, deactivation and role-change revocation, and origin checks on authentication and account writes.
 - Local verification covered all 18 automated tests, both builds, Prisma drift and a clean migration plus an upgrade from `v0.1.0` that preserved an existing audit record. Chromium confirmed synthetic emergency sign-in, the account panel and server-side logout through the built web app. The dependency audit gate reported zero high or critical findings.
-- Live Entra tenant, directory mappings, shared HTTPS and final operator recovery drills remain pending. Next milestone is Phase 4 catalog and employee data.
+- Live Entra tenant, directory mappings, shared HTTPS and final operator recovery drills remain pending.
+
+## Phase 4 — Inventory catalog and employee directory
+
+- Added departments, teams, manager relationships, locations, vendors, groups, categories and item definitions with guarded archive and restore.
+- Linked existing staff accounts to a separate directory. Added admin-reviewed CSV preview and transactional import with stale preview protection, retry handling and audit evidence.
+- Verified the locked install, formatting, secret scan, lint, type checks, both builds and all 25 automated tests. Clean migration and drift checks passed. A Phase 3 upgrade preserved a linked account, its roles, disabled status and session reference. Chromium verified department creation and preview and commit of a synthetic staff CSV. The audit reported zero high or critical findings.
+- Catalog and import ownership, company reference data and live migration remain pending. Excel and configurable mappings follow advanced imports. Next milestone is Phase 5 laptop custody and return.

@@ -9,9 +9,11 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
+import { bumpDirectory, lockCatalog } from "../catalog/catalog-access";
+import { assertReferenceAvailable } from "../catalog/employee.service";
 import { API_SETTINGS, ApiSettings } from "../config/environment";
 import { DatabaseService } from "../database/database.service";
-import { AppRole, Prisma } from "../generated/prisma/client";
+import { AppRole, EmploymentStatus, Prisma } from "../generated/prisma/client";
 import { accountView, findSessionAccount } from "./access";
 import { ProvisionAccount, UpdateAccess } from "./dto";
 
@@ -62,6 +64,21 @@ export class AccountService {
     try {
       return await this.database.$transaction(async (tx) => {
         const actor = await this.authorizeMutation(tx, hash);
+        await lockCatalog(tx);
+        await assertReferenceAvailable(tx, input.employeeRef);
+        const employee = await tx.employee.findUnique({
+          where: { employeeRef: input.employeeRef },
+        });
+        if (employee && !employee.active) throw new ConflictException();
+        if (!employee) {
+          await tx.employee.create({
+            data: {
+              employeeRef: input.employeeRef,
+              displayName: input.displayName.trim(),
+            },
+          });
+          await bumpDirectory(tx);
+        }
         const account = await tx.account.create({
           data: {
             tenantId,
@@ -114,6 +131,17 @@ export class AccountService {
       });
       if (!existing) throw new NotFoundException();
       if (!existing.employeeRef) throw new ForbiddenException();
+      await lockCatalog(tx);
+      if (
+        (input.enabled ?? existing.enabled) &&
+        (input.employmentStatus ?? existing.employmentStatus) ===
+          EmploymentStatus.ACTIVE
+      ) {
+        const employee = await tx.employee.findUnique({
+          where: { employeeRef: existing.employeeRef },
+        });
+        if (!employee?.active) throw new ConflictException();
+      }
       const updated = await tx.account.update({
         where: { id },
         data: {

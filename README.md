@@ -30,3 +30,5 @@ For endpoints and test setup, see the [API README](backend/README.md). To pause 
 `npm run check` verifies formatting, scans tracked files for secrets and audits dependencies. Use `npm run format` to apply formatting. Husky runs staged checks and validates commit messages locally. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) before sharing changes.
 
 For staff sign-in and account administration, configure the backend and same-origin routing using the [authentication guide](docs/AUTHENTICATION.md).
+
+The [catalog guide](docs/CATALOG.md) covers organization and location setup, item definitions, staff records and validated employee CSV imports.

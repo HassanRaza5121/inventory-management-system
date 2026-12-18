@@ -45,7 +45,11 @@ export async function findSessionAccount(
     where: {
       tokenHash: hash,
       expiresAt: { gt: new Date() },
-      account: { enabled: true, employmentStatus: EmploymentStatus.ACTIVE },
+      account: {
+        enabled: true,
+        employmentStatus: EmploymentStatus.ACTIVE,
+        OR: [{ employeeRef: null }, { employee: { active: true } }],
+      },
     },
     select: { account: { select: accountView } },
   });

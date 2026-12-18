@@ -9,6 +9,14 @@ const config: NextConfig = {
     return [
       { source: "/api/auth/:path*", destination: `${origin}/api/auth/:path*` },
       {
+        source: "/api/catalog/:path*",
+        destination: `${origin}/api/catalog/:path*`,
+      },
+      {
+        source: "/api/directory/:path*",
+        destination: `${origin}/api/directory/:path*`,
+      },
+      {
         source: "/api/admin/accounts/:path*",
         destination: `${origin}/api/admin/accounts/:path*`,
       },

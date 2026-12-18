@@ -137,6 +137,12 @@ describe("authentication and account access", () => {
         roles: ["SUPER_ADMIN"],
       },
     });
+    await database.employee.create({
+      data: {
+        employeeRef: `staff-${prefix}`,
+        displayName: "Synthetic employee",
+      },
+    });
     employee = await database.account.create({
       data: {
         employeeRef: `staff-${prefix}`,
@@ -162,6 +168,9 @@ describe("authentication and account access", () => {
         where: {
           OR: [{ id: administrator.id }, { employeeRef: { endsWith: prefix } }],
         },
+      });
+      await database.employee.deleteMany({
+        where: { employeeRef: { endsWith: prefix } },
       });
     }
     await app?.close();

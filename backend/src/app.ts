@@ -16,18 +16,32 @@ import {
 } from "./auth/oidc";
 import { SessionService } from "./auth/session.service";
 import { AuditService } from "./audit/audit.service";
+import { CatalogController } from "./catalog/catalog.controller";
+import { CatalogService } from "./catalog/catalog.service";
+import { EmployeeController } from "./catalog/employee.controller";
+import { EmployeeService } from "./catalog/employee.service";
+import { EmployeeImportService } from "./catalog/employee-import.service";
 import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
 import { HealthController } from "./health/health.controller";
 import { ErrorFilter, RequestWithId } from "./http/error.filter";
 
 @Module({
-  controllers: [HealthController, AuthController, AccountController],
+  controllers: [
+    HealthController,
+    AuthController,
+    AccountController,
+    CatalogController,
+    EmployeeController,
+  ],
   providers: [
     DatabaseService,
     AuditService,
     SessionService,
     AccountService,
+    CatalogService,
+    EmployeeService,
+    EmployeeImportService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,
@@ -64,6 +78,7 @@ export async function createApp(
     response.setHeader("X-Content-Type-Options", "nosniff");
     next();
   });
+  app.useBodyParser("json", { limit: "128kb" });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
