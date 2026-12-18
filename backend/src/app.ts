@@ -31,6 +31,8 @@ import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
 import { StockReadService } from "./stock/stock-read.service";
 import { StockSettingsService } from "./stock/stock-settings.service";
+import { PurchasingController } from "./purchasing/purchasing.controller";
+import { PurchasingService } from "./purchasing/purchasing.service";
 import { ErrorFilter, RequestWithId } from "./http/error.filter";
 
 @Module({
@@ -42,6 +44,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     EmployeeController,
     AssetsController,
     StockController,
+    PurchasingController,
   ],
   providers: [
     DatabaseService,
@@ -56,6 +59,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     StockLedgerService,
     StockReadService,
     StockSettingsService,
+    PurchasingService,
     SessionGuard,
     AccountAdminGuard,
     OriginGuard,
