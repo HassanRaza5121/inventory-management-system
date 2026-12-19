@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a repeatable migration rehearsal and operator acceptance checklist for the inventory pilot.
+
 - Added the pilot proposal, requirements, milestone backlog and repository checks.
 
 - Added the NestJS API and Next.js web foundation, local PostgreSQL, health endpoints, safe API errors and the append-only audit migration.
