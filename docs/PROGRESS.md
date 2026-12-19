@@ -117,3 +117,8 @@
 ## Phase 19 — Production deployment and recovery
 
 - Added the Compose image bundle, least-privilege database startup, readiness checks, log rotation, backups and isolated recovery instructions.
+
+## Phase 20 — Migration rehearsal and operator acceptance
+
+- Restored a synthetic Phase 18 database into an isolated PostgreSQL 17 database. Verified custody, stock, purchasing, license totals and stored attachment integrity against the source. A deliberately failing SQL change rolled back without changing the evidence.
+- Added [operator training and acceptance exercises](UAT.md), a repeatable read-only comparison query and a rehearsal-only migration command. Company participation and approval remain pending.

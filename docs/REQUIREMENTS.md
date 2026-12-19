@@ -119,3 +119,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 19 evidence
 
 - **OPS-01 production deployment** — Build and start the Compose bundle, confirm restricted roles and readiness, and restore a backup into a clean rehearsal database. Follow the production guide for rollout and rollback.
+
+## Phase 20 evidence
+
+- **OPS-01 upgrade rehearsal** — Follow the [rehearsal guide](UAT.md) to compare custody, stock, receipt and license totals and attachment digests before and after a restore. Record the operator, scenario and result during supervised acceptance.

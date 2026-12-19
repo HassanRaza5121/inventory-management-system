@@ -14,4 +14,4 @@ The approved MVP assumptions guide synthetic development. The following items st
 | Project owner                     | Reviewer handles and GitHub issue authorization                                                | Leave CODEOWNERS unassigned and use the milestone backlog.                                                                                                                                    |
 | IT Head and sponsor               | Catalog write and employee import ownership                                                    | Super admins manage the catalog and directory in the pilot. Confirm the intended owner before granting wider access.                                                                          |
 
-The supervised pilot still needs a named sponsor, role participants, an approved data source and a signed physical baseline. Record the observed results using the [pilot guide](PILOT.md).
+The supervised pilot still needs a named sponsor, role participants, an approved data source and a signed physical baseline. Use the [pilot guide](PILOT.md) for preparation and the [user acceptance guide](UAT.md) to record results and defect retests.
