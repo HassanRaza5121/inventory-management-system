@@ -115,3 +115,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 17 evidence
 
 - **AUD-01 reviewer** — Executive and Super Admin can filter and inspect audit entries. Opening an event records the review. Integration coverage denies other roles and verifies credential-shaped detail redaction.
+
+## Phase 19 evidence
+
+- **OPS-01 production deployment** — Build and start the Compose bundle, confirm restricted roles and readiness, and restore a backup into a clean rehearsal database. Follow the production guide for rollout and rollback.

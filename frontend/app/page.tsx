@@ -1,20 +1,7 @@
+import { isApiReady } from "./api-ready";
 import { AccessPanel } from "./access-panel";
 
 export const dynamic = "force-dynamic";
-
-async function isApiReady(): Promise<boolean> {
-  const origin = process.env.INVENTORY_API_ORIGIN ?? "http://127.0.0.1:3001";
-  try {
-    const response = await fetch(new URL("/api/health/ready", origin), {
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(3000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
 
 export default async function Home() {
   const isReady = await isApiReady();
