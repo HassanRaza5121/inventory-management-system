@@ -122,3 +122,8 @@
 
 - Restored a synthetic Phase 18 database into an isolated PostgreSQL 17 database. Verified custody, stock, purchasing, license totals and stored attachment integrity against the source. A deliberately failing SQL change rolled back without changing the evidence.
 - Added [operator training and acceptance exercises](UAT.md), a repeatable read-only comparison query and a rehearsal-only migration command. Company participation and approval remain pending.
+
+## Phase 21 — Clean checkout and handover
+
+- Installed dependencies and generated Prisma in a fresh clone. Verified ESLint, TypeScript, both builds, 59 tests, migration replay and drift, formatting, secret lint and the high-severity dependency gate against the release candidate on disposable PostgreSQL 17.
+- Added the [handover](HANDOVER.md), two synthetic demo journeys, the [architecture and access guide](ARCHITECTURE.md), and the release decision. The candidate is ready for synthetic evaluation. Live rollout awaits documented company acceptance.
