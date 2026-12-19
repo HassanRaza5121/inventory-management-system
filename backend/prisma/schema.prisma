@@ -23,6 +23,7 @@ model AuditEvent {
   @@index([requestId])
   @@index([occurredAt, id])
   @@index([actorId, occurredAt, id])
+  @@index([entityType, action, occurredAt])
   @@map("audit_events")
 }
 
@@ -313,7 +314,7 @@ model Asset {
   incidents            AssetIncident[]
 
   @@index([itemCode])
-  @@index([physicalLocationCode])
+  @@index([physicalLocationCode, status])
   @@index([status, tag])
   @@map("assets")
 }
@@ -540,6 +541,7 @@ model PurchaseOrder {
   receipts          PurchaseReceipt[]
 
   @@index([state, createdAt, id])
+  @@index([budgetYear])
   @@map("purchase_orders")
 }
 
@@ -560,6 +562,7 @@ model PurchaseReceipt {
   correction      ReceiptCorrection?
 
   @@unique([orderId, reference])
+  @@index([postedAt])
   @@map("purchase_receipts")
 }
 
@@ -682,6 +685,7 @@ model AssetIncident {
   @@index([assetId, id])
   @@index([reporterId, id])
   @@index([state, id])
+  @@index([reportedAt])
   @@map("asset_incidents")
 }
 
@@ -866,6 +870,7 @@ model SupplierCredit {
 
   @@unique([orderId, reference])
   @@index([orderId, state])
+  @@index([state, decidedAt])
   @@map("supplier_credits")
 }
 

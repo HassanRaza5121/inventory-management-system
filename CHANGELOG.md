@@ -36,3 +36,5 @@
 - Added scoped dashboards, five inventory reports, and audited CSV and Excel exports.
 
 - Added a dedicated administration workspace, role-scoped audit review, and keyboard navigation improvements.
+
+- Added an inventory integrity check, report and custody indexes, consistent shortage reads, and browser security headers.
