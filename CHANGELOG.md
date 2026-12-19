@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added release handover documentation, an architecture and access overview, and two synthetic demo journeys.
+
 - Added a repeatable migration rehearsal and operator acceptance checklist for the inventory pilot.
 
 - Added the pilot proposal, requirements, milestone backlog and repository checks.
