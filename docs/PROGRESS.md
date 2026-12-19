@@ -113,3 +113,7 @@
 ## Phase 18 — Cross-module integrity and performance
 
 - Verified 59 tests, both builds, lint, type checks, migration replay and drift. The read-only integrity check passed against integration fixtures. Production dependencies had zero advisories. See the [review](INTEGRITY_REVIEW.md) for query plans, coverage and the Prisma adapter limitation.
+
+## Phase 19 — Production deployment and recovery
+
+- Added the Compose image bundle, least-privilege database startup, readiness checks, log rotation, backups and isolated recovery instructions.

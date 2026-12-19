@@ -1,0 +1,112 @@
+name: ${COMPOSE_PROJECT_NAME:-office-inventory}
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "4"
+
+services:
+  db:
+    image: office-inventory-db:${INVENTORY_RELEASE:-local}
+    build:
+      context: postgres
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?Set POSTGRES_BOOTSTRAP_PASSWORD}
+      INVENTORY_MIGRATION_PASSWORD: ${INVENTORY_MIGRATION_PASSWORD:?Set INVENTORY_MIGRATION_PASSWORD}
+      INVENTORY_APP_PASSWORD: ${INVENTORY_APP_PASSWORD:?Set INVENTORY_APP_PASSWORD}
+    volumes:
+      - inventory-data:/var/lib/postgresql/data
+    networks: [data]
+    restart: unless-stopped
+    logging: *logs
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U inventory_bootstrap -d inventory -Atqc
+          "SELECT count(*) FROM pg_roles WHERE rolname IN ('inventory_migrator', 'inventory_app')" | grep -qx 2
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: office-inventory-migrate:${INVENTORY_RELEASE:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://inventory_migrator:${INVENTORY_MIGRATION_PASSWORD:?Set INVENTORY_MIGRATION_PASSWORD}@db:5432/inventory
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    logging: *logs
+
+  api:
+    image: office-inventory-api:${INVENTORY_RELEASE:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    environment:
+      DATABASE_URL: postgresql://inventory_app:${INVENTORY_APP_PASSWORD:?Set INVENTORY_APP_PASSWORD}@db:5432/inventory
+      AUTH_PUBLIC_ORIGIN: ${AUTH_PUBLIC_ORIGIN:?Set AUTH_PUBLIC_ORIGIN to an HTTPS origin}
+      AUTH_EMERGENCY_ENABLED: ${AUTH_EMERGENCY_ENABLED:-false}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [data, application]
+    restart: unless-stopped
+    logging: *logs
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3001/api/health/ready').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  web:
+    image: office-inventory-web:${INVENTORY_RELEASE:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    ports:
+      - "127.0.0.1:${INVENTORY_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [application]
+    restart: unless-stopped
+    logging: *logs
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/ready').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+
+networks:
+  data:
+    internal: true
+  application:
+
+volumes:
+  inventory-data:

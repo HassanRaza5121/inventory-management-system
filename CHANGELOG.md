@@ -38,3 +38,5 @@
 - Added a dedicated administration workspace, role-scoped audit review, and keyboard navigation improvements.
 
 - Added an inventory integrity check, report and custody indexes, consistent shortage reads, and browser security headers.
+
+- Added a production Compose bundle with separate database roles, readiness probes, image builds and isolated recovery commands.
