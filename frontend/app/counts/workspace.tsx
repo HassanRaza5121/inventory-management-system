@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   buttonClass,
@@ -23,7 +23,16 @@ interface Round {
   locationCodes: string[];
   spotCheck: boolean;
   createdAt: string;
+  scheduledFor: string | null;
   own: boolean;
+}
+interface Schedule {
+  id: string;
+  locationCode: string;
+  categoryCode: string | null;
+  nextDueOn: string;
+  intervalDays: number | null;
+  counter: { displayName: string };
 }
 interface Observation {
   id: string;
@@ -110,15 +119,56 @@ function Field({
   );
 }
 
+function CountScopeFields() {
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field name="counterRef" max={64}>
+          Counter employee reference
+        </Field>
+        <Field name="locationCode" max={32}>
+          Floor, room, area or bin code
+        </Field>
+        <Field name="categoryCode" max={32} optional>
+          Category code, optional
+        </Field>
+      </div>
+      <label className="flex gap-2 text-sm">
+        <input type="checkbox" name="spotCheck" />
+        Spot check for the selected category
+      </label>
+    </>
+  );
+}
+
+function countScope(data: FormData) {
+  return {
+    counterRef: value(data, "counterRef"),
+    locationCode: value(data, "locationCode").toUpperCase(),
+    categoryCode: value(data, "categoryCode").toUpperCase() || undefined,
+    spotCheck: data.has("spotCheck"),
+  };
+}
+
 export function CountWorkspace() {
   const [selected, setSelected] = useState("");
   const [cursor, setCursor] = useState("");
+  const [scheduleCursor, setScheduleCursor] = useState("");
+  const scheduleDraft = useRef<
+    { payload: string; requestKey: string } | undefined
+  >(undefined);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const rounds = useRead<Page<Round> & { canOpen: boolean }>(
     `${api}${cursor ? `?after=${cursor}` : ""}`,
+    revision,
+  );
+  const schedules = useRead<
+    Page<Schedule> & { today: string; canManage: boolean }
+  >(
+    `${api}/schedules${scheduleCursor ? `?after=${scheduleCursor}` : ""}`,
     revision,
   );
   const detail = useRead<Detail>(
@@ -155,20 +205,34 @@ export function CountWorkspace() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (await run(() => post(api, countScope(data)), "Blind count opened."))
+      form.reset();
+  }
+
+  async function schedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const interval = value(data, "intervalDays");
+    const input = {
+      ...countScope(data),
+      dueOn: value(data, "dueOn"),
+      intervalDays: interval ? Number(interval) : undefined,
+    };
+    const payload = JSON.stringify(input);
+    if (scheduleDraft.current?.payload !== payload)
+      scheduleDraft.current = { payload, requestKey: crypto.randomUUID() };
+    const requestKey = scheduleDraft.current.requestKey;
     if (
       await run(
-        () =>
-          post(api, {
-            counterRef: value(data, "counterRef"),
-            locationCode: value(data, "locationCode").toUpperCase(),
-            categoryCode:
-              value(data, "categoryCode").toUpperCase() || undefined,
-            spotCheck: data.has("spotCheck"),
-          }),
-        "Blind count opened.",
+        () => post(api + "/schedules", { ...input, requestKey }),
+        "Count scheduled.",
       )
-    )
+    ) {
+      scheduleDraft.current = undefined;
       form.reset();
+      setScheduleCursor("");
+    }
   }
 
   return (
@@ -189,26 +253,137 @@ export function CountWorkspace() {
           onSubmit={(event) => void open(event)}
         >
           <h2 className="text-lg font-semibold">Open a blind count</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field name="counterRef" max={64}>
-              Counter employee reference
-            </Field>
-            <Field name="locationCode" max={32}>
-              Floor, room, area or bin code
-            </Field>
-            <Field name="categoryCode" max={32} optional>
-              Category code, optional
-            </Field>
-          </div>
-          <label className="flex gap-2 text-sm">
-            <input type="checkbox" name="spotCheck" />
-            Spot check for the selected category
-          </label>
+          <CountScopeFields />
           <button className={buttonClass} disabled={busy}>
             Open count
           </button>
         </form>
       )}
+      <section id="count-schedules" className={`${panelClass} space-y-3`}>
+        <h2 className="text-lg font-semibold">Scheduled counts</h2>
+        {schedules?.data?.canManage && (
+          <details>
+            <summary className="cursor-pointer font-semibold text-sm">
+              Schedule a count
+            </summary>
+            <form
+              className="mt-3 space-y-3"
+              onSubmit={(event) => void schedule(event)}
+            >
+              <CountScopeFields />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                  First count date
+                  <input
+                    className={inputClass}
+                    name="dueOn"
+                    type="date"
+                    required
+                  />
+                </label>
+                <label className="block text-sm">
+                  Repeat every number of days, optional
+                  <input
+                    className={inputClass}
+                    name="intervalDays"
+                    type="number"
+                    min="1"
+                    max="366"
+                  />
+                </label>
+              </div>
+              <p className="text-sm text-stone-700">
+                A reviewer starts the count on or after the due date.
+              </p>
+              <button className={buttonClass} disabled={busy}>
+                Save schedule
+              </button>
+            </form>
+          </details>
+        )}
+        {!schedules && <p role="status">Loading schedules…</p>}
+        {schedules?.failed && (
+          <p role="alert">Schedules could not be loaded.</p>
+        )}
+        {schedules?.data?.items.length === 0 && (
+          <p className="text-sm">No upcoming schedules on this page.</p>
+        )}
+        <ul className="space-y-2">
+          {schedules?.data?.items.map((entry) => {
+            const dueOn = entry.nextDueOn.slice(0, 10);
+            return (
+              <li
+                key={entry.id}
+                className="rounded-md border border-stone-200 p-3"
+              >
+                <p className="font-semibold">
+                  {entry.locationCode} ·{" "}
+                  {entry.categoryCode ?? "All categories"}
+                </p>
+                <p className="text-sm">
+                  Due <time dateTime={dueOn}>{dueOn}</time> ·{" "}
+                  {entry.counter.displayName} ·{" "}
+                  {entry.intervalDays
+                    ? `Every ${entry.intervalDays} days`
+                    : "One time"}
+                </p>
+                {schedules.data?.canManage && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={secondaryClass}
+                      disabled={busy || dueOn > schedules.data.today}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            post(`${api}/schedules/${entry.id}/start`, {
+                              dueOn,
+                            }),
+                          "Scheduled count opened.",
+                        )
+                      }
+                    >
+                      Start scheduled count
+                    </button>
+                    <button
+                      type="button"
+                      className={secondaryClass}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            fetch(`${api}/schedules/${entry.id}`, {
+                              method: "DELETE",
+                            }),
+                          "Schedule cancelled.",
+                        )
+                      }
+                    >
+                      Cancel schedule
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {scheduleCursor && (
+          <button
+            className={secondaryClass}
+            onClick={() => setScheduleCursor("")}
+          >
+            First schedules page
+          </button>
+        )}
+        {schedules?.data?.nextCursor && (
+          <button
+            className={secondaryClass}
+            onClick={() => setScheduleCursor(schedules.data?.nextCursor ?? "")}
+          >
+            Next schedules page
+          </button>
+        )}
+      </section>
       <section className={`${panelClass} space-y-3`}>
         <h2 className="text-lg font-semibold">Count rounds</h2>
         {!rounds && <p role="status">Loading count rounds…</p>}
@@ -231,6 +406,8 @@ export function CountWorkspace() {
               <p className="text-sm">
                 {round.state.toLowerCase()} · {round.counter.displayName} ·{" "}
                 {dateText(round.createdAt)}
+                {round.scheduledFor &&
+                  ` · Scheduled for ${round.scheduledFor.slice(0, 10)}`}
               </p>
               <button
                 className={`mt-2 ${secondaryClass}`}

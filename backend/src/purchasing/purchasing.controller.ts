@@ -13,6 +13,7 @@ import {
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import {
   CorrectionInput,
+  DeliveryInput,
   FulfillmentInput,
   ItemSearch,
   OrderQuery,
@@ -94,6 +95,17 @@ export class PurchasingController {
     @Req() context: AuthRequest,
   ) {
     return this.service.changeOrder(id, input, context);
+  }
+
+  @Post("orders/:id/delivery")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  delivery(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: DeliveryInput,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.updateDelivery(id, input, request);
   }
 
   @Get("orders/:id/receipts")

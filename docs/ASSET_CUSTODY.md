@@ -52,3 +52,5 @@ All endpoints require a session. Writes also require the configured origin.
 4. Stores, IT Head, Executive and the relevant recipient or delegate can download the evidence. The application records attachments and downloads in the audit trail.
 
 Each handover accepts up to three distinct PDF files, each up to 2 MiB. An exact repeat returns the existing attachment. Treat the uploaded document as user-supplied material. Signature verification, malware scanning and retention policy require a company decision before use with live signed records.
+
+Enter an optional expected return date when issuing an asset. Stores can revise it in the open handover, and the employee can see it in their own record. See [operational deadlines](OPERATIONAL_DEADLINES.md).

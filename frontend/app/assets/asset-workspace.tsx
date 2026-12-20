@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DueDateEditor } from "../due-date-editor";
 import { useEffect, useRef, useState } from "react";
 import {
   Asset,
@@ -172,6 +173,16 @@ function HandoverCard({
             {record.respondedAt ? ` · ${dateText(record.respondedAt)}` : ""}
           </dd>
         </div>
+        {record.returnDueOn && (
+          <div>
+            <dt className="text-stone-600">Expected return</dt>
+            <dd>
+              <time dateTime={record.returnDueOn.slice(0, 10)}>
+                {record.returnDueOn.slice(0, 10)}
+              </time>
+            </dd>
+          </div>
+        )}
         {record.delegateRef && (
           <div>
             <dt className="text-stone-600">Accountable delegate</dt>
@@ -205,6 +216,15 @@ function HandoverCard({
           </>
         )}
       </dl>
+      {canWrite && !closed && (
+        <DueDateEditor
+          key={record.returnDueOn ?? ""}
+          label="Expected return date"
+          endpoint={`/api/assets/handovers/${record.id}/return-due`}
+          dueOn={record.returnDueOn}
+          onSaved={() => onResponse("Expected return date updated.")}
+        />
+      )}
       {record.responseReason && (
         <p className="mt-3 break-words rounded-md bg-stone-100 p-3 text-sm">
           {record.responseReason}

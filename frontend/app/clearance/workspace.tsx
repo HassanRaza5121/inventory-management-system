@@ -1,5 +1,7 @@
 "use client";
 
+import { DueDateEditor } from "../due-date-editor";
+
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -19,6 +21,7 @@ interface Clearance {
   employee: { displayName: string };
   departmentCode: string;
   startedAt: string;
+  dueOn: string | null;
   accessRequired: boolean;
   accessClearedAt: string | null;
   closedAt: string | null;
@@ -144,7 +147,11 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
     } else {
       void save(
         "",
-        { employeeRef, accessRequired: data.has("accessRequired") },
+        {
+          employeeRef,
+          accessRequired: data.has("accessRequired"),
+          dueOn: value(data, "dueOn") || undefined,
+        },
         "Clearance started and application sign-in disabled.",
         form,
       );
@@ -220,6 +227,10 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
               required
             />
           </label>
+          <label className="block text-sm">
+            Clearance due date, optional
+            <input type="date" name="dueOn" className={inputClass} />
+          </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="accessRequired" />
             Require IT access removal confirmation
@@ -285,6 +296,26 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
                       ? `Cleared ${dateText(record.closedAt)}`
                       : `Started ${dateText(record.startedAt)}`}
                   </p>
+                  {record.dueOn && (
+                    <p className="text-sm">
+                      Due{" "}
+                      <time dateTime={record.dueOn.slice(0, 10)}>
+                        {record.dueOn.slice(0, 10)}
+                      </time>
+                    </p>
+                  )}
+                  {!record.closedAt && record.canConfirm && (
+                    <DueDateEditor
+                      key={record.dueOn ?? ""}
+                      label="Clearance due date"
+                      endpoint={`/api/clearance/${record.id}/due`}
+                      dueOn={record.dueOn}
+                      onSaved={() => {
+                        setMessage("Clearance due date updated.");
+                        setRevision((current) => current + 1);
+                      }}
+                    />
+                  )}
                   {record.licenseClearance !== "NOT_REQUIRED" && (
                     <p className="text-sm">
                       License access removal{" "}

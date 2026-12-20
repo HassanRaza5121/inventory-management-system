@@ -256,6 +256,22 @@ describe("stock-aware requests and purchasing", () => {
 
   test("registers four accepted laptops once and leaves six due after one rejection", async () => {
     const { id } = await issueOrder(laptop, "10");
+    const delivery = {
+      promisedOn: "2024-01-02",
+      trackingReference: "Synthetic delivery ref",
+    };
+    await api("post", `/api/purchasing/orders/${id}/delivery`, clerk)
+      .send(delivery)
+      .expect(403);
+    await api("post", `/api/purchasing/orders/${id}/delivery`, issuer)
+      .send({ ...delivery, promisedOn: "2024-02-30" })
+      .expect(400);
+    const tracked = (
+      await api("post", `/api/purchasing/orders/${id}/delivery`, issuer)
+        .send(delivery)
+        .expect(201)
+    ).body;
+    expect(tracked.trackingReference).toBe(delivery.trackingReference);
     const input = { requestKey: randomUUID(), reference: code("PARTIAL") };
     const [one, replay] = await Promise.all([
       receipt(id, input).expect(201),
@@ -289,6 +305,39 @@ describe("stock-aware requests and purchasing", () => {
         (order) => order.state === "ISSUED" && Number(order.outstanding) > 0,
       ),
     ).toBe(true);
+    const overdue = (
+      await api("get", "/api/purchasing/orders?view=overdue", clerk).expect(200)
+    ).body.items;
+    expect(overdue).toContainEqual(
+      expect.objectContaining({
+        id,
+        outstanding: "6",
+        trackingReference: delivery.trackingReference,
+      }),
+    );
+    const reminders = (await api("get", "/api/reminders", clerk).expect(200))
+      .body.items;
+    expect(reminders).toContainEqual(
+      expect.objectContaining({ id, kind: "delivery" }),
+    );
+    expect(
+      (await api("get", "/api/reminders", other).expect(200)).body.items.some(
+        (row) => row.id === id,
+      ),
+    ).toBe(false);
+    await transition(
+      id,
+      "cancel",
+      issuer,
+      "Synthetic supplier cancellation",
+    ).expect(201);
+    expect(
+      (
+        await api("get", "/api/purchasing/orders?view=overdue", clerk).expect(
+          200,
+        )
+      ).body.items.some((row) => row.id === id),
+    ).toBe(false);
     const approvals = await api(
       "get",
       "/api/purchasing/orders?view=PENDING",

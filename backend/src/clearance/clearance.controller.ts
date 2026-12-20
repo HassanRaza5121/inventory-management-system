@@ -1,3 +1,4 @@
+import { DueDateInput } from "../deadlines/calendar";
 import {
   Body,
   Controller,
@@ -37,6 +38,17 @@ export class ClearanceController {
   @Header("Cache-Control", "no-store")
   coverage(@Body() input: CoverageInput, @Req() request: AuthRequest) {
     return this.service.setCoverage(input, request);
+  }
+
+  @Post(":id/due")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  due(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: DueDateInput,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.setDue(id, input, request);
   }
 
   @Post(":id/access")

@@ -13,3 +13,5 @@ The case retains its department at creation. Use the coverage form to revoke or 
 See the [license guide](LICENSES.md) for restricted license removal tasks and the status available to HR.
 
 Use **Clearance queue** to focus on open cases or cases waiting for IT access removal. HR can also review cleared cases in its covered departments.
+
+HR can set or revise a clearance due date within its assigned departments. Open cases and pending IT actions can appear in [workspace reminders](OPERATIONAL_DEADLINES.md).

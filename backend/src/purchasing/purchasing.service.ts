@@ -13,6 +13,7 @@ import { AuditService } from "../audit/audit.service";
 import { AccountView, AuthRequest, findSessionAccount } from "../auth/access";
 import { tokenHash } from "../auth/tokens";
 import { page } from "../catalog/catalog.service";
+import { dateOnly, officeToday } from "../deadlines/calendar";
 import { DatabaseService } from "../database/database.service";
 import {
   AppRole,
@@ -31,6 +32,7 @@ import {
 } from "../stock/stock-rules";
 import {
   CorrectionInput,
+  DeliveryInput,
   FulfillmentInput,
   OrderQuery,
   PurchaseDecision,
@@ -104,6 +106,8 @@ function publicOrder(row: PurchaseOrder, actor: AccountView) {
     createdAt: row.createdAt,
     decidedAt: row.decidedAt,
     issuedAt: row.issuedAt,
+    promisedOn: row.promisedOn,
+    trackingReference: row.trackingReference,
   };
 }
 function matchReplay(
@@ -176,10 +180,12 @@ export class PurchasingService {
     if (!actor) throw new UnauthorizedException();
     if (!has(actor, readers)) throw new ForbiddenException();
     const where: Prisma.PurchaseOrderWhereInput =
-      query.view === "receiving"
+      query.view === "receiving" || query.view === "overdue"
         ? {
             state: "ISSUED",
             quantity: { gt: this.db.purchaseOrder.fields.accepted },
+            promisedOn:
+              query.view === "overdue" ? { lt: officeToday() } : undefined,
           }
         : { state: query.view };
     const rows = await this.db.purchaseOrder.findMany({
@@ -198,6 +204,46 @@ export class PurchasingService {
         outstanding: row.quantity.minus(row.accepted),
       })),
       (row) => row.id,
+    );
+  }
+
+  async updateDelivery(id: string, input: DeliveryInput, context: AuthRequest) {
+    return this.write(
+      context,
+      ["PROCUREMENT"],
+      async (tx, actor, requestId) => {
+        const order = await this.order(tx, id);
+        if (
+          !["APPROVED", "ISSUED"].includes(order.state) ||
+          order.accepted.gte(order.quantity)
+        )
+          throw new ConflictException();
+        const promisedOn = input.promisedOn ? dateOnly(input.promisedOn) : null;
+        const trackingReference = input.trackingReference?.trim() || null;
+        if (
+          order.promisedOn?.getTime() === promisedOn?.getTime() &&
+          order.trackingReference === trackingReference
+        )
+          return publicOrder(order, actor);
+        const updated = await tx.purchaseOrder.update({
+          where: { id },
+          data: { promisedOn, trackingReference },
+        });
+        await this.record(
+          tx,
+          actor,
+          requestId,
+          "purchase.delivery_updated",
+          id,
+          {
+            previousPromisedOn:
+              order.promisedOn?.toISOString().slice(0, 10) ?? null,
+            promisedOn: promisedOn?.toISOString().slice(0, 10) ?? null,
+            trackingReference,
+          },
+        );
+        return publicOrder(updated, actor);
+      },
     );
   }
 

@@ -13,7 +13,14 @@ import {
 } from "@nestjs/common";
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import { CountService } from "./count.service";
-import { CountDecision, CountQuery, OpenCount, RecordObservation } from "./dto";
+import {
+  CountDecision,
+  CountQuery,
+  OpenCount,
+  RecordObservation,
+  ScheduleCount,
+  StartScheduledCount,
+} from "./dto";
 
 @Controller("counts")
 @UseGuards(SessionGuard)
@@ -24,6 +31,37 @@ export class CountController {
   @Header("Cache-Control", "no-store")
   list(@Query() query: CountQuery, @Req() request: AuthRequest) {
     return this.service.list(query.after, request);
+  }
+
+  @Get("schedules")
+  @Header("Cache-Control", "no-store")
+  schedules(@Query() query: CountQuery, @Req() request: AuthRequest) {
+    return this.service.schedules(query.after, request);
+  }
+
+  @Post("schedules")
+  @UseGuards(OriginGuard)
+  schedule(@Body() input: ScheduleCount, @Req() request: AuthRequest) {
+    return this.service.schedule(input, request);
+  }
+
+  @Post("schedules/:id/start")
+  @UseGuards(OriginGuard)
+  startScheduled(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: StartScheduledCount,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.startScheduled(id, input.dueOn, request);
+  }
+
+  @Delete("schedules/:id")
+  @UseGuards(OriginGuard)
+  cancelSchedule(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.cancelSchedule(id, request);
   }
 
   @Get(":id")

@@ -45,6 +45,7 @@ export const handoverView = {
   custodianName: true,
   issuedByName: true,
   issuedAt: true,
+  returnDueOn: true,
   issueCondition: true,
   issueLocationCode: true,
   response: true,

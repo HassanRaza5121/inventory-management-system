@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added return and clearance deadlines, supplier delivery tracking, scoped in-app reminders, and scheduled inventory counts.
+
 - Removed the sign-in flash when returning to the workspace. Added module search, purchasing and clearance queues, maintenance status filters and bookmarkable reports.
 
 - Added a Back to workspace link on every signed-in module page.

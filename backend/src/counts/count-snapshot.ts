@@ -34,11 +34,11 @@ export function snapshotHash(snapshot: CountSnapshot) {
   return tokenHash(JSON.stringify(snapshot));
 }
 
-export async function captureCountSnapshot(
+export async function countScope(
   tx: Prisma.TransactionClient,
   locationCode: string,
   categoryCode: string | null,
-): Promise<CountSnapshot> {
+): Promise<string[]> {
   const rows = await tx.$queryRaw<{ code: string }[]>`
     WITH RECURSIVE area AS (
       SELECT code FROM locations WHERE code = ${locationCode} AND active AND kind <> 'BUILDING'
@@ -63,7 +63,15 @@ export async function captureCountSnapshot(
   )
     throw new NotFoundException();
 
-  const locations = rows.map(({ code }) => code);
+  return rows.map(({ code }) => code);
+}
+
+export async function captureCountSnapshot(
+  tx: Prisma.TransactionClient,
+  locationCode: string,
+  categoryCode: string | null,
+): Promise<CountSnapshot> {
+  const locations = await countScope(tx, locationCode, categoryCode);
   const assets = (await tx.asset.findMany({
     where: {
       physicalLocationCode: { in: locations },

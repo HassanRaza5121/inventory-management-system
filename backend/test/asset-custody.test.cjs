@@ -633,6 +633,34 @@ describe("asset custody", () => {
       ).body.rows,
     ).toEqual([]);
     const record = (await start(hr).expect(201)).body;
+    await api("post", `/api/clearance/${record.id}/due`, otherHr)
+      .send({ dueOn: "2024-01-02" })
+      .expect(404);
+    await api("post", `/api/clearance/${record.id}/due`, hr)
+      .send({ dueOn: "2024-01-02" })
+      .expect(201);
+    expect(
+      (await api("get", "/api/reminders", hr).expect(200)).body.items,
+    ).toContainEqual(
+      expect.objectContaining({ id: record.id, kind: "clearance" }),
+    );
+    expect(
+      (await api("get", "/api/reminders", otherHr).expect(200)).body.items.some(
+        (row) => row.id === record.id,
+      ),
+    ).toBe(false);
+    await api("post", `/api/assets/handovers/${handover.id}/return-due`, hr)
+      .send({ dueOn: "2024-01-02" })
+      .expect(403);
+    await api("post", `/api/assets/handovers/${handover.id}/return-due`)
+      .send({ dueOn: "2024-01-02" })
+      .expect(201);
+    expect(
+      (await api("get", "/api/reminders").expect(200)).body.items,
+    ).toContainEqual(
+      expect.objectContaining({ id: handover.id, kind: "return" }),
+    );
+
     await start(hr).expect(409);
     await api("get", "/api/auth/session", exiting).expect(401);
     expect(
@@ -690,11 +718,16 @@ describe("asset custody", () => {
       await database.account.findUnique({ where: { id: exiting.id } }),
     ).toMatchObject({ enabled: false, employmentStatus: "LEFT" });
     expect((await list(it)).body.items).toEqual([]);
-    expect(
-      await database.auditEvent.count({
-        where: { entityId: record.id, entityType: "clearance-case" },
-      }),
-    ).toBe(3);
+    const clearanceEvents = await database.auditEvent.findMany({
+      where: { entityId: record.id, entityType: "clearance-case" },
+      select: { action: true },
+    });
+    expect(clearanceEvents.map(({ action }) => action).sort()).toEqual([
+      "clearance.access_cleared",
+      "clearance.closed",
+      "clearance.due_updated",
+      "clearance.started",
+    ]);
   });
   test("holds a faulty asset through vendor repair and permits only authorized release", async () => {
     const tech = await person("IT_HEAD", "REPAIRTECH");
@@ -1352,7 +1385,52 @@ describe("asset custody", () => {
           spotCheck: false,
         })
         .expect(201);
-    const count = (await open()).body;
+    const scheduleInput = {
+      requestKey: randomUUID(),
+      counterRef: counter.ref,
+      locationCode: place,
+      spotCheck: false,
+      dueOn: "2024-01-02",
+      intervalDays: 14,
+    };
+    const schedule = () =>
+      api("post", "/api/counts/schedules", coordinator)
+        .send(scheduleInput)
+        .expect(201);
+    const planned = (await schedule()).body;
+    expect((await schedule()).body.id).toBe(planned.id);
+    expect(
+      (await api("get", "/api/auth/session", counter).expect(200)).body
+        .blindCounting,
+    ).toBeUndefined();
+    expect(
+      (await api("get", "/api/reminders", counter).expect(200)).body.items,
+    ).toContainEqual(
+      expect.objectContaining({ id: planned.id, kind: "count" }),
+    );
+    const launch = (actor) =>
+      api("post", `/api/counts/schedules/${planned.id}/start`, actor).send({
+        dueOn: scheduleInput.dueOn,
+      });
+    await launch(counter).expect(403);
+    const [firstStart, retryStart] = await Promise.all([
+      launch(coordinator).expect(201),
+      launch(coordinator).expect(201),
+    ]);
+    expect(firstStart.body.id).toBe(retryStart.body.id);
+    expect(firstStart.body).toMatchObject({
+      scheduleId: planned.id,
+      scheduledFor: "2024-01-02T00:00:00.000Z",
+    });
+    const advanced = (
+      await api("get", "/api/counts/schedules", coordinator).expect(200)
+    ).body;
+    expect(
+      advanced.items
+        .find((item) => item.id === planned.id)
+        .nextDueOn.slice(0, 10) > advanced.today,
+    ).toBe(true);
+    const count = firstStart.body;
     const url = `/api/counts/${count.id}`;
     const own = (await api("get", url, counter).expect(200)).body;
     expect(own).toMatchObject({ state: "OPEN", observations: [] });
@@ -1369,6 +1447,7 @@ describe("asset custody", () => {
       .query({ code: found.tag })
       .expect(403);
     await api("get", "/api/pilot/reports", counter).expect(403);
+    await api("get", "/api/reminders", counter).expect(403);
     await api("post", "/api/labels/pdf", counter)
       .send({
         codes: [found.tag],

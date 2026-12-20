@@ -177,6 +177,7 @@ export function CustodyForm({
             locationCode,
             employeeRef: value(form, "employeeRef"),
             expectedVersion: asset.version,
+            returnDueOn: value(form, "returnDueOn") || undefined,
           });
       if (result.status === 409) {
         setMessage(
@@ -228,6 +229,12 @@ export function CustodyForm({
           source="location-options"
           initial={asset.physicalLocationCode}
         />
+        {!current && (
+          <label className="block text-sm">
+            Expected return date, optional
+            <input type="date" name="returnDueOn" className={inputClass} />
+          </label>
+        )}
       </div>
       {message && (
         <p role="alert" className="text-sm text-red-900">

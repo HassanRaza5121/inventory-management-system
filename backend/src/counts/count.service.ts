@@ -9,16 +9,29 @@ import {
 import { checkActor } from "../assets/asset-access";
 import { AuditService } from "../audit/audit.service";
 import { AccountView, AuthRequest, isBlindCounter } from "../auth/access";
+import { tokenHash } from "../auth/tokens";
 import { lockCatalog } from "../catalog/catalog-access";
+import {
+  addDays,
+  dateOnly,
+  daysUntil,
+  officeToday,
+} from "../deadlines/calendar";
 import { DatabaseService } from "../database/database.service";
 import { InventoryCount, Prisma } from "../generated/prisma/client";
 import { MaintenanceService } from "../maintenance/maintenance.service";
 import { StockLedgerService } from "../stock/stock-ledger.service";
 import { getScale } from "../stock/stock-rules";
-import { CountDecision, OpenCount, RecordObservation } from "./dto";
+import {
+  CountDecision,
+  OpenCount,
+  RecordObservation,
+  ScheduleCount,
+} from "./dto";
 import { countFindings, stockKey } from "./count-review";
 import {
   captureCountSnapshot,
+  countScope,
   CountSnapshot,
   snapshotHash,
 } from "./count-snapshot";
@@ -37,6 +50,8 @@ const cards = {
   reviewedAt: true,
   reviewNote: true,
   previousId: true,
+  scheduleId: true,
+  scheduledFor: true,
   counter: { select: { displayName: true, employeeRef: true } },
 } satisfies Prisma.InventoryCountSelect;
 
@@ -160,17 +175,190 @@ export class CountService {
     });
   }
 
-  private async create(
+  async schedules(after: string | undefined, request: AuthRequest) {
+    return this.db.$transaction(async (tx) => {
+      const actor = await checkActor(tx, request);
+      const canManage = reviewer(actor, request);
+      if (!canManage && !actor.roles.includes("STORE_ADMIN"))
+        throw new ForbiddenException();
+      const items = await tx.inventoryCountSchedule.findMany({
+        where: { active: true, counterId: canManage ? undefined : actor.id },
+        orderBy: [{ nextDueOn: "asc" }, { id: "asc" }],
+        take: 51,
+        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+        select: {
+          id: true,
+          counterId: true,
+          locationCode: true,
+          categoryCode: true,
+          spotCheck: true,
+          nextDueOn: true,
+          intervalDays: true,
+          active: true,
+          counter: { select: { displayName: true, employeeRef: true } },
+        },
+      });
+      return {
+        items: items.slice(0, 50),
+        nextCursor: items.length > 50 ? items[49].id : null,
+        today: officeToday().toISOString().slice(0, 10),
+        canManage,
+      };
+    });
+  }
+
+  schedule(input: ScheduleCount, request: AuthRequest) {
+    return this.mutate(request, async (tx, actor) => {
+      if (!reviewer(actor, request)) throw new ForbiddenException();
+      if (input.spotCheck && !input.categoryCode)
+        throw new BadRequestException();
+      const nextDueOn = dateOnly(input.dueOn);
+      const id = input.requestKey.toLowerCase();
+      const definitionHash = tokenHash(
+        JSON.stringify([
+          actor.id,
+          input.counterRef,
+          input.locationCode,
+          input.categoryCode ?? null,
+          input.spotCheck,
+          input.dueOn,
+          input.intervalDays ?? null,
+        ]),
+      );
+      const existing = await tx.inventoryCountSchedule.findUnique({
+        where: { id },
+      });
+      if (existing) {
+        const { definitionHash: previousHash, ...view } = existing;
+        if (previousHash !== definitionHash) throw new ConflictException();
+        return view;
+      }
+      const counter = await this.eligibleCounter(
+        tx,
+        input.counterRef,
+        actor.id,
+      );
+      // Check the scope now; defer the actual count snapshot until the occurrence starts.
+      await countScope(tx, input.locationCode, input.categoryCode ?? null);
+      const row = await tx.inventoryCountSchedule.create({
+        omit: { definitionHash: true },
+        data: {
+          id,
+          definitionHash,
+          counterId: counter.id,
+          locationCode: input.locationCode,
+          categoryCode: input.categoryCode,
+          spotCheck: input.spotCheck,
+          nextDueOn,
+          intervalDays: input.intervalDays,
+        },
+      });
+      await this.scheduleAudit(tx, request, actor.id, row.id, "created", {
+        dueOn: input.dueOn,
+        intervalDays: input.intervalDays ?? null,
+        locationCode: input.locationCode,
+      });
+      return row;
+    });
+  }
+
+  startScheduled(id: string, dueOn: string, request: AuthRequest) {
+    return this.mutate(request, async (tx, actor) => {
+      if (!reviewer(actor, request)) throw new ForbiddenException();
+      const row = await this.lockSchedule(tx, id);
+      const scheduledFor = dateOnly(dueOn);
+      const previous = await tx.inventoryCount.findUnique({
+        where: { scheduleId_scheduledFor: { scheduleId: id, scheduledFor } },
+        select: cards,
+      });
+      if (previous) return previous;
+      const today = officeToday();
+      if (
+        !row.active ||
+        row.nextDueOn.getTime() !== scheduledFor.getTime() ||
+        scheduledFor > today
+      )
+        throw new ConflictException();
+      if (!row.counter.employeeRef) throw new ConflictException();
+      const count = await this.create(
+        tx,
+        {
+          counterRef: row.counter.employeeRef,
+          locationCode: row.locationCode,
+          categoryCode: row.categoryCode ?? undefined,
+          spotCheck: row.spotCheck,
+        },
+        actor,
+        request,
+        undefined,
+        { scheduleId: id, scheduledFor },
+      );
+      const interval = row.intervalDays;
+      await tx.inventoryCountSchedule.update({
+        where: { id },
+        data: interval
+          ? {
+              nextDueOn: addDays(
+                scheduledFor,
+                interval *
+                  (Math.floor(daysUntil(today, scheduledFor) / interval) + 1),
+              ),
+            }
+          : { active: false },
+      });
+      await this.scheduleAudit(tx, request, actor.id, id, "started", {
+        countId: count.id,
+        dueOn,
+      });
+      return count;
+    });
+  }
+
+  cancelSchedule(id: string, request: AuthRequest) {
+    return this.mutate(request, async (tx, actor) => {
+      if (!reviewer(actor, request)) throw new ForbiddenException();
+      const schedule = await this.lockSchedule(tx, id);
+      if (!schedule.active) return;
+      await tx.inventoryCountSchedule.update({
+        where: { id },
+        data: { active: false },
+      });
+      await this.scheduleAudit(tx, request, actor.id, id, "cancelled");
+    });
+  }
+
+  private async scheduleAudit(
     tx: Tx,
-    input: OpenCount,
-    actor: AccountView,
     request: AuthRequest,
-    previousId?: string,
+    actorId: string,
+    id: string,
+    action: string,
+    details?: Prisma.InputJsonObject,
   ) {
-    if (input.spotCheck && !input.categoryCode) throw new BadRequestException();
+    await this.audit.append(tx, {
+      actorId,
+      action: "count_schedule." + action,
+      entityType: "inventory-count-schedule",
+      entityId: id,
+      requestId: request.requestId ?? randomUUID(),
+      details,
+    });
+  }
+
+  private async lockSchedule(tx: Tx, id: string) {
+    await tx.$queryRaw`SELECT id FROM "inventory_count_schedules" WHERE id = ${id}::uuid FOR UPDATE`;
+    const row = await tx.inventoryCountSchedule.findUnique({
+      where: { id },
+      include: { counter: { select: { employeeRef: true } } },
+    });
+    if (!row) throw new NotFoundException();
+    return row;
+  }
+
+  private async eligibleCounter(tx: Tx, counterRef: string, actorId: string) {
     const counter = await tx.account.findFirst({
       where: {
-        employeeRef: input.counterRef,
+        employeeRef: counterRef,
         enabled: true,
         employmentStatus: "ACTIVE",
         roles: { has: "STORE_ADMIN" },
@@ -179,8 +367,21 @@ export class CountService {
       select: { id: true, roles: true },
     });
     if (!counter) throw new NotFoundException();
-    if (counter.id === actor.id || counter.roles.includes("SUPER_ADMIN"))
+    if (counter.id === actorId || counter.roles.includes("SUPER_ADMIN"))
       throw new ForbiddenException();
+    return counter;
+  }
+
+  private async create(
+    tx: Tx,
+    input: OpenCount,
+    actor: AccountView,
+    request: AuthRequest,
+    previousId?: string,
+    occurrence?: { scheduleId: string; scheduledFor: Date },
+  ) {
+    if (input.spotCheck && !input.categoryCode) throw new BadRequestException();
+    const counter = await this.eligibleCounter(tx, input.counterRef, actor.id);
     if (
       await tx.inventoryCount.findFirst({
         where: { counterId: counter.id, state: "OPEN" },
@@ -204,6 +405,7 @@ export class CountService {
         snapshot: snapshot as unknown as Prisma.InputJsonValue,
         fingerprint: snapshotHash(snapshot),
         previousId,
+        ...occurrence,
       },
       select: cards,
     });

@@ -32,7 +32,9 @@ export default async function PurchasingPage({
       </h1>
       <PurchasingWorkspace
         defaults={defaults}
-        receiving={queue === "receiving"}
+        initialOrderView={
+          queue === "receiving" || queue === "overdue" ? queue : ""
+        }
       />
     </main>
   );

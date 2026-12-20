@@ -8,6 +8,7 @@ import {
 import { AuditService } from "../audit/audit.service";
 import type { AccountView, AuthRequest } from "../auth/access";
 import { tokenHash } from "../auth/tokens";
+import { dateOnly, DueDateInput } from "../deadlines/calendar";
 import { DatabaseService } from "../database/database.service";
 import {
   AssetCondition,
@@ -23,6 +24,7 @@ import {
   eligibleEmployee,
   handoverView,
   ownHandover,
+  openCustody,
 } from "./asset-read.service";
 import {
   IssueAsset,
@@ -291,6 +293,7 @@ export class AssetCustodyService {
         issuedByName: actor.displayName,
         issueCondition: asset.condition,
         issueLocationCode: input.locationCode,
+        returnDueOn: input.returnDueOn ? dateOnly(input.returnDueOn) : null,
       },
       select: handoverView,
     });
@@ -311,6 +314,7 @@ export class AssetCustodyService {
       details: {
         assignmentId: assignment.id,
         location: input.locationCode,
+        returnDueOn: input.returnDueOn ?? null,
       },
     });
     return assignment;
@@ -379,6 +383,7 @@ export class AssetCustodyService {
           delegateRef: input.delegateRef,
           custodianName: recipient,
           issuedAt: at,
+          returnDueOn: current.returnDueOn,
           issuedById: actor.id,
           issuedByName: actor.displayName,
           issueCondition: current.asset.condition,
@@ -442,6 +447,51 @@ export class AssetCustodyService {
         select: { name: true },
       })
     ).name;
+  }
+
+  async setReturnDue(
+    assignmentId: string,
+    input: DueDateInput,
+    request: AuthRequest,
+  ) {
+    requireStore(request.sessionAccount);
+    if (input.dueOn === undefined) throw new BadRequestException();
+    const returnDueOn = input.dueOn ? dateOnly(input.dueOn) : null;
+    return this.database.$transaction(async (tx) => {
+      await protectReferences(tx);
+      const actor = requireStore(await checkActor(tx, request));
+      const assignment = await tx.assetAssignment.findUnique({
+        where: { id: assignmentId },
+        select: { assetId: true },
+      });
+      if (!assignment) throw new NotFoundException();
+      await lockAsset(tx, assignment.assetId);
+      const current = await tx.assetAssignment.findFirst({
+        where: { id: assignmentId, ...openCustody },
+        select: handoverView,
+      });
+      if (!current) throw new ConflictException();
+      if (current.returnDueOn?.getTime() === returnDueOn?.getTime())
+        return current;
+      const updated = await tx.assetAssignment.update({
+        where: { id: assignmentId },
+        data: { returnDueOn },
+        select: handoverView,
+      });
+      await this.audit.append(tx, {
+        action: "asset.return_due_updated",
+        actorId: actor.id,
+        entityType: "asset",
+        entityId: assignment.assetId,
+        requestId: request.requestId ?? randomUUID(),
+        details: {
+          assignmentId,
+          previous: current.returnDueOn?.toISOString().slice(0, 10) ?? null,
+          dueOn: input.dueOn ?? null,
+        },
+      });
+      return updated;
+    });
   }
 
   async respond(
