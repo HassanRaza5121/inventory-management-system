@@ -14,7 +14,7 @@ import {
 import { AppRole, EmploymentStatus } from "../generated/prisma/client";
 import { directoryIdPattern, emergencyLoginPattern } from "./settings";
 
-export class EmergencyLogin {
+export class PasswordLogin {
   @IsString()
   @Matches(emergencyLoginPattern)
   login!: string;

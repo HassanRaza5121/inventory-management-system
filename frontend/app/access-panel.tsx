@@ -4,30 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-const roles = [
-  "EMPLOYEE",
-  "HR",
-  "IT_HEAD",
-  "STORE_ADMIN",
-  "DEPARTMENT_HEAD",
-  "PROCUREMENT",
-  "EXECUTIVE",
-  "SUPER_ADMIN",
-] as const;
-type Role = (typeof roles)[number];
+import {
+  availableWorkspaces,
+  workspaceHome,
+  roles,
+  type Account,
+  type Role,
+} from "./workspace-access";
+import { SignInScreen, type DemoCredential } from "./sign-in-screen";
+export type { Account } from "./workspace-access";
 
-export interface Account {
-  blindCounting?: boolean;
-  id: string;
-  displayName: string;
-  employeeRef: string | null;
-  enabled: boolean;
-  employmentStatus: "ACTIVE" | "LEAVING" | "LEFT";
-  roles: Role[];
-}
 interface Methods {
   entra: boolean;
   emergency: boolean;
+  demo?: DemoCredential[];
 }
 interface AccountPage {
   items: Account[];
@@ -332,7 +322,14 @@ export function AdminPanel({
   );
 }
 
-export function AccessPanel() {
+const accessMessages: Record<string, string> = {
+  restricted: "Your account does not have access to that workspace.",
+  signin: "Sign in to open that workspace.",
+  unavailable: "The workspace is temporarily unavailable. Try again shortly.",
+  signedout: "Signed out of Office Inventory.",
+};
+
+export function AccessPanel({ ready }: { ready: boolean }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [methods, setMethods] = useState<Methods>();
   const [loaded, setLoaded] = useState(false);
@@ -354,18 +351,31 @@ export function AccessPanel() {
         if (!available.ok || (!identity.ok && identity.status !== 401))
           throw new Error();
         setMethods((await available.json()) as Methods);
-        if (identity.ok) setAccount((await identity.json()) as Account);
-        if (
-          new URLSearchParams(window.location.search).get("signin") === "failed"
-        )
+        if (identity.ok) {
+          const signedIn = (await identity.json()) as Account;
+          const destination = workspaceHome(signedIn).path;
+          if (window.location.pathname !== destination) {
+            window.location.replace(destination + window.location.search);
+            return;
+          }
+          setAccount(signedIn);
+        }
+        const query = new URLSearchParams(window.location.search);
+        if (query.get("signin") === "failed") {
           setMessage(
             "Microsoft sign-in could not be completed. Try again or contact IT.",
           );
+        } else {
+          const access = query.get("access");
+          if (access && Object.hasOwn(accessMessages, access))
+            setMessage(accessMessages[access]);
+        }
       } catch {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setMessage(
             "Sign-in is temporarily unavailable. Refresh to try again.",
           );
+        }
       } finally {
         if (!controller.signal.aborted) setLoaded(true);
       }
@@ -374,26 +384,23 @@ export function AccessPanel() {
     return () => controller.abort();
   }, []);
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const input = Object.fromEntries(new FormData(form));
-    form.reset();
+  async function signIn(method: "demo" | "emergency", input: object) {
     setBusy(true);
     setMessage("");
     try {
-      const response = await request("/api/auth/emergency", "POST", input);
+      const response = await request("/api/auth/" + method, "POST", input);
       if (response.status === 429) {
         setMessage("Too many attempts. Wait one minute and try again.");
-      } else if (!response.ok) {
-        setMessage("Sign-in failed. Check your emergency account details.");
-      } else {
-        const identity = await fetch("/api/auth/session", {
-          cache: "no-store",
-        });
-        if (!identity.ok) throw new Error();
-        setAccount((await identity.json()) as Account);
+        return;
       }
+      if (!response.ok) {
+        setMessage("Sign-in failed. Check your username and password.");
+        return;
+      }
+      const identity = await fetch("/api/auth/session", { cache: "no-store" });
+      if (!identity.ok) throw new Error();
+      const signedIn = (await identity.json()) as Account;
+      window.location.replace(workspaceHome(signedIn).path);
     } catch {
       setMessage("Could not sign in. Try again.");
     } finally {
@@ -407,8 +414,7 @@ export function AccessPanel() {
     try {
       const response = await request("/api/auth/logout", "POST");
       if (!response.ok) throw new Error();
-      setAccount(null);
-      setMessage("Signed out of Office Inventory.");
+      window.location.replace("/?access=signedout");
     } catch {
       setMessage("Could not sign out. Try again.");
     } finally {
@@ -416,269 +422,97 @@ export function AccessPanel() {
     }
   }
 
+  if (!account) {
+    return (
+      <SignInScreen
+        ready={ready}
+        loaded={loaded}
+        methods={methods}
+        busy={busy}
+        message={message}
+        onSignIn={signIn}
+      />
+    );
+  }
+
+  const workspaces = availableWorkspaces(account);
+  const sections = [
+    { key: "people", title: "People and access" },
+    { key: "inventory", title: "Inventory and requests" },
+    { key: "oversight", title: "Reports and oversight" },
+  ];
+  const workspaceName = workspaceHome(account).title;
+
   return (
-    <section
-      aria-labelledby="access-heading"
-      className="mt-8 max-w-xl rounded-xl border border-stone-200 bg-white p-6"
-    >
-      <h2 id="access-heading" className="font-semibold">
-        {account ? "Your account" : "Sign in"}
-      </h2>
+    <div className="mx-auto max-w-6xl px-5 pb-12 pt-8 sm:px-8">
+      <section className="rounded-2xl bg-[#12362b] px-6 py-7 text-white sm:flex sm:items-start sm:justify-between sm:px-9">
+        <div>
+          <p className="text-sm font-medium text-emerald-100">
+            {workspaceName}
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Welcome, {account.displayName}
+          </h1>
+          <h2 className="sr-only">Your account</h2>
+          <p className="mt-3 text-sm text-emerald-50">
+            {account.roles.map((role) => role.replaceAll("_", " ")).join(" · ")}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="mt-5 rounded-lg border border-emerald-200/45 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50 sm:mt-0"
+          disabled={busy}
+          onClick={() => void signOut()}
+        >
+          Sign out
+        </button>
+      </section>
       {message && (
-        <p role="status" className="mt-2 text-sm">
+        <p role="status" className="mt-4 text-sm text-stone-800">
           {message}
         </p>
       )}
-      {!loaded && (
-        <p className="mt-2 text-sm text-stone-700">Checking sign-in options…</p>
+      {account.blindCounting && (
+        <p className="mt-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-950">
+          Other inventory views are paused until this blind count is submitted
+          or cancelled.
+        </p>
       )}
-      {account ? (
-        <>
-          <p className="mt-2 break-words">{account.displayName}</p>
-          <p className="text-sm text-stone-700">
-            {account.roles.map((role) => role.replaceAll("_", " ")).join(", ")}
-          </p>
-          <button
-            type="button"
-            className={`mt-4 ${button}`}
-            disabled={busy}
-            onClick={() => void signOut()}
-          >
-            Sign out
-          </button>
-          {account.roles.some((role) =>
-            ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-          ) && (
-            <Link
-              href="/counts"
-              className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-            >
-              {account.blindCounting
-                ? "Continue blind count"
-                : "Inventory counts"}
-            </Link>
-          )}
-          {account.blindCounting ? (
-            <p className="mt-2 text-sm">
-              Other inventory views are paused until this blind count is
-              submitted or cancelled.
-            </p>
-          ) : (
-            <>
-              {account.roles.some((role) =>
-                [
-                  "SUPER_ADMIN",
-                  "IT_HEAD",
-                  "STORE_ADMIN",
-                  "EXECUTIVE",
-                  "PROCUREMENT",
-                ].includes(role),
-              ) && (
-                <Link
-                  href="/catalog"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
+      {sections.map(({ key, title }) => {
+        const entries = workspaces.filter(
+          (workspace) => workspace.group === key,
+        );
+        if (!entries.length) return null;
+        return (
+          <section key={key} className="mt-8">
+            <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {entries.map(({ path, label, title, description }) => (
+                <li
+                  key={path}
+                  className="rounded-xl border border-stone-200 bg-white p-4"
                 >
-                  Open inventory catalog
-                </Link>
-              )}
-              {(account.employeeRef ||
-                account.roles.some((role) =>
-                  ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-                )) && (
-                <Link
-                  href="/assets"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Assets and handovers
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-              ) && (
-                <Link
-                  href="/stock"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Stock ledger
-                </Link>
-              )}
-              {(account.employeeRef ||
-                account.roles.some((role) =>
-                  [
-                    "IT_HEAD",
-                    "STORE_ADMIN",
-                    "PROCUREMENT",
-                    "EXECUTIVE",
-                  ].includes(role),
-                )) && (
-                <Link
-                  href="/purchasing"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Requests and purchasing
-                </Link>
-              )}
-              {(account.employeeRef ||
-                account.roles.includes("IT_HEAD") ||
-                account.roles.includes("EXECUTIVE")) && (
-                <Link
-                  href="/maintenance"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Asset maintenance
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["HR", "IT_HEAD", "SUPER_ADMIN"].includes(role),
-              ) && (
-                <Link
-                  href="/clearance"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Employee clearance
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["IT_HEAD", "STORE_ADMIN", "EXECUTIVE"].includes(role),
-              ) && (
-                <Link
-                  href="/pilot"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Opening inventory and reconciliation
-                </Link>
-              )}
-              {account.roles.includes("SUPER_ADMIN") && (
-                <Link
-                  href="/sourcing"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Quotation policy
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["SUPER_ADMIN", "IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(
-                  role,
-                ),
-              ) && (
-                <Link
-                  href="/finance"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Procurement budgets
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["IT_HEAD", "EXECUTIVE", "SUPER_ADMIN"].includes(role),
-              ) && (
-                <Link
-                  href="/licenses"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Software licenses
-                </Link>
-              )}
-              {(account.employeeRef ||
-                account.roles.some((role) =>
-                  ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE"].includes(role),
-                )) && (
-                <Link
-                  href="/labels"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Scan inventory labels
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                [
-                  "STORE_ADMIN",
-                  "IT_HEAD",
-                  "EXECUTIVE",
-                  "PROCUREMENT",
-                  "HR",
-                  "SUPER_ADMIN",
-                ].includes(role),
-              ) && (
-                <Link
-                  href="/reports"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Inventory reports
-                </Link>
-              )}
-              {account.roles.includes("SUPER_ADMIN") && (
-                <Link
-                  href="/admin"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Administration
-                </Link>
-              )}
-              {account.roles.some((role) =>
-                ["SUPER_ADMIN", "EXECUTIVE"].includes(role),
-              ) && (
-                <Link
-                  href="/audit"
-                  className="ml-4 inline-block text-sm font-semibold underline underline-offset-4"
-                >
-                  Audit review
-                </Link>
-              )}
-            </>
-          )}
-        </>
-      ) : (
-        methods && (
-          <>
-            {!methods.entra && !methods.emergency && (
-              <p className="mt-2 text-sm">
-                Sign-in is awaiting configuration by IT.
-              </p>
-            )}
-            {methods.entra && (
-              <a
-                className={`mt-4 inline-block ${button}`}
-                href="/api/auth/entra"
-              >
-                Sign in with Microsoft
-              </a>
-            )}
-            {methods.emergency && (
-              <details className="mt-4">
-                <summary className="cursor-pointer text-sm font-medium">
-                  Emergency access
-                </summary>
-                <form onSubmit={signIn} className="mt-3 space-y-3">
-                  <label className="block text-sm">
-                    Account
-                    <input
-                      className={field}
-                      name="login"
-                      autoComplete="username"
-                      required
-                      maxLength={64}
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    Password
-                    <input
-                      className={field}
-                      type="password"
-                      name="password"
-                      autoComplete="current-password"
-                      required
-                      maxLength={256}
-                    />
-                  </label>
-                  <button className={button} disabled={busy}>
-                    Sign in to emergency account
-                  </button>
-                </form>
-              </details>
-            )}
-          </>
-        )
-      )}
-    </section>
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-900"
+                      aria-hidden="true"
+                    >
+                      {label}
+                    </span>
+                    <Link
+                      href={path}
+                      className="font-semibold text-emerald-950 underline-offset-4 hover:underline"
+                    >
+                      {account.blindCounting ? "Continue blind count" : title}
+                    </Link>
+                  </div>
+                  <p className="mt-2 text-sm text-stone-600">{description}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }

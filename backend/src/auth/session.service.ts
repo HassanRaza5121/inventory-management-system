@@ -16,7 +16,7 @@ export class SessionService {
   async issue(
     accountId: string,
     requestId: string,
-    method: "entra" | "emergency",
+    method: "entra" | "emergency" | "demo",
     oldToken?: string,
   ): Promise<string> {
     const token = newToken();
@@ -84,7 +84,7 @@ export class SessionService {
   }
 
   async recordRejection(
-    method: "entra" | "emergency",
+    method: "entra" | "emergency" | "demo",
     requestId: string,
   ): Promise<void> {
     await this.database.$transaction((tx) =>

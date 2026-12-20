@@ -127,3 +127,10 @@
 
 - Installed dependencies and generated Prisma in a fresh clone. Verified ESLint, TypeScript, both builds, 59 tests, migration replay and drift, formatting, secret lint and the high-severity dependency gate against the release candidate on disposable PostgreSQL 17.
 - Added the [handover](HANDOVER.md), two synthetic demo journeys, the [architecture and access guide](ARCHITECTURE.md), and the release decision. The candidate is ready for synthetic evaluation. Live rollout awaits documented company acceptance.
+
+## Role-based demonstration workspace
+
+- Redesigned the front page and added a sign-in chooser and dedicated landing routes that show each account's available modules. Direct web routes check the signed-in user's scope before opening.
+- Added a private preview launcher for separate Administrator, Employee and HR demo accounts backed by the existing role and session checks. The regular API does not advertise or accept demo credentials.
+
+- Verified 61 tests, migration replay on disposable PostgreSQL, API and web builds, and direct API permissions for the three demo accounts.

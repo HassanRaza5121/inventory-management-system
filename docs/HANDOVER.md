@@ -19,6 +19,8 @@ At rollout, configure company DNS to point the approved hostname at the HTTPS pr
 
 ## Demonstrate two journeys
 
+Use the [demo sign-in guide](DEMO_SIGN_IN.md) to switch between the Administrator, Employee and HR workspaces.
+
 Use synthetic inventory and separate test actors for every independent approval.
 
 1. **Tagged laptop.** An employee submits a request. Purchasing captures the supplier and prepares the purchase order. An independent approver accepts it. Stores receives the laptop and records its permanent tag. IT issues it, and the employee acknowledges it. Confirm the API denies an unrelated employee’s attempt to open the handover. The holder reports a fault, IT records repair, and the physical return clears the obligation before HR completes clearance. Review the tag's custody and repair history.
