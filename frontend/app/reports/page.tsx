@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { WorkspaceBackLink } from "../workspace-back-link";
 import { ReportWorkspace } from "./workspace";
 
@@ -22,7 +23,9 @@ export default function ReportsPage() {
         <h1 className="text-3xl font-semibold tracking-tight">
           Inventory reports
         </h1>
-        <ReportWorkspace />
+        <Suspense fallback={<p role="status">Loading reporting access…</p>}>
+          <ReportWorkspace />
+        </Suspense>
       </main>
     </>
   );

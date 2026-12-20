@@ -28,10 +28,11 @@ interface Clearance {
     { asset: { tag: string; item: { name: string } } }[] | null;
 }
 
-export function ClearanceWorkspace() {
+export function ClearanceWorkspace({ initialView }: { initialView: string }) {
   const [roles, setRoles] = useState<string[]>();
   const [state, setState] = useState<Page<Clearance>>();
   const [cursor, setCursor] = useState<string>();
+  const [view, setView] = useState(initialView);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -68,8 +69,10 @@ export function ClearanceWorkspace() {
   useEffect(() => {
     if (!hr && !it) return;
     const controller = new AbortController();
-    const params = cursor ? `?after=${encodeURIComponent(cursor)}` : "";
-    void fetch(`/api/clearance${params}`, {
+    const params = new URLSearchParams();
+    if (cursor) params.set("after", cursor);
+    if (view) params.set("view", view);
+    void fetch(`/api/clearance?${params}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -88,7 +91,7 @@ export function ClearanceWorkspace() {
         }
       });
     return () => controller.abort();
-  }, [cursor, hr, it, revision]);
+  }, [cursor, hr, it, revision, view]);
 
   async function save(
     path: string,
@@ -233,6 +236,24 @@ export function ClearanceWorkspace() {
       {(hr || it) && (
         <section className={`${panelClass} space-y-3`}>
           <h2 className="text-lg font-semibold">Clearance cases</h2>
+          <label className="block w-fit text-sm font-medium">
+            Clearance queue
+            <select
+              className={inputClass}
+              value={view}
+              onChange={(event) => {
+                setView(event.target.value);
+                setCursor(undefined);
+                setState(undefined);
+                setListError("");
+              }}
+            >
+              <option value="">All cases</option>
+              <option value="open">Open cases</option>
+              <option value="it-pending">Waiting for IT access removal</option>
+              {hr && <option value="closed">Cleared cases</option>}
+            </select>
+          </label>
           {listError && (
             <p role="alert" className="text-sm text-red-900">
               {listError}
@@ -244,7 +265,7 @@ export function ClearanceWorkspace() {
             </p>
           )}
           {state?.items.length === 0 && (
-            <p className="text-sm">No clearance cases in your scope.</p>
+            <p className="text-sm">No clearance cases in this queue.</p>
           )}
           <ul className="space-y-3">
             {state?.items.map((record) => {

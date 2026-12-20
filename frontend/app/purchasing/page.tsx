@@ -9,9 +9,9 @@ export const metadata: Metadata = {
 export default async function PurchasingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string; location?: string }>;
+  searchParams: Promise<{ item?: string; location?: string; queue?: string }>;
 }) {
-  const { item, location } = await searchParams;
+  const { item, location, queue } = await searchParams;
   const code = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
   const defaults =
     typeof item === "string" &&
@@ -30,7 +30,10 @@ export default async function PurchasingPage({
       <h1 className="text-3xl font-semibold tracking-tight">
         Requests and purchasing
       </h1>
-      <PurchasingWorkspace defaults={defaults} />
+      <PurchasingWorkspace
+        defaults={defaults}
+        receiving={queue === "receiving"}
+      />
     </main>
   );
 }

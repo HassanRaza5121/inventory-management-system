@@ -32,6 +32,7 @@ import {
 import {
   CorrectionInput,
   FulfillmentInput,
+  OrderQuery,
   PurchaseDecision,
   PurchaseQuery,
   ReceiptInput,
@@ -170,11 +171,19 @@ export class PurchasingService {
     return page(rows, (row) => row.id);
   }
 
-  async orders(query: PurchaseQuery, context: AuthRequest) {
+  async orders(query: OrderQuery, context: AuthRequest) {
     const actor = context.sessionAccount;
     if (!actor) throw new UnauthorizedException();
     if (!has(actor, readers)) throw new ForbiddenException();
+    const where: Prisma.PurchaseOrderWhereInput =
+      query.view === "receiving"
+        ? {
+            state: "ISSUED",
+            quantity: { gt: this.db.purchaseOrder.fields.accepted },
+          }
+        : { state: query.view };
     const rows = await this.db.purchaseOrder.findMany({
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 51,
       ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),

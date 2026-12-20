@@ -96,13 +96,16 @@ export function MaintenanceWorkspace({
   assetId,
   tag,
   reportOwn,
+  initialStatus,
 }: {
   reportOwn: boolean;
+  initialStatus: string;
   assetId?: string;
   tag?: string;
 }) {
   const [roles, setRoles] = useState<string[]>();
   const [cursor, setCursor] = useState<string>();
+  const [status, setStatus] = useState(initialStatus);
   const [page, setPage] = useState<Page<Incident>>();
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -133,8 +136,10 @@ export function MaintenanceWorkspace({
   useEffect(() => {
     if (!roles) return;
     const controller = new AbortController();
-    const query = cursor ? `?after=${encodeURIComponent(cursor)}` : "";
-    void fetch(`/api/maintenance${query}`, {
+    const query = new URLSearchParams();
+    if (cursor) query.set("after", cursor);
+    if (status) query.set("state", status);
+    void fetch(`/api/maintenance?${query}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -151,7 +156,7 @@ export function MaintenanceWorkspace({
           setListFailure("Maintenance records could not be loaded.");
       });
     return () => controller.abort();
-  }, [roles, cursor, revision]);
+  }, [roles, cursor, revision, status]);
 
   async function run(action: () => Promise<Response>, success: string) {
     setBusy(true);
@@ -272,6 +277,26 @@ export function MaintenanceWorkspace({
       )}
       <section className={`${panelClass} space-y-3`}>
         <h2 className="text-lg font-semibold">Maintenance records</h2>
+        <label className="block w-fit text-sm font-medium">
+          Incident status
+          <select
+            className={inputClass}
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setCursor(undefined);
+              setPage(undefined);
+              setListFailure("");
+            }}
+          >
+            <option value="">All statuses</option>
+            {Object.entries(statuses).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
         {listFailure && (
           <p role="alert" className="text-sm text-red-900">
             {listFailure}
@@ -283,7 +308,7 @@ export function MaintenanceWorkspace({
           </p>
         )}
         {page?.items.length === 0 && (
-          <p className="text-sm">No maintenance records in your scope.</p>
+          <p className="text-sm">No maintenance records match this status.</p>
         )}
         <ul className="space-y-3">
           {page?.items.map((incident) => (

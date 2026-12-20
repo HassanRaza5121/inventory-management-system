@@ -6,7 +6,12 @@ export const metadata: Metadata = {
   title: "Employee clearance | Office Inventory",
 };
 
-export default function ClearancePage() {
+export default async function ClearancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ queue?: string }>;
+}) {
+  const { queue } = await searchParams;
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
@@ -22,7 +27,7 @@ export default function ClearancePage() {
         <h1 className="mb-6 text-3xl font-semibold tracking-tight">
           Employee clearance
         </h1>
-        <ClearanceWorkspace />
+        <ClearanceWorkspace initialView={queue === "open" ? "open" : ""} />
       </main>
     </>
   );

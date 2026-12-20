@@ -32,3 +32,5 @@ Routes under `/api/purchasing` cover requests, availability, fulfillment, order 
 Follow the [supplier sourcing guide](SOURCING.md) for new requests. The basic purchase proposal remains available on supply requests created before quotation requirements were introduced.
 
 The [procurement finance guide](PROCUREMENT_FINANCE.md) explains budget allocation, foreign-currency pricing, approval tiers and supplier credits.
+
+In **Orders**, use **Order queue** to find orders awaiting approval, ready to issue, or with outstanding deliveries. Outstanding deliveries includes issued orders with quantities still due.

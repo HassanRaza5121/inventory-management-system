@@ -127,3 +127,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Role-based demo evidence
 
 - **SEC-01 and AUTH-02** — Follow the [demo sign-in guide](DEMO_SIGN_IN.md) to verify three distinct sessions, scoped navigation, forbidden deep links and sign-out. The normal API's test suite verifies that demo access is disabled.
+
+## Operational queue evidence
+
+- **SEC-01 and AUTH-02** — The workspace renders only after server-side session resolution. Returning from a module keeps the user signed in and shows the authorized role workspace.
+- **PUR-01 and HR-01** — Order and clearance queues filter before pagination. Existing role and department access still applies, and an outstanding delivery stays visible until the issued quantity has been accepted.

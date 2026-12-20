@@ -14,3 +14,5 @@
 3. A different executive account approves or rejects the proposal in **Asset maintenance**. An approved loss sets the asset to **Lost**. Approved retirement or write-off sets it to **Retired**. The decision discharges any open custody and keeps the handover and incident history. A rejection returns the case to its prior investigation or unrepairable state.
 
 This pilot records the disposition and evidence reference. Confirm the company’s evidence register, financial posting process, approval authority and photo retention before a live rollout.
+
+Use **Incident status** in Maintenance records to work through a stage such as Under repair. The filter applies before pagination and preserves the existing access scope.

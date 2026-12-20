@@ -15,6 +15,7 @@ import {
   CorrectionInput,
   FulfillmentInput,
   ItemSearch,
+  OrderQuery,
   PurchaseDecision,
   PurchaseQuery,
   ReceiptInput,
@@ -80,7 +81,7 @@ export class PurchasingController {
 
   @Get("orders")
   @Header("Cache-Control", "no-store")
-  orders(@Query() query: PurchaseQuery, @Req() context: AuthRequest) {
+  orders(@Query() query: OrderQuery, @Req() context: AuthRequest) {
     return this.service.orders(query, context);
   }
 
