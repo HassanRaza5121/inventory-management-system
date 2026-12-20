@@ -322,54 +322,32 @@ export function AdminPanel({
   );
 }
 
-const accessMessages: Record<string, string> = {
-  restricted: "Your account does not have access to that workspace.",
-  signin: "Sign in to open that workspace.",
-  unavailable: "The workspace is temporarily unavailable. Try again shortly.",
-  signedout: "Signed out of Office Inventory.",
-};
-
-export function AccessPanel({ ready }: { ready: boolean }) {
-  const [account, setAccount] = useState<Account | null>(null);
+export function AccessPanel({
+  ready,
+  account,
+  initialMessage,
+}: {
+  ready: boolean;
+  account?: Account;
+  initialMessage: string;
+}) {
   const [methods, setMethods] = useState<Methods>();
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [message, setMessage] = useState(initialMessage);
 
   useEffect(() => {
+    if (account) return;
     const controller = new AbortController();
     async function load() {
       try {
-        const options = {
-          cache: "no-store" as const,
+        const response = await fetch("/api/auth/methods", {
+          cache: "no-store",
           signal: controller.signal,
-        };
-        const [identity, available] = await Promise.all([
-          fetch("/api/auth/session", options),
-          fetch("/api/auth/methods", options),
-        ]);
-        if (!available.ok || (!identity.ok && identity.status !== 401))
-          throw new Error();
-        setMethods((await available.json()) as Methods);
-        if (identity.ok) {
-          const signedIn = (await identity.json()) as Account;
-          const destination = workspaceHome(signedIn).path;
-          if (window.location.pathname !== destination) {
-            window.location.replace(destination + window.location.search);
-            return;
-          }
-          setAccount(signedIn);
-        }
-        const query = new URLSearchParams(window.location.search);
-        if (query.get("signin") === "failed") {
-          setMessage(
-            "Microsoft sign-in could not be completed. Try again or contact IT.",
-          );
-        } else {
-          const access = query.get("access");
-          if (access && Object.hasOwn(accessMessages, access))
-            setMessage(accessMessages[access]);
-        }
+        });
+        if (!response.ok) throw new Error();
+        setMethods((await response.json()) as Methods);
       } catch {
         if (!controller.signal.aborted) {
           setMessage(
@@ -382,7 +360,7 @@ export function AccessPanel({ ready }: { ready: boolean }) {
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [account]);
 
   async function signIn(method: "demo" | "emergency", input: object) {
     setBusy(true);
@@ -442,6 +420,34 @@ export function AccessPanel({ ready }: { ready: boolean }) {
     { key: "oversight", title: "Reports and oversight" },
   ];
   const workspaceName = workspaceHome(account).title;
+  const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matching = workspaces.filter(({ title, description }) =>
+    words.every((word) =>
+      `${title} ${description}`.toLowerCase().includes(word),
+    ),
+  );
+  const canOpen = (path: string) =>
+    workspaces.some((workspace) => workspace.path === path);
+  const orderAccess = account.roles.some((role) =>
+    ["STORE_ADMIN", "IT_HEAD", "EXECUTIVE", "PROCUREMENT"].includes(role),
+  );
+  const quickLinks = [
+    canOpen("/purchasing") &&
+      orderAccess && {
+        path: "/purchasing?queue=receiving",
+        label: "Review outstanding deliveries",
+      },
+    canOpen("/maintenance") &&
+      account.roles.some((role) => ["IT_HEAD", "EXECUTIVE"].includes(role)) && {
+        path: "/maintenance?state=REPAIRING",
+        label: "View equipment under repair",
+      },
+    canOpen("/clearance") &&
+      account.roles.includes("HR") && {
+        path: "/clearance?queue=open",
+        label: "Review open clearances",
+      },
+  ].filter((link) => link !== false);
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-12 pt-8 sm:px-8">
@@ -478,10 +484,44 @@ export function AccessPanel({ ready }: { ready: boolean }) {
           or cancelled.
         </p>
       )}
+      {quickLinks.length > 0 && (
+        <section
+          className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3"
+          aria-label="Work queues"
+        >
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-emerald-950">
+            {quickLinks.map(({ path, label }) => (
+              <li key={path}>
+                <Link className="underline underline-offset-4" href={path}>
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {workspaces.length > 4 && (
+        <div className="mt-6 space-y-2">
+          <label className="block w-full max-w-sm text-sm font-medium">
+            Find a module
+            <input
+              className={"mt-1.5 " + field}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          {words.length > 0 && (
+            <p role="status" className="text-sm text-stone-700">
+              {matching.length
+                ? `${matching.length} matching modules`
+                : "No modules match your search."}
+            </p>
+          )}
+        </div>
+      )}
       {sections.map(({ key, title }) => {
-        const entries = workspaces.filter(
-          (workspace) => workspace.group === key,
-        );
+        const entries = matching.filter((workspace) => workspace.group === key);
         if (!entries.length) return null;
         return (
           <section key={key} className="mt-8">

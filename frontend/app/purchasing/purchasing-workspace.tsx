@@ -446,18 +446,24 @@ function Orders({
   actor,
   revision,
   changed,
+  initialView,
 }: {
   actor: Session;
   revision: number;
   changed: (next: string) => void;
+  initialView: string;
 }) {
   const [cursor, setCursor] = useState<string>();
+  const [view, setView] = useState(initialView);
   const [selected, setSelected] = useState<string>();
   const [receiptCursor, setReceiptCursor] = useState<string>();
   const [receiving, setReceiving] = useState<string>();
   const [lastTags, setLastTags] = useState<string[]>([]);
+  const params = new URLSearchParams();
+  if (cursor) params.set("after", cursor);
+  if (view) params.set("view", view);
   const result = useRead<Page<Order>>(
-    `/api/purchasing/orders${cursor ? `?after=${cursor}` : ""}`,
+    `/api/purchasing/orders?${params}`,
     revision,
   );
   const receipts = useRead<Page<Receipt>>(
@@ -479,10 +485,34 @@ function Orders({
       <h2 id="orders-heading" className="text-lg font-semibold">
         Purchase orders
       </h2>
+      <label className="block w-fit text-sm font-medium">
+        Order queue
+        <select
+          className={inputStyle}
+          value={view}
+          onChange={(event) => {
+            setView(event.target.value);
+            setCursor(undefined);
+            setSelected(undefined);
+            setReceiving(undefined);
+            setLastTags([]);
+          }}
+        >
+          <option value="">All orders</option>
+          <option value="PENDING">Awaiting approval</option>
+          <option value="APPROVED">Ready to issue</option>
+          <option value="receiving">Outstanding deliveries</option>
+          <option value="ISSUED">All issued</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
       {!result && <p role="status">Loading purchase orders…</p>}
       {result?.error && <p role="alert">{result.error}</p>}
       {result?.data?.items.length === 0 && (
-        <p className="text-sm text-stone-700">No purchase orders recorded.</p>
+        <p className="text-sm text-stone-700">
+          No purchase orders in this queue.
+        </p>
       )}
       {lastTags.length > 0 && (
         <p role="status" className="break-words text-sm">
@@ -766,25 +796,30 @@ function Orders({
 
 export function PurchasingWorkspace({
   defaults,
+  receiving,
 }: {
   defaults?: RequestDefaults;
+  receiving: boolean;
 }) {
   const session = useRead<Session>("/api/auth/session", 0);
-  const [tab, setTab] = useState<"requests" | "orders">("requests");
+  const [tab, setTab] = useState<"requests" | "orders">(
+    receiving ? "orders" : "requests",
+  );
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   if (!session) return <p role="status">Checking access…</p>;
   if (!session.data) return <p role="alert">{session.error}</p>;
   const actor = session.data;
+  const canSeeOrders = actor.roles.some((role) =>
+    ["IT_HEAD", "STORE_ADMIN", "PROCUREMENT", "EXECUTIVE"].includes(role),
+  );
   function changed(next: string) {
     setMessage(next);
     setRevision((value) => value + 1);
   }
   return (
     <>
-      {actor.roles.some((role) =>
-        ["IT_HEAD", "STORE_ADMIN", "PROCUREMENT", "EXECUTIVE"].includes(role),
-      ) && (
+      {canSeeOrders && (
         <nav aria-label="Purchasing sections" className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -818,7 +853,7 @@ export function PurchasingWorkspace({
           {message}
         </p>
       )}
-      {tab === "requests" ? (
+      {tab === "requests" || !canSeeOrders ? (
         <Requests
           actor={actor}
           revision={revision}
@@ -826,7 +861,12 @@ export function PurchasingWorkspace({
           defaults={defaults}
         />
       ) : (
-        <Orders actor={actor} revision={revision} changed={changed} />
+        <Orders
+          actor={actor}
+          revision={revision}
+          changed={changed}
+          initialView={receiving ? "receiving" : ""}
+        />
       )}
     </>
   );

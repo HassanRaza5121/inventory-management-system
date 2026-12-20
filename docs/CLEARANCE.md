@@ -11,3 +11,5 @@ Use **Employee clearance** from the home page with an HR, IT Head or Super Admin
 The case retains its department at creation. Use the coverage form to revoke or grant HR access when responsibility changes. There is one case per employee in this pilot. Confirm rehire procedures, company directory access cutoff, evidence retention and HR coverage with the company before a live pilot.
 
 See the [license guide](LICENSES.md) for restricted license removal tasks and the status available to HR.
+
+Use **Clearance queue** to focus on open cases or cases waiting for IT access removal. HR can also review cleared cases in its covered departments.

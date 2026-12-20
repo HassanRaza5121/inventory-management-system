@@ -1,3 +1,4 @@
+import { PurchaseState } from "../generated/prisma/client";
 import { Transform } from "class-transformer";
 import {
   ArrayMaxSize,
@@ -27,6 +28,14 @@ export class PurchaseQuery {
   @IsOptional()
   @IsUUID()
   after?: string;
+}
+
+const orderViews = [...Object.values(PurchaseState), "receiving"] as const;
+
+export class OrderQuery extends PurchaseQuery {
+  @IsOptional()
+  @IsIn(orderViews)
+  view?: (typeof orderViews)[number];
 }
 
 export class RequestInput {

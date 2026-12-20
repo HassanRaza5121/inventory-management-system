@@ -4,6 +4,8 @@ An internal application for office equipment custody, quantity stock, purchasing
 
 Start with the [handover guide](docs/HANDOVER.md) for the release decision and demo journeys. The [architecture guide](docs/ARCHITECTURE.md) describes the application, data and access model. For server installation and recovery, follow the [production runbook](docs/PRODUCTION.md).
 
+The [product benchmark](docs/PRODUCT_BENCHMARK.md) compares every module with established inventory systems and records improvements and remaining product decisions.
+
 ## Local development
 
 Windows users can follow the [WSL 2 setup guide](docs/WINDOWS_LOCAL.md).

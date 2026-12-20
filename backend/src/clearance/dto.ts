@@ -1,10 +1,14 @@
-import { IsBoolean, IsOptional, IsUUID, Matches } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from "class-validator";
 import { codePattern, referencePattern } from "../catalog/dto";
 
 export class ClearanceQuery {
   @IsOptional()
   @IsUUID()
   after?: string;
+
+  @IsOptional()
+  @IsIn(["open", "closed", "it-pending"])
+  view?: "open" | "closed" | "it-pending";
 }
 
 export class StartClearance {

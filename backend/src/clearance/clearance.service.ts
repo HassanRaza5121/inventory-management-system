@@ -13,7 +13,7 @@ import { lockCatalog } from "../catalog/catalog-access";
 import { DatabaseService } from "../database/database.service";
 import { AppRole, EmploymentStatus, Prisma } from "../generated/prisma/client";
 import { captureLicenseTasks } from "../licenses/license-rules";
-import { CoverageInput, StartClearance } from "./dto";
+import { ClearanceQuery, CoverageInput, StartClearance } from "./dto";
 
 const caseView = {
   id: true,
@@ -41,7 +41,7 @@ export class ClearanceService {
     return rows.map(({ departmentCode }) => departmentCode);
   }
 
-  async list(request: AuthRequest, after?: string) {
+  async list(request: AuthRequest, { after, view }: ClearanceQuery) {
     return this.db.$transaction(
       async (tx) => {
         const actor = await checkActor(tx, request);
@@ -52,6 +52,11 @@ export class ClearanceService {
         const rows = await tx.clearanceCase.findMany({
           where: {
             id: after ? { gt: after } : undefined,
+            ...(view === "open" ? { closedAt: null } : {}),
+            ...(view === "closed" ? { closedAt: { not: null } } : {}),
+            ...(view === "it-pending"
+              ? { closedAt: null, accessRequired: true, accessClearedAt: null }
+              : {}),
             OR: [
               { departmentCode: { in: departments } },
               ...(it ? [{ accessRequired: true, closedAt: null }] : []),

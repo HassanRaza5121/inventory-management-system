@@ -136,3 +136,8 @@
 - Verified 61 tests, migration replay on disposable PostgreSQL, API and web builds, and direct API permissions for the three demo accounts.
 
 - Added Back to workspace on every module page. Chromium verified keyboard navigation back to the correct home for Administrator, Employee and HR across eight module pages. The session remained active.
+
+## Product benchmark and operational queues
+
+- Compared every module with [Snipe-IT, Odoo, Zoho Inventory and IBM Maximo](PRODUCT_BENCHMARK.md). Prioritized work queues and kept larger workflow changes tied to the company pilot.
+- Resolve the session before rendering the workspace. Added role-scoped module search, shortcuts to active work, order and clearance queues, maintenance status filtering and report bookmarks.

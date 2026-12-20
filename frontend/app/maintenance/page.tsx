@@ -9,9 +9,14 @@ export const metadata: Metadata = {
 export default async function MaintenancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ asset?: string; tag?: string; report?: string }>;
+  searchParams: Promise<{
+    asset?: string;
+    tag?: string;
+    state?: string;
+    report?: string;
+  }>;
 }) {
-  const { asset, tag, report } = await searchParams;
+  const { asset, tag, state, report } = await searchParams;
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
@@ -28,6 +33,7 @@ export default async function MaintenancePage({
           Asset maintenance
         </h1>
         <MaintenanceWorkspace
+          initialStatus={state === "REPAIRING" ? "REPAIRING" : ""}
           reportOwn={report === "own"}
           assetId={typeof asset === "string" ? asset : undefined}
           tag={typeof tag === "string" ? tag : undefined}

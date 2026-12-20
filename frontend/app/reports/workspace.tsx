@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -47,41 +48,64 @@ function useFetch<T>(path: string) {
   return state?.path === path ? state : undefined;
 }
 
+const filterFields = [
+  "month",
+  "departmentCode",
+  "categoryCode",
+  "locationCode",
+  "employeeRef",
+] as const;
+
 export function ReportWorkspace() {
   const dashboard = useFetch<Dashboard>("/api/reports/dashboard");
   const session = useFetch<{ employeeRef: string | null }>("/api/auth/session");
-  const [selected, setSelected] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [page, setPage] = useState(1);
+  const params = useSearchParams();
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState(false);
-  const kind = selected || dashboard?.data?.reports[0]?.kind || "";
-  const query = new URLSearchParams({ kind, ...filters });
+  const selected = params.get("kind");
+  const allowed = dashboard?.data?.reports ?? [];
+  const recognized = allowed.some(({ kind }) => kind === selected);
+  const kind = recognized ? selected! : (allowed[0]?.kind ?? "");
+  const filters = new URLSearchParams();
+  for (const field of filterFields) {
+    const filter = params.get(field);
+    if (filter && recognized) filters.set(field, filter);
+  }
+  const rawPage = Number(params.get("page"));
+  const page =
+    recognized && Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 200
+      ? rawPage
+      : 1;
+  const query = new URLSearchParams({ kind, ...Object.fromEntries(filters) });
   const report = useFetch<Table>(
     kind ? `/api/reports?${query}&page=${page}` : "",
   );
   const month = dashboard?.data?.month;
 
-  function change(kind: string) {
-    setSelected(kind);
-    setFilters({});
-    setPage(1);
+  function navigate(
+    reportKind: string,
+    nextFilters = new URLSearchParams(),
+    nextPage = 1,
+  ) {
+    const next = new URLSearchParams({
+      kind: reportKind,
+      ...Object.fromEntries(nextFilters),
+    });
+    if (nextPage > 1) next.set("page", String(nextPage));
+    if (params.toString() !== next.toString())
+      window.history.pushState(null, "", `?${next}`);
     setExportError("");
   }
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const pairs = [
-      "month",
-      "departmentCode",
-      "categoryCode",
-      "locationCode",
-      "employeeRef",
-    ].map((field) => [field, value(data, field)]);
-    setFilters(Object.fromEntries(pairs.filter(([, data]) => Boolean(data))));
-    setPage(1);
-    setExportError("");
+    const nextFilters = new URLSearchParams();
+    for (const field of filterFields) {
+      const filter = value(data, field);
+      if (filter) nextFilters.set(field, filter);
+    }
+    navigate(kind, nextFilters);
   }
 
   async function download(format: "csv" | "xlsx") {
@@ -114,7 +138,7 @@ export function ReportWorkspace() {
   }
 
   if (!dashboard) return <p role="status">Loading reporting access…</p>;
-  if (!dashboard.data)
+  if (!dashboard.data || !kind)
     return <p role="alert">Inventory reports require an authorized account.</p>;
   return (
     <>
@@ -124,7 +148,7 @@ export function ReportWorkspace() {
             <button
               key={metric.key}
               type="button"
-              onClick={() => change(metric.key)}
+              onClick={() => navigate(metric.key)}
               className={`${panelClass} text-left focus-visible:outline-2 focus-visible:outline-emerald-800`}
             >
               <span className="block text-sm">{metric.label}</span>
@@ -141,7 +165,7 @@ export function ReportWorkspace() {
             <button
               key={report.kind}
               type="button"
-              onClick={() => change(report.kind)}
+              onClick={() => navigate(report.kind)}
               aria-pressed={kind === report.kind}
               className={kind === report.kind ? buttonClass : secondaryClass}
             >
@@ -150,7 +174,7 @@ export function ReportWorkspace() {
           ))}
         </nav>
         <form
-          key={kind}
+          key={query.toString()}
           className="flex flex-wrap items-end gap-3"
           onSubmit={apply}
         >
@@ -161,7 +185,7 @@ export function ReportWorkspace() {
                 name="month"
                 type="month"
                 className={inputClass}
-                defaultValue={month}
+                defaultValue={filters.get("month") ?? month}
               />
             </label>
           )}
@@ -170,6 +194,7 @@ export function ReportWorkspace() {
               Department code
               <input
                 name="departmentCode"
+                defaultValue={filters.get("departmentCode") ?? ""}
                 className={inputClass}
                 maxLength={32}
               />
@@ -180,6 +205,7 @@ export function ReportWorkspace() {
               Category code
               <input
                 name="categoryCode"
+                defaultValue={filters.get("categoryCode") ?? ""}
                 className={inputClass}
                 maxLength={32}
               />
@@ -190,6 +216,7 @@ export function ReportWorkspace() {
               Location code
               <input
                 name="locationCode"
+                defaultValue={filters.get("locationCode") ?? ""}
                 className={inputClass}
                 maxLength={32}
               />
@@ -198,10 +225,24 @@ export function ReportWorkspace() {
           {kind === "holdings" && (
             <label className="text-sm">
               Employee reference
-              <input name="employeeRef" className={inputClass} maxLength={64} />
+              <input
+                name="employeeRef"
+                defaultValue={filters.get("employeeRef") ?? ""}
+                className={inputClass}
+                maxLength={64}
+              />
             </label>
           )}
           <button className={secondaryClass}>Apply filters</button>
+          {filters.size > 0 && (
+            <button
+              type="button"
+              className={secondaryClass}
+              onClick={() => navigate(kind)}
+            >
+              Clear filters
+            </button>
+          )}
         </form>
         <p className="text-sm text-stone-700">
           {kind === "spending" || kind === "repairs"
@@ -291,15 +332,15 @@ export function ReportWorkspace() {
                 <button
                   className={secondaryClass}
                   disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
+                  onClick={() => navigate(kind, filters, page - 1)}
                 >
                   Previous
                 </button>
                 <span>Page {page}</span>
                 <button
                   className={secondaryClass}
-                  disabled={!report.data.next}
-                  onClick={() => setPage(page + 1)}
+                  disabled={!report.data.next || page === 200}
+                  onClick={() => navigate(kind, filters, page + 1)}
                 >
                   Next
                 </button>

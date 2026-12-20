@@ -274,6 +274,31 @@ describe("stock-aware requests and purchasing", () => {
     expect(rows.body.items.find((order) => order.id === id)).toMatchObject({
       outstanding: "6",
     });
+    const due = await api(
+      "get",
+      "/api/purchasing/orders?view=receiving",
+      clerk,
+    ).expect(200);
+    expect(due.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id, outstanding: "6" }),
+      ]),
+    );
+    expect(
+      due.body.items.every(
+        (order) => order.state === "ISSUED" && Number(order.outstanding) > 0,
+      ),
+    ).toBe(true);
+    const approvals = await api(
+      "get",
+      "/api/purchasing/orders?view=PENDING",
+      executive,
+    ).expect(200);
+    expect(approvals.body.items.some((order) => order.id === id)).toBe(false);
+    await api("get", "/api/purchasing/orders?view=receiving", other).expect(
+      403,
+    );
+
     expect(
       await database.auditEvent.count({
         where: { action: "purchase.received", entityId: one.body.id },

@@ -22,7 +22,7 @@ export class ClearanceController {
   @Get()
   @Header("Cache-Control", "no-store")
   list(@Query() query: ClearanceQuery, @Req() request: AuthRequest) {
-    return this.service.list(request, query.after);
+    return this.service.list(request, query);
   }
 
   @Post()

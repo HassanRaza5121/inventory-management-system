@@ -648,6 +648,12 @@ describe("asset custody", () => {
       .expect(409);
     const list = (actor) => api("get", "/api/clearance", actor).expect(200);
     expect((await list(otherHr)).body.items).toEqual([]);
+    const waiting = (actor) =>
+      api("get", "/api/clearance?view=it-pending", actor).expect(200);
+    expect((await waiting(hr)).body.items).toEqual([
+      expect.objectContaining({ id: record.id }),
+    ]);
+    expect((await waiting(otherHr)).body.items).toEqual([]);
     expect((await list(it)).body.items).toEqual([
       expect.objectContaining({
         id: record.id,
@@ -674,6 +680,11 @@ describe("asset custody", () => {
     await step("close", hr).expect(409);
     await step("access", it).expect(201);
     await step("close", hr).expect(201);
+    expect((await waiting(hr)).body.items).toEqual([]);
+    expect(
+      (await api("get", "/api/clearance?view=closed", hr).expect(200)).body
+        .items,
+    ).toEqual([expect.objectContaining({ id: record.id })]);
     await step("close", hr).expect(409);
     expect(
       await database.account.findUnique({ where: { id: exiting.id } }),
