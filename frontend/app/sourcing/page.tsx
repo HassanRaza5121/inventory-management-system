@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WorkspaceBackLink } from "../workspace-back-link";
 import Link from "next/link";
 import { SourcingPolicy, SourcingWorkspace } from "./workspace";
 
@@ -16,12 +17,10 @@ export default async function SourcingPage({
     <>
       <header className="border-b border-stone-200 bg-white">
         <nav
-          className="mx-auto flex max-w-5xl gap-4 px-6 py-5 text-sm font-semibold"
+          className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 py-5 text-sm font-semibold"
           aria-label="Supplier sourcing navigation"
         >
-          <Link href="/" className="underline-offset-4 hover:underline">
-            Office Inventory
-          </Link>
+          <WorkspaceBackLink />
           <Link
             href="/purchasing"
             className="underline-offset-4 hover:underline"

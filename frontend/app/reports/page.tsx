@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { WorkspaceBackLink } from "../workspace-back-link";
 import { ReportWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export default function ReportsPage() {
     <>
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-5xl px-6 py-5 text-sm font-semibold">
-          <Link href="/">Office Inventory</Link>
+          <WorkspaceBackLink />
         </div>
       </header>
       <main

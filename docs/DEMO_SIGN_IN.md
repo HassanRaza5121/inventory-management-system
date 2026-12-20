@@ -1,6 +1,6 @@
 # Private role-based demonstration
 
-Open the private preview, select **Sign in**, and choose **Administrator**, **Employee**, or **HR** on its sign-in page. The selected credentials appear under **Demo credentials** and fill the form. Submit to open the workspace assigned to that account. Sign out from the workspace before switching accounts.
+Open the private preview, select **Sign in**, and choose **Administrator**, **Employee**, or **HR** on its sign-in page. The selected credentials appear under **Demo credentials** and fill the form. Submit to open the workspace assigned to that account. Use **Back to workspace** on any module page to return to your role home without signing out. Sign out from the workspace before switching accounts.
 
 | Account       | Walkthrough                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

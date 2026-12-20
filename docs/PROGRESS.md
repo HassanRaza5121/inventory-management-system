@@ -134,3 +134,5 @@
 - Added a private preview launcher for separate Administrator, Employee and HR demo accounts backed by the existing role and session checks. The regular API does not advertise or accept demo credentials.
 
 - Verified 61 tests, migration replay on disposable PostgreSQL, API and web builds, and direct API permissions for the three demo accounts.
+
+- Added Back to workspace on every module page. Chromium verified keyboard navigation back to the correct home for Administrator, Employee and HR across eight module pages. The session remained active.

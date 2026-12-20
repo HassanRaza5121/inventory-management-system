@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { WorkspaceBackLink } from "../workspace-back-link";
 import { AssetWorkspace } from "./asset-workspace";
 
 export const metadata: Metadata = {
@@ -11,9 +11,7 @@ export default function AssetsPage() {
     <>
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-5xl px-6 py-5 text-sm font-semibold">
-          <Link href="/" className="underline-offset-4 hover:underline">
-            Office Inventory
-          </Link>
+          <WorkspaceBackLink />
         </div>
       </header>
       <main
