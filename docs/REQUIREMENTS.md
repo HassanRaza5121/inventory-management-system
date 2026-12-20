@@ -123,3 +123,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Phase 20 evidence
 
 - **OPS-01 upgrade rehearsal** — Follow the [rehearsal guide](UAT.md) to compare custody, stock, receipt and license totals and attachment digests before and after a restore. Record the operator, scenario and result during supervised acceptance.
+
+## Role-based demo evidence
+
+- **SEC-01 and AUTH-02** — Follow the [demo sign-in guide](DEMO_SIGN_IN.md) to verify three distinct sessions, scoped navigation, forbidden deep links and sign-out. The normal API's test suite verifies that demo access is disabled.

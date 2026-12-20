@@ -5,7 +5,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "lint": "eslint app",
+    "lint": "eslint app proxy.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

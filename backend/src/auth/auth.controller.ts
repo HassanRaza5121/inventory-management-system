@@ -20,7 +20,8 @@ import type { Response } from "express";
 import { API_SETTINGS, ApiSettings } from "../config/environment";
 import { DatabaseService } from "../database/database.service";
 import { AuthRequest, isActive, OriginGuard, SessionGuard } from "./access";
-import { EmergencyLogin } from "./dto";
+import { DemoAccess } from "./demo-access";
+import { PasswordLogin } from "./dto";
 import { IDENTITY_PROVIDER, IdentityProvider } from "./oidc";
 import { verifyPassword } from "./password";
 import { SessionService, sessionDurationMs } from "./session.service";
@@ -36,13 +37,14 @@ const flowDurationMs = 5 * 60 * 1000;
 
 @Controller("auth")
 export class AuthController {
-  private emergencyAttempts: number[] = [];
-  private emergencyInFlight = 0;
+  private passwordAttempts: number[] = [];
+  private passwordInFlight = 0;
 
   constructor(
     @Inject(API_SETTINGS) private readonly settings: ApiSettings,
     @Inject(IDENTITY_PROVIDER)
     private readonly identityProvider: IdentityProvider | null,
+    @Inject("DEMO_ACCESS") private readonly demoAccess: DemoAccess | null,
     private readonly database: DatabaseService,
     private readonly sessions: SessionService,
   ) {}
@@ -68,6 +70,7 @@ export class AuthController {
     return {
       entra: Boolean(this.identityProvider),
       emergency: this.settings.auth.emergencyEnabled,
+      ...(this.demoAccess ? { demo: this.demoAccess.credentials } : {}),
     };
   }
 
@@ -205,26 +208,12 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   @UseGuards(OriginGuard)
   async emergency(
-    @Body() input: EmergencyLogin,
+    @Body() input: PasswordLogin,
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     if (!this.settings.auth.emergencyEnabled) throw new NotFoundException();
-    const now = Date.now();
-    this.emergencyAttempts = this.emergencyAttempts.filter(
-      (attempt) => now - attempt < 60_000,
-    );
-    if (this.emergencyAttempts.length >= 8 || this.emergencyInFlight >= 2) {
-      response.set("Retry-After", "60");
-      throw new HttpException(
-        "Rate limit reached",
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    this.emergencyAttempts.push(now);
-    this.emergencyInFlight++;
-    try {
-      const requestId = request.requestId ?? randomUUID();
+    await this.passwordSignIn(request, response, "emergency", async () => {
       const account = await this.database.account.findUnique({
         where: { emergencyLogin: input.login },
       });
@@ -232,21 +221,71 @@ export class AuthController {
         input.password,
         account?.passwordHash ?? null,
       );
-      if (!matches || !account || !isActive(account)) {
-        await this.sessions.recordRejection("emergency", requestId);
+      return matches && account && isActive(account) ? account.id : undefined;
+    });
+  }
+
+  @Post("demo")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  @UseGuards(OriginGuard)
+  async demo(
+    @Body() input: PasswordLogin,
+    @Req() request: AuthRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const access = this.demoAccess;
+    if (!access) throw new NotFoundException();
+    await this.passwordSignIn(request, response, "demo", async () => {
+      const employeeRef = await access.authenticate(
+        input.login,
+        input.password,
+      );
+      if (!employeeRef) return;
+      const account = await this.database.account.findUnique({
+        where: { employeeRef },
+      });
+      return account && isActive(account) ? account.id : undefined;
+    });
+  }
+
+  private async passwordSignIn(
+    request: AuthRequest,
+    response: Response,
+    method: "emergency" | "demo",
+    verify: () => Promise<string | undefined>,
+  ): Promise<void> {
+    const now = Date.now();
+    this.passwordAttempts = this.passwordAttempts.filter(
+      (attempt) => now - attempt < 60_000,
+    );
+    if (this.passwordAttempts.length >= 8 || this.passwordInFlight >= 2) {
+      response.set("Retry-After", "60");
+      throw new HttpException(
+        "Rate limit reached",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    this.passwordAttempts.push(now);
+    this.passwordInFlight++;
+    try {
+      const requestId = request.requestId ?? randomUUID();
+      const accountId = await verify();
+      if (!accountId) {
+        await this.sessions.recordRejection(method, requestId);
         throw new UnauthorizedException();
       }
       this.setSessionCookie(
         response,
         await this.sessions.issue(
-          account.id,
+          accountId,
           requestId,
-          "emergency",
+          method,
           this.sessionCookie(request),
         ),
       );
     } finally {
-      this.emergencyInFlight--;
+      this.passwordInFlight--;
     }
   }
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a redesigned sign-in page, role-scoped workspaces and an isolated sign-in preview for Administrator, Employee and HR.
+
 - Added release handover documentation, an architecture and access overview, and two synthetic demo journeys.
 
 - Added a repeatable migration rehearsal and operator acceptance checklist for the inventory pilot.

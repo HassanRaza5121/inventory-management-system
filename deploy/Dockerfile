@@ -47,6 +47,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 INVENTORY_API_ORIGIN=http://ap
 WORKDIR /app/frontend
 COPY --from=build --chown=node:node /app/frontend/package.json /app/frontend/next.config.ts ./
 COPY --from=build --chown=node:node /app/frontend/.next ./.next
+COPY --from=build --chown=node:node /app/frontend/public ./public
 COPY --from=build /app/node_modules /app/node_modules
 USER node
 CMD ["node", "../node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3000"]

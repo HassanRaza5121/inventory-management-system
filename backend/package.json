@@ -5,6 +5,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "node --env-file-if-exists=.env --watch dist/main.js",
     "start": "node --env-file-if-exists=.env dist/main.js",
+    "demo": "node dist/demo-main.js",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "NODE_OPTIONS=\"--experimental-vm-modules\" jest --runInBand",

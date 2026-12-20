@@ -37,6 +37,22 @@ function cookie(response, name) {
 }
 
 describe("authentication configuration", () => {
+  test("demo credentials cannot be configured on the regular API database", async () => {
+    const apiSettings = settings({
+      DATABASE_URL: "postgresql://inventory@127.0.0.1:5432/inventory",
+      ENTRA_TENANT_ID: "",
+      ENTRA_CLIENT_ID: "",
+      ENTRA_CLIENT_SECRET: "",
+      AUTH_EMERGENCY_ENABLED: "false",
+    });
+    await expect(
+      createApp(apiSettings, undefined, {
+        credentials: [],
+        authenticate: async () => undefined,
+      }),
+    ).rejects.toThrow("isolated loopback preview database");
+  });
+
   test("rejects partial Entra setup and HTTP authentication outside development loopback", () => {
     expect(() => settings({ ENTRA_CLIENT_SECRET: "" })).toThrow("valid Entra");
     expect(() =>
@@ -96,6 +112,16 @@ describe("authentication and account access", () => {
   };
 
   const client = () => request(app.getHttpServer());
+
+  test("ordinary deployments omit and reject demo sign-in", async () => {
+    const methods = await client().get("/api/auth/methods").expect(200);
+    expect(methods.body).toEqual({ entra: true, emergency: true });
+    await client()
+      .post("/api/auth/demo")
+      .set("Origin", origin)
+      .send({ login, password })
+      .expect(404);
+  });
 
   async function begin() {
     const start = await client().get("/api/auth/entra").expect(303);

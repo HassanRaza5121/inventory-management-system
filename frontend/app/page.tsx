@@ -8,38 +8,18 @@ export default async function Home() {
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-5 text-sm font-semibold tracking-wide">
-          Office Inventory
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4 sm:px-8">
+          <span
+            className="grid size-9 place-items-center rounded-lg bg-[#12362b] text-xs font-bold tracking-wider text-white"
+            aria-hidden="true"
+          >
+            OI
+          </span>
+          <span className="font-semibold tracking-tight">Office Inventory</span>
         </div>
       </header>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto max-w-5xl px-6 py-14 sm:py-20"
-      >
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Inventory workspace
-        </h1>
-        <section
-          aria-labelledby="connection-title"
-          className="mt-8 max-w-xl rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <h2 id="connection-title" className="text-base font-semibold">
-            API and database
-          </h2>
-          <p
-            className={`mt-2 text-sm font-medium ${isReady ? "text-emerald-800" : "text-amber-900"}`}
-          >
-            {isReady ? "Connected" : "Unavailable"}
-          </p>
-          {!isReady && (
-            <p className="mt-2 text-sm text-stone-700">
-              Check that the API is running and the database migration has been
-              applied, then refresh.
-            </p>
-          )}
-        </section>
-        <AccessPanel />
+      <main id="main-content" tabIndex={-1}>
+        <AccessPanel ready={isReady} />
       </main>
     </>
   );

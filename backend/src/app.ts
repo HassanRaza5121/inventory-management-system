@@ -9,6 +9,7 @@ import { AccountAdminGuard, OriginGuard, SessionGuard } from "./auth/access";
 import { AccountController } from "./auth/account.controller";
 import { AccountService } from "./auth/account.service";
 import { AuthController } from "./auth/auth.controller";
+import { DemoAccess } from "./auth/demo-access";
 import {
   EntraIdentityProvider,
   IDENTITY_PROVIDER,
@@ -112,12 +113,31 @@ class AppModule {}
 export async function createApp(
   settings: ApiSettings,
   providerOverride?: IdentityProvider,
+  demoAccess?: DemoAccess,
 ): Promise<NestExpressApplication> {
+  if (demoAccess) {
+    const database = new URL(settings.databaseUrl);
+    if (
+      settings.host !== "127.0.0.1" ||
+      database.hostname !== "127.0.0.1" ||
+      database.pathname !== "/inventory_preview" ||
+      database.search ||
+      database.hash ||
+      settings.auth.entra ||
+      settings.auth.emergencyEnabled ||
+      providerOverride
+    ) {
+      throw new Error(
+        "Demo access requires the isolated loopback preview database",
+      );
+    }
+  }
   const app = await NestFactory.create<NestExpressApplication>(
     {
       module: AppModule,
       providers: [
         { provide: API_SETTINGS, useValue: settings },
+        { provide: "DEMO_ACCESS", useValue: demoAccess ?? null },
         {
           provide: IDENTITY_PROVIDER,
           useValue:
