@@ -1,3 +1,4 @@
+import { DueDateInput } from "../deadlines/calendar";
 import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from "class-validator";
 import { codePattern, referencePattern } from "../catalog/dto";
 
@@ -11,7 +12,7 @@ export class ClearanceQuery {
   view?: "open" | "closed" | "it-pending";
 }
 
-export class StartClearance {
+export class StartClearance extends DueDateInput {
   @Matches(referencePattern)
   employeeRef!: string;
 

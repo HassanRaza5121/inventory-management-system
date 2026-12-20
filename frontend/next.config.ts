@@ -23,6 +23,10 @@ const config: NextConfig = {
     ).origin;
     return [
       {
+        source: "/api/reminders",
+        destination: `${origin}/api/reminders`,
+      },
+      {
         source: "/api/audit/:path*",
         destination: `${origin}/api/audit/:path*`,
       },

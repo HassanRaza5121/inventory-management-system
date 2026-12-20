@@ -59,6 +59,7 @@ export interface Handover {
   custodianName: string;
   issuedByName: string;
   issuedAt: string;
+  returnDueOn: string | null;
   issueCondition: Condition;
   issueLocationCode: string;
   response: "ACKNOWLEDGED" | "DISPUTED" | null;

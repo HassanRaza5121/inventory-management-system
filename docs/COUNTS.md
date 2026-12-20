@@ -15,3 +15,5 @@ A reviewer sees found, missing, wrong-location and unexpected assets, and stock 
 An Executive who did not count approves corrections. Approval posts one movement for each verified stock difference and starts an investigation for each missing asset that was available or assigned at the cutoff. Wrong-location and unexpected records, and assets already in maintenance, remain recorded for manual follow-up. Missing assets still need the independent disposition process before loss or write-off.
 
 The pilot allows up to 500 expected entries and 600 observations per round. Use smaller location or category scopes when needed. Preserve the location, counter, cutoff, reviewer and follow-up evidence for each round.
+
+Use **Scheduled counts** to assign a one-time or recurring count. The existing blind process starts when an authorized reviewer opens a due occurrence. See [operational deadlines](OPERATIONAL_DEADLINES.md).

@@ -1,3 +1,4 @@
+import { calendarDay } from "../deadlines/calendar";
 import { Transform } from "class-transformer";
 import {
   IsEnum,
@@ -81,6 +82,10 @@ export class RegisterAsset {
 }
 
 export class IssueAsset {
+  @IsOptional()
+  @Matches(calendarDay)
+  returnDueOn?: string;
+
   @Matches(referencePattern)
   employeeRef!: string;
 

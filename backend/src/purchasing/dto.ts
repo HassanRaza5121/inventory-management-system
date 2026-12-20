@@ -1,3 +1,4 @@
+import { calendarDay } from "../deadlines/calendar";
 import { PurchaseState } from "../generated/prisma/client";
 import { Transform } from "class-transformer";
 import {
@@ -30,12 +31,27 @@ export class PurchaseQuery {
   after?: string;
 }
 
-const orderViews = [...Object.values(PurchaseState), "receiving"] as const;
+const orderViews = [
+  ...Object.values(PurchaseState),
+  "receiving",
+  "overdue",
+] as const;
 
 export class OrderQuery extends PurchaseQuery {
   @IsOptional()
   @IsIn(orderViews)
   view?: (typeof orderViews)[number];
+}
+
+export class DeliveryInput {
+  @IsOptional()
+  @Matches(calendarDay)
+  promisedOn?: string | null;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(100)
+  trackingReference?: string | null;
 }
 
 export class RequestInput {

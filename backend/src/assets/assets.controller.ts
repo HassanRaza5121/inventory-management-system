@@ -1,3 +1,4 @@
+import { DueDateInput } from "../deadlines/calendar";
 import { randomUUID } from "node:crypto";
 import {
   Body,
@@ -156,6 +157,17 @@ export class AssetsController {
     @Req() request: AuthRequest,
   ) {
     return this.custody.transfer(id, input, request);
+  }
+
+  @Post("handovers/:id/return-due")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  setReturnDue(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: DueDateInput,
+    @Req() request: AuthRequest,
+  ) {
+    return this.custody.setReturnDue(id, input, request);
   }
 
   @Post("handovers/:id/response")

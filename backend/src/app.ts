@@ -44,6 +44,7 @@ import { LicenseController } from "./licenses/license.controller";
 import { LicenseService } from "./licenses/license.service";
 import { LabelController } from "./labels/label.controller";
 import { LabelService } from "./labels/label.service";
+import { RemindersController } from "./deadlines/reminders.controller";
 import { CountController } from "./counts/count.controller";
 import { CountService } from "./counts/count.service";
 import { ReportController } from "./reports/report.controller";
@@ -75,6 +76,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     LicenseController,
     LabelController,
     CountController,
+    RemindersController,
     ReportController,
     AuditReviewController,
   ],

@@ -14,6 +14,8 @@ import {
 import { SignInScreen, type DemoCredential } from "./sign-in-screen";
 export type { Account } from "./workspace-access";
 
+import { WorkspaceReminders } from "./workspace-reminders";
+
 interface Methods {
   entra: boolean;
   emergency: boolean;
@@ -484,6 +486,7 @@ export function AccessPanel({
           or cancelled.
         </p>
       )}
+      {!account.blindCounting && <WorkspaceReminders />}
       {quickLinks.length > 0 && (
         <section
           className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3"

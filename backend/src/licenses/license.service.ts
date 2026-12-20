@@ -14,7 +14,7 @@ import { lockCatalog } from "../catalog/catalog-access";
 import { DatabaseService } from "../database/database.service";
 import { Prisma } from "../generated/prisma/client";
 import { supportedCurrencies } from "../finance/finance-rules";
-import { utcDate } from "../sourcing/sourcing-rules";
+import { officeToday } from "../deadlines/calendar";
 import { CreateLicense, GrantInput, RenewalInput } from "./dto";
 
 type Tx = Prisma.TransactionClient;
@@ -85,7 +85,7 @@ export class LicenseService {
         take: 51,
         select: licenseView,
       });
-      const today = utcDate();
+      const today = officeToday();
       const items = rows.slice(0, 50).map(({ _count, ...row }) => {
         const days = Math.round(
           (row.renewsOn.getTime() - today.getTime()) / 86_400_000,
@@ -208,7 +208,7 @@ export class LicenseService {
   grant(id: string, input: GrantInput, request: AuthRequest) {
     return this.write(request, async (tx, actor) => {
       const license = await this.license(tx, id);
-      if (license.renewsOn < utcDate()) throw new ConflictException();
+      if (license.renewsOn < officeToday()) throw new ConflictException();
       const isTeam = license.kind === "PER_TEAM";
       if (
         isTeam

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -10,6 +11,7 @@ import { checkActor } from "../assets/asset-access";
 import { openCustody, ownHandover } from "../assets/asset-read.service";
 import { AuthRequest } from "../auth/access";
 import { lockCatalog } from "../catalog/catalog-access";
+import { dateOnly, DueDateInput } from "../deadlines/calendar";
 import { DatabaseService } from "../database/database.service";
 import { AppRole, EmploymentStatus, Prisma } from "../generated/prisma/client";
 import { captureLicenseTasks } from "../licenses/license-rules";
@@ -20,6 +22,7 @@ const caseView = {
   employeeRef: true,
   departmentCode: true,
   startedAt: true,
+  dueOn: true,
   accessRequired: true,
   accessClearedAt: true,
   closedAt: true,
@@ -214,6 +217,7 @@ export class ClearanceService {
           employeeRef: input.employeeRef,
           departmentCode: department,
           accessRequired: input.accessRequired,
+          dueOn: input.dueOn ? dateOnly(input.dueOn) : null,
           startedBy: actor.id,
         },
         select: caseView,
@@ -225,8 +229,37 @@ export class ClearanceService {
         unit.kind === "TEAM" ? unit.code : undefined,
       );
       await this.updateAccess(tx, record.employeeRef, EmploymentStatus.LEAVING);
-      await this.log(tx, request, actor.id, record.id, "clearance.started");
+      await this.log(tx, request, actor.id, record.id, "clearance.started", {
+        dueOn: input.dueOn ?? null,
+      });
       return { ...record, licenseClearance };
+    });
+  }
+
+  async setDue(id: string, input: DueDateInput, request: AuthRequest) {
+    if (input.dueOn === undefined) throw new BadRequestException();
+    const dueOn = input.dueOn ? dateOnly(input.dueOn) : null;
+    return this.db.$transaction(async (tx) => {
+      await lockCatalog(tx);
+      const actor = await checkActor(tx, request);
+      if (!actor.roles.includes(AppRole.HR)) throw new ForbiddenException();
+      const record = await tx.clearanceCase.findFirst({
+        where: { id, departmentCode: { in: await this.scope(tx, actor.id) } },
+        select: caseView,
+      });
+      if (!record) throw new NotFoundException();
+      if (record.closedAt) throw new ConflictException();
+      if (record.dueOn?.getTime() === dueOn?.getTime()) return record;
+      const updated = await tx.clearanceCase.update({
+        where: { id },
+        data: { dueOn },
+        select: caseView,
+      });
+      await this.log(tx, request, actor.id, id, "clearance.due_updated", {
+        previous: record.dueOn?.toISOString().slice(0, 10) ?? null,
+        dueOn: input.dueOn ?? null,
+      });
+      return updated;
     });
   }
 
@@ -309,11 +342,13 @@ export class ClearanceService {
     actorId: string,
     id: string,
     action: string,
+    details?: Prisma.InputJsonObject,
   ) {
     return this.audit.append(tx, {
       actorId,
       action,
       entityType: "clearance-case",
+      details,
       entityId: id,
       requestId: request.requestId ?? randomUUID(),
     });

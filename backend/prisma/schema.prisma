@@ -73,6 +73,7 @@ model Account {
   licenses SoftwareLicense[]
 
   inventoryCounts InventoryCount[]
+  countSchedules  InventoryCountSchedule[]
 
   @@unique([tenantId, objectId])
   @@map("accounts")
@@ -160,21 +161,22 @@ model Employee {
 }
 
 model Location {
-  code           String            @id @db.VarChar(32)
-  name           String            @db.VarChar(120)
+  code           String                   @id @db.VarChar(32)
+  name           String                   @db.VarChar(120)
   kind           LocationKind
-  active         Boolean           @default(true)
-  parentCode     String?           @map("parent_code") @db.VarChar(32)
-  parent         Location?         @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
-  children       Location[]        @relation("LocationHierarchy")
+  active         Boolean                  @default(true)
+  parentCode     String?                  @map("parent_code") @db.VarChar(32)
+  parent         Location?                @relation("LocationHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children       Location[]               @relation("LocationHierarchy")
   stockPositions StockPosition[]
   stockEntries   StockEntry[]
-  stockFrom      StockMovement[]   @relation("StockSource")
-  stockTo        StockMovement[]   @relation("StockDestination")
-  physicalAssets Asset[]           @relation("AssetPhysicalLocation")
-  assetCustody   AssetAssignment[] @relation("LocationCustody")
-  issuedAssets   AssetAssignment[] @relation("AssetIssueLocation")
-  returnedAssets AssetAssignment[] @relation("AssetReturnLocation")
+  stockFrom      StockMovement[]          @relation("StockSource")
+  stockTo        StockMovement[]          @relation("StockDestination")
+  physicalAssets Asset[]                  @relation("AssetPhysicalLocation")
+  assetCustody   AssetAssignment[]        @relation("LocationCustody")
+  issuedAssets   AssetAssignment[]        @relation("AssetIssueLocation")
+  returnedAssets AssetAssignment[]        @relation("AssetReturnLocation")
+  countSchedules InventoryCountSchedule[]
 
   @@index([parentCode])
   @@map("locations")
@@ -205,14 +207,15 @@ model ItemGroup {
 }
 
 model ItemCategory {
-  code             String            @id @db.VarChar(32)
-  name             String            @db.VarChar(120)
+  code             String                   @id @db.VarChar(32)
+  name             String                   @db.VarChar(120)
   kind             ItemKind
-  active           Boolean           @default(true)
-  parentCode       String            @map("group_code") @db.VarChar(32)
-  group            ItemGroup         @relation(fields: [parentCode], references: [code], onDelete: Restrict)
+  active           Boolean                  @default(true)
+  parentCode       String                   @map("group_code") @db.VarChar(32)
+  group            ItemGroup                @relation(fields: [parentCode], references: [code], onDelete: Restrict)
   items            ItemDefinition[]
   assetTagCounters AssetTagCounter[]
+  countSchedules   InventoryCountSchedule[]
 
   @@index([parentCode])
   @@map("item_categories")
@@ -329,6 +332,7 @@ model AssetAssignment {
   issuedById          String            @map("issued_by_id") @db.Uuid
   issuedByName        String            @map("issued_by_name") @db.VarChar(120)
   issuedAt            DateTime          @default(now()) @map("issued_at") @db.Timestamptz(3)
+  returnDueOn         DateTime?         @map("return_due_on") @db.Date
   issueCondition      AssetCondition    @map("issue_condition")
   issueLocationCode   String            @map("issue_location_code") @db.VarChar(32)
   response            HandoverResponse?
@@ -368,6 +372,7 @@ model AssetAssignment {
   @@index([delegateRef, issuedAt, id])
   @@index([assetId, issuedAt, id])
   @@index([employeeRef, issuedAt, id])
+  @@index([returnDueOn, id])
   @@map("asset_assignments")
 }
 
@@ -533,6 +538,8 @@ model PurchaseOrder {
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   decidedAt         DateTime?               @map("decided_at") @db.Timestamptz(3)
   issuedAt          DateTime?               @map("issued_at") @db.Timestamptz(3)
+  promisedOn        DateTime?               @map("promised_on") @db.Date
+  trackingReference String?                 @map("tracking_reference") @db.VarChar(100)
   quoteId           String?                 @map("quote_id") @db.Uuid
   quoteVersion      Int?                    @map("quote_version")
   selectionReason   String?                 @map("selection_reason") @db.VarChar(300)
@@ -542,6 +549,7 @@ model PurchaseOrder {
 
   @@index([state, createdAt, id])
   @@index([budgetYear])
+  @@index([state, promisedOn, id])
   @@map("purchase_orders")
 }
 
@@ -624,6 +632,7 @@ model ClearanceCase {
   departmentCode  String    @map("department_code") @db.VarChar(32)
   startedBy       String    @map("started_by") @db.Uuid
   startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  dueOn           DateTime? @map("due_on") @db.Date
   accessRequired  Boolean   @map("access_required")
   accessClearedBy String?   @map("access_cleared_by") @db.Uuid
   accessClearedAt DateTime? @map("access_cleared_at") @db.Timestamptz(3)
@@ -634,6 +643,7 @@ model ClearanceCase {
   licenseTasks LicenseExitTask[]
 
   @@index([departmentCode, startedAt, id])
+  @@index([dueOn, id])
   @@map("clearance_cases")
 }
 
@@ -952,31 +962,55 @@ enum InventoryCountState {
 }
 
 model InventoryCount {
-  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  counterId     String              @map("counter_id") @db.Uuid
-  proposedBy    String              @map("proposed_by") @db.Uuid
-  reviewedBy    String?             @map("reviewed_by") @db.Uuid
-  locationCode  String              @map("location_code") @db.VarChar(32)
-  categoryCode  String?             @map("category_code") @db.VarChar(32)
-  spotCheck     Boolean             @default(false) @map("spot_check")
-  locationCodes String[]            @map("location_codes") @db.VarChar(32)
-  state         InventoryCountState @default(OPEN)
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  counterId     String                  @map("counter_id") @db.Uuid
+  proposedBy    String                  @map("proposed_by") @db.Uuid
+  reviewedBy    String?                 @map("reviewed_by") @db.Uuid
+  locationCode  String                  @map("location_code") @db.VarChar(32)
+  categoryCode  String?                 @map("category_code") @db.VarChar(32)
+  spotCheck     Boolean                 @default(false) @map("spot_check")
+  locationCodes String[]                @map("location_codes") @db.VarChar(32)
+  state         InventoryCountState     @default(OPEN)
   snapshot      Json
-  fingerprint   String              @db.Char(64)
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  submittedAt   DateTime?           @map("submitted_at") @db.Timestamptz(3)
-  reviewedAt    DateTime?           @map("reviewed_at") @db.Timestamptz(3)
-  reviewNote    String?             @map("review_note") @db.VarChar(300)
-  previousId    String?             @unique @map("previous_id") @db.Uuid
+  fingerprint   String                  @db.Char(64)
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  submittedAt   DateTime?               @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt    DateTime?               @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote    String?                 @map("review_note") @db.VarChar(300)
+  previousId    String?                 @unique @map("previous_id") @db.Uuid
+  scheduleId    String?                 @map("schedule_id") @db.Uuid
+  scheduledFor  DateTime?               @map("scheduled_for") @db.Date
+  schedule      InventoryCountSchedule? @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
   posted        Json?
-  counter       Account             @relation(fields: [counterId], references: [id], onDelete: Restrict)
-  previous      InventoryCount?     @relation("InventoryRecount", fields: [previousId], references: [id], onDelete: Restrict)
-  next          InventoryCount?     @relation("InventoryRecount")
+  counter       Account                 @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  previous      InventoryCount?         @relation("InventoryRecount", fields: [previousId], references: [id], onDelete: Restrict)
+  next          InventoryCount?         @relation("InventoryRecount")
   observations  CountObservation[]
 
+  @@unique([scheduleId, scheduledFor])
   @@index([counterId, state])
   @@index([state, id])
   @@map("inventory_counts")
+}
+
+model InventoryCountSchedule {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  definitionHash String           @map("definition_hash") @db.Char(64)
+  counterId      String           @map("counter_id") @db.Uuid
+  locationCode   String           @map("location_code") @db.VarChar(32)
+  categoryCode   String?          @map("category_code") @db.VarChar(32)
+  spotCheck      Boolean          @default(false) @map("spot_check")
+  nextDueOn      DateTime         @map("next_due_on") @db.Date
+  intervalDays   Int?             @map("interval_days") @db.SmallInt
+  active         Boolean          @default(true)
+  counter        Account          @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  location       Location         @relation(fields: [locationCode], references: [code], onDelete: Restrict)
+  category       ItemCategory?    @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  counts         InventoryCount[]
+
+  @@index([active, nextDueOn, id])
+  @@index([counterId, active])
+  @@map("inventory_count_schedules")
 }
 
 enum ObservationKind {

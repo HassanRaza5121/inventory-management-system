@@ -141,3 +141,10 @@
 
 - Compared every module with [Snipe-IT, Odoo, Zoho Inventory and IBM Maximo](PRODUCT_BENCHMARK.md). Prioritized work queues and kept larger workflow changes tied to the company pilot.
 - Resolve the session before rendering the workspace. Added role-scoped module search, shortcuts to active work, order and clearance queues, maintenance status filtering and report bookmarks.
+
+## Operational deadlines and scheduled counts
+
+- Added asset return and clearance due dates, supplier promises and tracking references, overdue delivery queues, scoped in-app reminders and count schedules.
+- Counts start at reviewer request on or after the due date. One-time schedules close after starting, recurring schedules advance, and start retries reuse the existing occurrence. See the [operational guide](OPERATIONAL_DEADLINES.md).
+
+- Verified the migration on a clean database and the existing synthetic preview. Migration replay and Prisma drift passed. Chromium verified the reminders and module controls for Administrator, Employee and HR.

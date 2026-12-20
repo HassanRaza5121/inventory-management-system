@@ -132,3 +132,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **SEC-01 and AUTH-02** — The workspace renders only after server-side session resolution. Returning from a module keeps the user signed in and shows the authorized role workspace.
 - **PUR-01 and HR-01** — Order and clearance queues filter before pagination. Existing role and department access still applies, and an outstanding delivery stays visible until the issued quantity has been accepted.
+
+## Operational deadlines evidence
+
+- **AST-02, PUR-01 and HR-01** — Expected returns, outstanding promised deliveries and in-scope clearance due dates generate workspace reminders. Completion removes the corresponding reminder. Dates and tracking updates are audited.
+- **CNT-01** — A scheduled count leaves the assigned counter’s normal access available until an authorized reviewer starts it. A retry creates only one occurrence and the recurring schedule advances to the next future due date.

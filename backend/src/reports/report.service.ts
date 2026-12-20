@@ -15,7 +15,7 @@ import {
   positionView,
   withReorder,
 } from "../stock/stock-read.service";
-import { utcDate } from "../sourcing/sourcing-rules";
+import { officeToday } from "../deadlines/calendar";
 import { ExportReport, ReadReport, ReportFilters, ReportKind } from "./dto";
 import { repairs, spending, reportingMonth } from "./period-reports";
 import { definitions, ReportRow } from "./report-definitions";
@@ -93,7 +93,7 @@ export class ReportService {
             count: await tx.softwareLicense.count({
               where: {
                 renewsOn: {
-                  lte: new Date(utcDate().getTime() + 60 * 86400000),
+                  lte: new Date(officeToday().getTime() + 60 * 86400000),
                 },
               },
             }),
@@ -356,7 +356,7 @@ export class ReportService {
         _count: { select: { grants: { where: { revokedAt: null } } } },
       },
     });
-    const today = utcDate().getTime();
+    const today = officeToday().getTime();
     return rows.map((row) => ({
       item: row.item.name,
       vendor: row.vendor.name,

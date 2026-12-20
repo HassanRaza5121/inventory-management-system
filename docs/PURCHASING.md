@@ -34,3 +34,5 @@ Follow the [supplier sourcing guide](SOURCING.md) for new requests. The basic pu
 The [procurement finance guide](PROCUREMENT_FINANCE.md) explains budget allocation, foreign-currency pricing, approval tiers and supplier credits.
 
 In **Orders**, use **Order queue** to find orders awaiting approval, ready to issue, or with outstanding deliveries. Outstanding deliveries includes issued orders with quantities still due.
+
+Procurement can enter the supplier’s promised delivery date and tracking reference. Use the **Overdue deliveries** queue to find issued orders with quantities still due. See [operational deadlines](OPERATIONAL_DEADLINES.md).

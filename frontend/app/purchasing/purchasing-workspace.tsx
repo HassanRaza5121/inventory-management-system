@@ -38,6 +38,8 @@ interface Order {
   quantity: string;
   accepted: string;
   outstanding: string;
+  promisedOn: string | null;
+  trackingReference: string | null;
   unitPrice?: string;
   total?: string;
   currency?: string;
@@ -502,6 +504,7 @@ function Orders({
           <option value="PENDING">Awaiting approval</option>
           <option value="APPROVED">Ready to issue</option>
           <option value="receiving">Outstanding deliveries</option>
+          <option value="overdue">Overdue deliveries</option>
           <option value="ISSUED">All issued</option>
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
@@ -534,6 +537,61 @@ function Orders({
               {row.outstanding}
             </p>
             <p className="text-sm">Destination {row.request.locationCode}</p>
+            {row.state === "ISSUED" && (
+              <p className="text-sm font-medium">
+                {Number(row.outstanding) === 0
+                  ? "Fully received"
+                  : Number(row.accepted) > 0
+                    ? "Partially received"
+                    : "Awaiting delivery"}
+              </p>
+            )}
+            {row.promisedOn && (
+              <p className="text-sm">
+                Promised{" "}
+                <time dateTime={row.promisedOn.slice(0, 10)}>
+                  {row.promisedOn.slice(0, 10)}
+                </time>
+              </p>
+            )}
+            {row.trackingReference && (
+              <p className="break-words text-sm">
+                Tracking reference {row.trackingReference}
+              </p>
+            )}
+            {buyer &&
+              ["APPROVED", "ISSUED"].includes(row.state) &&
+              Number(row.outstanding) > 0 && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer">
+                    Update supplier delivery
+                  </summary>
+                  <Action
+                    key={`${row.promisedOn}-${row.trackingReference}`}
+                    path={`/api/purchasing/orders/${row.id}/delivery`}
+                    label="Save delivery tracking"
+                    shape={(data) => ({
+                      promisedOn: data.promisedOn || null,
+                      trackingReference: data.trackingReference || null,
+                    })}
+                    changed={() => changed("Delivery tracking updated.")}
+                  >
+                    <Field
+                      name="promisedOn"
+                      label="Promised delivery date"
+                      type="date"
+                      initial={row.promisedOn?.slice(0, 10)}
+                      optional
+                    />
+                    <Field
+                      name="trackingReference"
+                      label="Supplier or carrier tracking reference"
+                      initial={row.trackingReference ?? undefined}
+                      optional
+                    />
+                  </Action>
+                </details>
+              )}
             {row.total && (
               <p className="text-sm">
                 {row.currency} {row.total} landed · {row.unitPrice} per base
@@ -796,14 +854,14 @@ function Orders({
 
 export function PurchasingWorkspace({
   defaults,
-  receiving,
+  initialOrderView,
 }: {
   defaults?: RequestDefaults;
-  receiving: boolean;
+  initialOrderView: string;
 }) {
   const session = useRead<Session>("/api/auth/session", 0);
   const [tab, setTab] = useState<"requests" | "orders">(
-    receiving ? "orders" : "requests",
+    initialOrderView ? "orders" : "requests",
   );
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
@@ -865,7 +923,7 @@ export function PurchasingWorkspace({
           actor={actor}
           revision={revision}
           changed={changed}
-          initialView={receiving ? "receiving" : ""}
+          initialView={initialOrderView}
         />
       )}
     </>

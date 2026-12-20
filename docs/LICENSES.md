@@ -13,3 +13,5 @@ Record provider access changes after performing them. Keep passwords, shared cre
 Starting employee clearance creates restricted license removal tasks from the employee’s direct grants and team grants. IT confirms removal in the provider, then records the action in **License exit tasks**. Clearing a direct grant releases its unit. Clearing one employee’s team access preserves the grant for the team. HR sees the clearance result and can confirm departure once the remaining obligations are cleared.
 
 Confirm the company’s license owners, shared-account rules, billing units and renewal process before entering live contracts.
+
+Authorized users see upcoming and overdue renewals in [workspace reminders](OPERATIONAL_DEADLINES.md).
