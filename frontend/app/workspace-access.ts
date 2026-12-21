@@ -55,10 +55,11 @@ const workspaces: Workspace[] = [
   {
     path: "/purchasing",
     title: "Requests and purchasing",
-    description: "Submit supply requests and follow purchasing activity.",
+    description:
+      "Submit equipment requests, review approvals and follow purchasing activity.",
     label: "PO",
     group: "inventory",
-    roles: [...inventoryRoles, "PROCUREMENT"],
+    roles: [...inventoryRoles, "PROCUREMENT", "HR", "DEPARTMENT_HEAD"],
     staff: true,
   },
   {
@@ -180,6 +181,12 @@ export function workspaceHome(account: Account) {
   }
   if (account.roles.includes("HR")) {
     return { path: "/workspace/hr", title: "HR workspace" };
+  }
+  if (account.roles.includes("DEPARTMENT_HEAD")) {
+    return {
+      path: "/workspace/department",
+      title: "Department manager workspace",
+    };
   }
   if (account.roles.length === 1 && account.roles.includes("EMPLOYEE")) {
     return { path: "/workspace/employee", title: "Employee workspace" };
