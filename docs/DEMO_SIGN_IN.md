@@ -21,7 +21,7 @@ Use the dedicated role profiles to demonstrate permission boundaries. The Admini
 
 ## Walk through Client Services onboarding
 
-1. Sign in as **HR** and open **Requests and purchasing → Equipment requests and approvals**. Find **Maya Tariq**, an incoming Client Services Coordinator. Her pending first-day request includes a Latitude 5440 laptop, notebook and badge lanyard. To show the form submission live, use **New onboarding request** and select Maya with the employee reference `DEMO-MAYA-TARIQ`. Use **Stores** as the fulfillment location and agree on one request to approve for the walkthrough.
+1. Sign in as **HR** and open **Requests and purchasing → Equipment requests and approvals**. Find **Maya Tariq**, an incoming Client Services Coordinator. Her pending first-day request includes a Latitude 5440 laptop, notebook and badge lanyard. To show the form submission live, use **New onboarding request** and select Maya with the employee reference `DEMO-MAYA-TARIQ`. Use **Supply Room (STORE)** as the fulfillment location and agree on one request to approve for the walkthrough.
 2. Switch to **Department Manager** and approve Maya’s request. The request moves out of the pending queue, with the decision and approver recorded.
 3. Switch to **Stores**. From Maya’s approved request, select **View stock fulfillment**, then check availability and post fulfillment for each line. The laptop gets a tagged handover and the two supplies post to the stock ledger. Maya’s request stays open while her acknowledgment is outstanding.
 4. Switch to **New Hire**. Open **Assets and handovers** and acknowledge receipt of the laptop. Switch back to HR to see the request marked **Fulfilled**.
