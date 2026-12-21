@@ -147,6 +147,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **REQ-02 department decision** — A new employee request must receive a decision from an independent Department Manager in the request's department before sourcing, purchase proposal or stock fulfillment. The requester may withdraw a pending request. Rejection requires a reason, and retries preserve the recorded decision.
 - **HR-02 onboarding** — HR may request multiple items for an eligible new joiner in an assigned department before their account exists. Stores may issue approved lines in parts. The request reaches fulfilled status once quantities are issued and the employee has acknowledged all related tagged handovers.
+- **Demo coverage** — The private synthetic preview includes role-scoped accounts and Client Services cases for approval, Stores fulfillment and employee acknowledgment, with a related purchasing shortfall and repair example. See the [demo walkthrough](DEMO_SIGN_IN.md).
 - **Compatibility** — Requests already recorded before migration retain their prior purchasing route. The approval decision and stock fulfillment history remain distinct.
 
 ## Return and service operations

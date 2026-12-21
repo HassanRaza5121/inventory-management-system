@@ -37,6 +37,11 @@ const roster = {
     department: "OPS",
   },
   Employee: { ref: "CB-SANA", login: "demo-employee", department: "DESIGN" },
+  "New Hire": {
+    ref: "DEMO-MAYA-TARIQ",
+    login: "demo-new-hire",
+    department: "FIELD",
+  },
   HR: { ref: "CB-HIRA", login: "demo-hr", department: "PEOPLE" },
   "Department Manager": {
     ref: "DEMO-DEPARTMENT-HEAD",
@@ -63,6 +68,10 @@ const roster = {
     department: "IT",
   },
 };
+
+function displayName(persona) {
+  return persona === "New Hire" ? "Maya Tariq" : "Demo " + persona;
+}
 
 const previous = await readFile(destination, "utf8")
   .then((contents) => parseDemoAccounts(JSON.parse(contents)))
@@ -109,7 +118,7 @@ try {
       : coverageDepartment;
     await client.query(
       "INSERT INTO employees (employee_ref, display_name, org_unit_code) VALUES ($1,$2,$3) ON CONFLICT (employee_ref) DO NOTHING",
-      [employeeRef, "Demo " + persona, unit],
+      [employeeRef, displayName(persona), unit],
     );
     const roles =
       persona === "Administrator"
@@ -125,7 +134,7 @@ try {
         : [...new Set(["EMPLOYEE", profile.role])];
     await client.query(
       "INSERT INTO accounts (employee_ref, display_name, roles, tenant_id, object_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (employee_ref) DO NOTHING",
-      [employeeRef, "Demo " + persona, roles, syntheticTenant, randomUUID()],
+      [employeeRef, displayName(persona), roles, syntheticTenant, randomUUID()],
     );
     const {
       rows: [account],

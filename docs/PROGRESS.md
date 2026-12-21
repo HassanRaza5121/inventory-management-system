@@ -180,3 +180,8 @@
 
 - Added distinct demo sign-ins for all ten product roles and retained the Administrator walkthrough. Each dedicated account opens a role-specific workspace and uses the ordinary resource permissions.
 - Added a repeatable seed for the isolated preview and documented the role journeys.
+
+## Client Services onboarding demo
+
+- Added a dedicated new-hire sign-in and seeded pending, approved and completed onboarding cases. The preview includes three supplier quotations and a Finance review for a field tablet, plus a loan-laptop repair assigned to the Technician.
+- Documented the role handoffs and the repeatable seed in the [demo guide](DEMO_SIGN_IN.md).

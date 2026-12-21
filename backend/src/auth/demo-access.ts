@@ -15,6 +15,10 @@ export const demoPersonas = {
     description:
       "Personal equipment, handovers, return requests and supply requests.",
   },
+  "New Hire": {
+    role: "EMPLOYEE",
+    description: "Maya Tariq’s onboarding request and equipment handover.",
+  },
   HR: {
     role: "HR",
     description: "Onboarding and clearance within covered departments.",
