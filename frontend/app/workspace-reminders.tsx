@@ -8,6 +8,11 @@ const destinations = {
   delivery: { title: "Supplier delivery", href: "/purchasing?queue=receiving" },
   clearance: { title: "Employee clearance", href: "/clearance?queue=open" },
   license: { title: "License renewal", href: "/licenses" },
+  expiry: { title: "Stock expiry", href: "/stock?view=lots" },
+  maintenance: {
+    title: "Preventive maintenance",
+    href: "/maintenance#preventive",
+  },
   count: { title: "Scheduled count", href: "/counts#count-schedules" },
 };
 

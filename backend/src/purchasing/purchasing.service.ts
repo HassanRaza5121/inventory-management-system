@@ -1,3 +1,4 @@
+import { lotFingerprint } from "../stock/dto";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -546,7 +547,9 @@ export class PurchasingService {
   async fulfill(id: string, input: FulfillmentInput, context: AuthRequest) {
     const quantity = new Prisma.Decimal(input.quantity);
     const requestKey = input.requestKey.toLowerCase();
-    const hash = tokenHash(JSON.stringify([id, quantity.toString()]));
+    const hash = tokenHash(
+      JSON.stringify([id, quantity.toString(), ...lotFingerprint(input)]),
+    );
     return this.write(
       context,
       ["STORE_ADMIN"],
@@ -571,6 +574,7 @@ export class PurchasingService {
         const assignments: string[] = [];
         let stockMovementId: string | undefined;
         if (row.kind === "ASSET") {
+          if (input.lotCode) throw new BadRequestException();
           const count = this.assetCount(quantity);
           const assets = await tx.asset.findMany({
             where: {
@@ -608,6 +612,8 @@ export class PurchasingService {
               quantity,
               "ISSUE",
               row.id,
+              null,
+              input,
             )
           ).id;
         }
@@ -659,6 +665,7 @@ export class PurchasingService {
         reason,
         reference,
         serials,
+        ...lotFingerprint(input),
       ]),
     );
     return this.write(
@@ -698,6 +705,11 @@ export class PurchasingService {
           throw new BadRequestException();
         if (accepted.plus(rejected).gt(order.quantity.minus(order.accepted)))
           throw new ConflictException();
+        if (
+          (input.lotCode || input.expiresOn) &&
+          (row.kind === "ASSET" || accepted.lte(0))
+        )
+          throw new BadRequestException();
         const assets: string[] = [];
         let stockMovementId: string | undefined;
         if (row.kind === "ASSET") {
@@ -732,6 +744,8 @@ export class PurchasingService {
                 accepted,
                 "RECEIPT",
                 reference,
+                null,
+                input,
               )
             ).id;
         }

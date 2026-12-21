@@ -14,6 +14,7 @@ import {
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import {
   ConversionInput,
+  LotQuery,
   MovementQuery,
   PositionQuery,
   PostMovement,
@@ -33,6 +34,12 @@ export class StockController {
     private readonly read: StockReadService,
     private readonly settings: StockSettingsService,
   ) {}
+
+  @Get("lots")
+  @Header("Cache-Control", "no-store")
+  lots(@Query() query: LotQuery, @Req() request: AuthRequest) {
+    return this.read.lots(query, request);
+  }
 
   @Get("positions")
   @Header("Cache-Control", "no-store")

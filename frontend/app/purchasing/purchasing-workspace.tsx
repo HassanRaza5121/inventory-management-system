@@ -21,6 +21,7 @@ interface RequestRow {
   requesterId: string;
   department: string;
   itemCode: string;
+  kind: "ASSET" | "CONSUMABLE";
   locationCode: string;
   quantity: string;
   minimumQuotes: number;
@@ -413,6 +414,14 @@ function Requests({
                           changed={() => changed("Stock fulfillment posted.")}
                         >
                           <Field name="quantity" label="Quantity to issue" />
+                          {row.kind === "CONSUMABLE" && (
+                            <Field
+                              name="lotCode"
+                              label="Lot code (for tracked stock)"
+                              optional
+                              length={32}
+                            />
+                          )}
                         </Action>
                       )}
                   </>
@@ -733,6 +742,22 @@ function Orders({
                   optional
                   length={300}
                 />
+                {row.request.kind === "CONSUMABLE" && (
+                  <>
+                    <Field
+                      name="lotCode"
+                      label="Lot code (optional)"
+                      optional
+                      length={32}
+                    />
+                    <Field
+                      name="expiresOn"
+                      label="Lot expiry date (optional)"
+                      optional
+                      type="date"
+                    />
+                  </>
+                )}
                 {row.request.kind === "ASSET" && (
                   <label className="block text-sm">
                     Accepted serial numbers (optional, one per line)

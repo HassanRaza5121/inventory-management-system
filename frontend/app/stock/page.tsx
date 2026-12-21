@@ -4,7 +4,12 @@ import { StockWorkspace } from "./stock-workspace";
 
 export const metadata: Metadata = { title: "Stock ledger | Office Inventory" };
 
-export default function StockPage() {
+export default async function StockPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view } = await searchParams;
   return (
     <>
       <header className="border-b border-stone-200 bg-white">
@@ -20,7 +25,7 @@ export default function StockPage() {
         <h1 className="mb-6 text-3xl font-semibold tracking-tight">
           Stock ledger
         </h1>
-        <StockWorkspace />
+        <StockWorkspace initialLots={view === "lots"} />
       </main>
     </>
   );

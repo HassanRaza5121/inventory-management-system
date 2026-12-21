@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added stock lot balances and expiry controls, recurring preventive maintenance schedules, and synthetic examples for both workflows.
+
 - Added return and clearance deadlines, supplier delivery tracking, scoped in-app reminders, and scheduled inventory counts.
 
 - Removed the sign-in flash when returning to the workspace. Added module search, purchasing and clearance queues, maintenance status filters and bookmarkable reports.

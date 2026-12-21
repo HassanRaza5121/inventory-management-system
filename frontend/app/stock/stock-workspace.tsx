@@ -19,6 +19,7 @@ import {
   text,
   write,
 } from "./stock-client";
+import type { LotBalance } from "./stock-client";
 import { MovementForm } from "./movement-form";
 import { StockSettings } from "./stock-settings";
 
@@ -423,6 +424,16 @@ function MovementCard({
           <dt className="text-stone-600">Posted by</dt>
           <dd>{movement.actorName}</dd>
         </div>
+        {movement.lot && (
+          <div>
+            <dt className="text-stone-600">Lot</dt>
+            <dd>
+              {movement.lot.code}
+              {movement.lot.expiresOn &&
+                ` · Expires ${movement.lot.expiresOn.slice(0, 10)}`}
+            </dd>
+          </div>
+        )}
         {movement.reason && (
           <div>
             <dt className="text-stone-600">Reason</dt>
@@ -591,17 +602,153 @@ function History({
   );
 }
 
+function Lots({ revision }: { revision: number }) {
+  const [filters, setFilters] = useState({
+    itemCode: "",
+    locationCode: "",
+    expiry: "",
+  });
+  const [cursors, setCursors] = useState<string[]>([]);
+  const result = useRemote<Page<LotBalance>>(
+    pageUrl("/api/stock/lots", filters, cursors.at(-1)),
+    revision,
+  );
+  return (
+    <section className={panelStyle} aria-labelledby="stock-lots-heading">
+      <h2 id="stock-lots-heading" className="text-lg font-semibold">
+        Lots and expiry
+      </h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Tracked stock by location. Expired lots are blocked from issue.
+      </p>
+      <form
+        className="my-4 grid gap-3 sm:grid-cols-4 sm:items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          setCursors([]);
+          setFilters({
+            itemCode: text(form, "itemCode"),
+            locationCode: text(form, "locationCode"),
+            expiry: text(form, "expiry"),
+          });
+        }}
+      >
+        <label className="text-sm">
+          Item code
+          <input name="itemCode" className={inputStyle} maxLength={32} />
+        </label>
+        <label className="text-sm">
+          Location code
+          <input name="locationCode" className={inputStyle} maxLength={32} />
+        </label>
+        <label className="text-sm">
+          Expiry status
+          <select name="expiry" className={inputStyle}>
+            <option value="">All lots</option>
+            <option value="expiring">Expiring within 30 days</option>
+            <option value="expired">Expired</option>
+          </select>
+        </label>
+        <button className={secondaryStyle}>Apply filters</button>
+      </form>
+      {!result && (
+        <p role="status" className="text-sm">
+          Loading stock lots…
+        </p>
+      )}
+      {result?.error && (
+        <p role="alert" className="text-sm text-red-800">
+          {result.error}
+        </p>
+      )}
+      {result?.data?.items.length === 0 && (
+        <p className="text-sm text-stone-600">
+          No on-hand lots match these filters.
+        </p>
+      )}
+      {!!result?.data?.items.length && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-stone-200 text-stone-600">
+              <tr>
+                {[
+                  "Lot and item",
+                  "Location",
+                  "On hand",
+                  "Expiry",
+                  "Status",
+                ].map((label) => (
+                  <th key={label} scope="col" className="px-3 py-2 font-medium">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-200">
+              {result.data.items.map(
+                ({ id, lot, daysLeft, locationCode, onHand }) => (
+                  <tr key={id}>
+                    <th scope="row" className="px-3 py-3">
+                      <span className="block font-semibold">{lot.code}</span>
+                      <span className="block font-normal text-stone-600">
+                        {lot.item.name} · {lot.itemCode}
+                      </span>
+                    </th>
+                    <td className="px-3 py-3">{locationCode}</td>
+                    <td className="px-3 py-3">
+                      {onHand} {lot.item.baseUnit}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {lot.expiresOn?.slice(0, 10) ?? "—"}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {daysLeft === null ? (
+                        "No expiry recorded"
+                      ) : daysLeft < 0 ? (
+                        <span className="font-semibold text-red-800">
+                          Expired
+                        </span>
+                      ) : daysLeft === 0 ? (
+                        <span className="font-semibold text-amber-900">
+                          Expires today
+                        </span>
+                      ) : daysLeft <= 30 ? (
+                        <span className="font-semibold text-amber-900">
+                          Expires in {daysLeft} days
+                        </span>
+                      ) : (
+                        "In date"
+                      )}
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <PageButtons
+        cursors={cursors}
+        next={result?.data?.nextCursor}
+        setCursors={setCursors}
+      />
+    </section>
+  );
+}
+
 const tabs = {
   balances: "Balances",
+  lots: "Lots and expiry",
   history: "Movement history",
   post: "Post movement",
   settings: "Settings",
 } as const;
 type Tab = keyof typeof tabs;
 
-export function StockWorkspace() {
+export function StockWorkspace({ initialLots }: { initialLots: boolean }) {
   const session = useRemote<{ roles: string[] }>("/api/auth/session", 0);
-  const [tab, setTab] = useState<Tab>("balances");
+  const [tab, setTab] = useState<Tab>(initialLots ? "lots" : "balances");
   const [draft, setDraft] = useState<ReturnDraft>();
   const [selected, setSelected] = useState<Position>();
   const [revision, setRevision] = useState(0);
@@ -673,6 +820,7 @@ export function StockWorkspace() {
           }}
         />
       )}
+      {tab === "lots" && <Lots revision={revision} />}
       {tab === "history" && (
         <History
           revision={revision}

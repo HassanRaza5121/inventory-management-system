@@ -4,10 +4,18 @@ import { openCustody, ownHandover } from "../assets/asset-read.service";
 import { AuthRequest, SessionGuard } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
 import { AppRole } from "../generated/prisma/client";
+import { maintainableStatuses } from "../maintenance/preventive.service";
 import { addDays, daysUntil, officeToday } from "./calendar";
 
 const perGroup = 5;
-type ReminderKind = "return" | "delivery" | "clearance" | "license" | "count";
+type ReminderKind =
+  | "return"
+  | "delivery"
+  | "clearance"
+  | "license"
+  | "count"
+  | "expiry"
+  | "maintenance";
 type Reminder = {
   id: string;
   kind: ReminderKind;
@@ -171,6 +179,54 @@ export class RemindersController {
             row.id,
             [row.location.name, row.category?.name].filter(Boolean).join(" · "),
             row.nextDueOn,
+          );
+      }
+
+      if (hasRole("IT_HEAD", "EXECUTIVE", "STORE_ADMIN")) {
+        const balances = await tx.stockLotPosition.findMany({
+          where: {
+            onHand: { gt: 0 },
+            lot: { expiresOn: { lte: addDays(today, 30) } },
+          },
+          orderBy: [{ lot: { expiresOn: "asc" } }, { id: "asc" }],
+          take: perGroup,
+          select: {
+            id: true,
+            locationCode: true,
+            lot: { select: { code: true, itemCode: true, expiresOn: true } },
+          },
+        });
+        for (const row of balances)
+          add(
+            "expiry",
+            row.id,
+            [row.lot.itemCode, row.lot.code, row.locationCode].join(" · "),
+            row.lot.expiresOn,
+          );
+      }
+
+      if (hasRole("IT_HEAD", "EXECUTIVE")) {
+        const plans = await tx.preventivePlan.findMany({
+          where: {
+            active: true,
+            nextDueOn: { lte: upcoming },
+            asset: { status: { in: maintainableStatuses } },
+          },
+          orderBy: [{ nextDueOn: "asc" }, { id: "asc" }],
+          take: perGroup,
+          select: {
+            id: true,
+            task: true,
+            nextDueOn: true,
+            asset: { select: { tag: true } },
+          },
+        });
+        for (const plan of plans)
+          add(
+            "maintenance",
+            plan.id,
+            plan.asset.tag + " · " + plan.task,
+            plan.nextDueOn,
           );
       }
 

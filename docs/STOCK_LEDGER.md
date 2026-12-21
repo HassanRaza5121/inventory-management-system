@@ -55,3 +55,13 @@ Configure pens with base unit `each` and `box = 12`. Receive two boxes into Stor
 - `POST /api/stock/movements/<id>/reverse` requires a new `requestKey`, a reference and a reason.
 - `GET /api/stock/items/<code>` lists precision and conversions. IT can update precision with `PUT /api/stock/items/<code>/scale` and set conversions with `PUT /api/stock/items/<code>/conversions`.
 - IT can update reorder quantities and the inbound reference using `PUT /api/stock/items/<code>/locations/<locationCode>/reorder`. Quantities are decimal strings throughout the API.
+
+## Lots and expiry
+
+In **Stock ledger → Lots and expiry**, filter positive lot balances by item, location or expiry status. Dates use the Asia/Karachi office calendar. A lot is valid through its expiry date. The workspace lists expired stock and stock expiring within 30 days.
+
+- Enter a lot code on an opening movement, receipt or positive adjustment to establish a lot. Enter its expiry at first posting if applicable. Additional receipts for that item and lot keep the recorded expiry. If a lot or expiry was recorded incorrectly, correct the posting and use the correct lot code.
+- Enter the lot code on issues, transfers, supplier returns and negative adjustments that move tracked stock. One posting handles one lot. Employee returns and reversals carry the original lot. Expired lots can be transferred, removed or sent back to a supplier, and cannot be issued or used to fulfill a supply request.
+- Existing balances and new postings without a lot code use the untracked balance. Physical totals include expired stock. Purchasing availability excludes it. Count sessions compare physical item totals. Reconcile a discrepancy attributable to a specific lot through a lot-specific adjustment and recount the position before closing the count.
+
+Purchase receipts can record a lot and expiry for accepted consumables. Post separate receipts for distinct lots. For requests fulfilled from lot stock, enter the lot in **Fulfill from stock** and create a separate fulfillment for each lot.

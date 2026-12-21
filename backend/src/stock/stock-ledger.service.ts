@@ -9,13 +9,14 @@ import { AuditService } from "../audit/audit.service";
 import type { AccountView, AuthRequest } from "../auth/access";
 import { tokenHash } from "../auth/tokens";
 import { DatabaseService } from "../database/database.service";
+import { dateOnly, officeToday } from "../deadlines/calendar";
 import { Prisma, StockMovementKind } from "../generated/prisma/client";
 import {
   authorizeStockWrite,
   lockStockItem,
   movementRole,
 } from "./stock-access";
-import { PostMovement, ReverseMovement } from "./dto";
+import { LotInput, PostMovement, ReverseMovement, lotFingerprint } from "./dto";
 import {
   checkLocations,
   decimalLimit,
@@ -41,6 +42,7 @@ export const movementView = {
   postedAt: true,
   reversesId: true,
   relatedIssueId: true,
+  lot: { select: { code: true, expiresOn: true } },
   reversal: { select: { id: true } },
   entries: {
     select: { locationCode: true, delta: true },
@@ -61,6 +63,7 @@ type Draft = {
   reason: string | null;
   relatedIssueId: string | null;
   reversesId: string | null;
+  lotId: string | null;
 };
 type Posting = Prisma.StockMovementGetPayload<{ select: typeof movementView }>;
 
@@ -142,6 +145,7 @@ export class StockLedgerService {
         reference,
         reason,
         relatedIssueId,
+        ...lotFingerprint(input),
       ]),
     );
     return this.transact(
@@ -159,6 +163,15 @@ export class StockLedgerService {
             : await this.conversion(tx, itemCode, unit);
         const baseQuantity = multiplyExactly(entered, factor);
         validateQuantity(baseQuantity, await getScale(tx, itemCode));
+        const lotId = relatedIssueId
+          ? await this.checkReturn(
+              tx,
+              itemCode,
+              relatedIssueId,
+              baseQuantity,
+              input,
+            )
+          : await this.resolveLot(tx, itemCode, kind, input);
         if (
           kind === "OPENING" &&
           (await tx.stockEntry.findFirst({
@@ -168,8 +181,6 @@ export class StockLedgerService {
         ) {
           throw new ConflictException();
         }
-        if (relatedIssueId)
-          await this.checkReturn(tx, itemCode, relatedIssueId, baseQuantity);
         return {
           kind,
           itemCode,
@@ -183,6 +194,7 @@ export class StockLedgerService {
           reason,
           relatedIssueId,
           reversesId: null,
+          lotId,
         };
       },
     );
@@ -258,6 +270,7 @@ export class StockLedgerService {
           reason,
           relatedIssueId: null,
           reversesId: movement.id,
+          lotId: movement.lotId,
         };
       },
     );
@@ -325,6 +338,7 @@ export class StockLedgerService {
     kind: "ISSUE" | "RECEIPT" | "OPENING" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT",
     reference: string,
     reason: string | null = null,
+    lot: LotInput = {},
   ): Promise<Posting> {
     const item = await usableItem(tx, itemCode);
     await checkLocations(tx, locationCode);
@@ -334,6 +348,7 @@ export class StockLedgerService {
     const fromCode = outgoing ? locationCode : null;
     const toCode = outgoing ? null : locationCode;
     validateShape(kind, fromCode, toCode, null, reason);
+    const lotId = await this.resolveLot(tx, itemCode, kind, lot);
     if (
       kind === "OPENING" &&
       (await tx.stockEntry.findFirst({
@@ -357,6 +372,7 @@ export class StockLedgerService {
         reason,
         relatedIssueId: null,
         reversesId: null,
+        lotId,
       },
       actor,
       randomUUID(),
@@ -381,13 +397,14 @@ export class StockLedgerService {
       (await tx.stockMovement.findUnique({ where: { reversesId: movementId } }))
     )
       throw new ConflictException();
-    // Refuse to remove units after any later debit at that position. The ledger has no lot allocations in this phase.
+    // A later debit from the same lot or untracked balance prevents correction.
     const debit = await tx.stockEntry.findFirst({
       where: {
         locationCode: original.toCode,
         delta: { lt: 0 },
         movement: {
           itemCode: original.itemCode,
+          lotId: original.lotId,
           postedAt: { gte: original.postedAt },
         },
       },
@@ -410,6 +427,7 @@ export class StockLedgerService {
         reason,
         relatedIssueId: null,
         reversesId: movementId,
+        lotId: original.lotId,
       },
       actor,
       randomUUID(),
@@ -473,6 +491,7 @@ export class StockLedgerService {
         itemCode: draft.itemCode,
         baseQuantity: draft.baseQuantity.toString(),
         reversesId: draft.reversesId,
+        lotId: draft.lotId,
       },
     });
     return tx.stockMovement.findUniqueOrThrow({
@@ -498,12 +517,22 @@ export class StockLedgerService {
     itemCode: string,
     relatedIssueId: string,
     baseQuantity: Prisma.Decimal,
-  ): Promise<void> {
+    input: LotInput,
+  ): Promise<string | null> {
     const original = await tx.stockMovement.findFirst({
       where: { id: relatedIssueId, kind: "ISSUE", itemCode, reversal: null },
-      select: { baseQuantity: true },
+      select: {
+        baseQuantity: true,
+        lotId: true,
+        lot: { select: { code: true } },
+      },
     });
     if (!original) throw new ConflictException();
+    if (
+      input.expiresOn ||
+      (input.lotCode && input.lotCode !== original.lot?.code)
+    )
+      throw new ConflictException("A return must use the original issue lot");
     const prior = await tx.stockMovement.aggregate({
       where: { relatedIssueId, reversal: null },
       _sum: { baseQuantity: true },
@@ -512,6 +541,45 @@ export class StockLedgerService {
       baseQuantity.plus(prior._sum.baseQuantity ?? 0).gt(original.baseQuantity)
     )
       throw new ConflictException();
+    return original.lotId;
+  }
+
+  private async resolveLot(
+    tx: Prisma.TransactionClient,
+    itemCode: string,
+    kind: StockMovementKind,
+    { lotCode, expiresOn }: LotInput,
+  ): Promise<string | null> {
+    const incoming =
+      kind === "OPENING" || kind === "RECEIPT" || kind === "ADJUSTMENT_IN";
+    if (expiresOn && (!lotCode || !incoming))
+      throw new BadRequestException(
+        "An expiry date requires an incoming lot code",
+      );
+    if (!lotCode) return null;
+    const date = expiresOn ? dateOnly(expiresOn) : null;
+    const existing = await tx.stockLot.findUnique({
+      where: { itemCode_code: { itemCode, code: lotCode } },
+    });
+    if (existing) {
+      if (date && date.getTime() !== existing.expiresOn?.getTime())
+        throw new ConflictException(
+          "The lot already has a different expiry setting",
+        );
+      if (
+        kind === "ISSUE" &&
+        existing.expiresOn &&
+        existing.expiresOn < officeToday()
+      )
+        throw new ConflictException("Expired lots cannot be issued");
+      return existing.id;
+    }
+    if (!incoming) throw new ConflictException("Stock lot does not exist");
+    const lot = await tx.stockLot.create({
+      data: { itemCode, code: lotCode, expiresOn: date },
+      select: { id: true },
+    });
+    return lot.id;
   }
 
   private async checkPosition(
@@ -527,8 +595,34 @@ export class StockLedgerService {
           },
         },
       });
-      if (!row || row.onHand.lt(draft.baseQuantity))
-        throw new ConflictException();
+      const available = draft.lotId
+        ? ((
+            await tx.stockLotPosition.findUnique({
+              where: {
+                lotId_locationCode: {
+                  lotId: draft.lotId,
+                  locationCode: draft.fromCode,
+                },
+              },
+            })
+          )?.onHand ?? new Prisma.Decimal(0))
+        : (row?.onHand ?? new Prisma.Decimal(0)).minus(
+            (
+              await tx.stockLotPosition.aggregate({
+                where: {
+                  locationCode: draft.fromCode,
+                  lot: { itemCode: draft.itemCode },
+                },
+                _sum: { onHand: true },
+              })
+            )._sum.onHand ?? 0,
+          );
+      if (available.lt(draft.baseQuantity))
+        throw new ConflictException(
+          draft.lotId
+            ? "Insufficient stock in this lot"
+            : "Insufficient untracked stock",
+        );
     }
     if (draft.toCode) {
       const row = await tx.stockPosition.findUnique({

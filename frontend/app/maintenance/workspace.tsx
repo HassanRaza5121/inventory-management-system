@@ -15,6 +15,7 @@ import {
   value,
 } from "../assets/asset-client";
 import { Lookup } from "../assets/lookup";
+import { PreventiveSchedules } from "./preventive-schedules";
 
 interface Incident {
   id: string;
@@ -223,6 +224,9 @@ export function MaintenanceWorkspace({
         <p role="alert" className="text-sm text-red-900">
           {failure}
         </p>
+      )}
+      {(it || executive) && (
+        <PreventiveSchedules manage={it} initialTag={tag} />
       )}
       {roles && ((reportOwn && assetId) || it) && (
         <form

@@ -137,3 +137,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **AST-02, PUR-01 and HR-01** — Expected returns, outstanding promised deliveries and in-scope clearance due dates generate workspace reminders. Completion removes the corresponding reminder. Dates and tracking updates are audited.
 - **CNT-01** — A scheduled count leaves the assigned counter’s normal access available until an authorized reviewer starts it. A retry creates only one occurrence and the recurring schedule advances to the next future due date.
+
+## Stock lot and preventive maintenance evidence
+
+- **STK-LOT-01** — Record optional item-level lot codes and expiry dates for incoming stock, preserve lot identity through transfers, returns and reversals, and isolate each lot balance from untracked stock. Surface dated balances in **Lots and expiry** and block issues of expired lots.
+- **MNT-PM-01** — Permit IT to create recurring plans against serviceable equipment, record each due occurrence once and archive the schedule. Let executives review the plan and its immutable service log. Show upcoming service in the workspace.

@@ -32,6 +32,8 @@ import { EmployeeImportService } from "./catalog/employee-import.service";
 import { API_SETTINGS, ApiSettings } from "./config/environment";
 import { DatabaseService } from "./database/database.service";
 import { MaintenanceController } from "./maintenance/maintenance.controller";
+import { PreventiveController } from "./maintenance/preventive.controller";
+import { PreventiveService } from "./maintenance/preventive.service";
 import { MaintenanceService } from "./maintenance/maintenance.service";
 import { PilotController } from "./pilot/pilot.controller";
 import { OpeningImportService } from "./pilot/opening-import.service";
@@ -70,6 +72,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     PurchasingController,
     ClearanceController,
     MaintenanceController,
+    PreventiveController,
     PilotController,
     SourcingController,
     FinanceController,
@@ -97,6 +100,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     PurchasingService,
     ClearanceService,
     MaintenanceService,
+    PreventiveService,
     OpeningImportService,
     ReconciliationService,
     SourcingService,

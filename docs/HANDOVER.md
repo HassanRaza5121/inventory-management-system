@@ -33,3 +33,9 @@ Record the observed results with the [user-acceptance checklist](UAT.md). Use th
 The fresh GitHub checkout used Node.js 24, npm 11, Docker Compose 2 and PostgreSQL 17. Dependency installation from the lockfile, Prisma validation, clean and repeat migration, schema drift, lint, type checks, both production builds and 59 tests passed. The deployment rehearsal also verified readiness, restricted runtime permissions and recovery of a synthetic record in six seconds. This timing describes the small rehearsal fixture.
 
 Earlier Chromium checks covered purchasing, custody, stock counts, reports, administration and audit scenarios with synthetic identities. The Windows WSL 2 instructions use the same Linux commands. Physical devices, a Windows host, production TLS and live Entra authentication remain company acceptance checks.
+
+## Lot and preventive maintenance demo
+
+Sign in as **Administrator**. Open **Stock ledger → Lots and expiry** to compare the expired, near-expiry and in-date screen-cleaning kit lots. Open **Asset maintenance → Preventive maintenance schedules** to see an overdue UPS load test, upcoming projector cleaning, and recorded UPS self-test under **Service history**.
+
+To reload these examples on the existing local synthetic demo instance, run `node backend/scripts/seed-tracking-demo.mjs` from the repository root after building the backend and applying the migrations. The script expects the demo catalog and equipment, an active Administrator demo sign-in, and the local web app on port 3000. If the origin guard uses a different public origin, set `AUTH_PUBLIC_ORIGIN` to the same value used by the demo API. For another local port, set `INVENTORY_DEMO_URL`.

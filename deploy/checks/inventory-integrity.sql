@@ -13,6 +13,17 @@ BEGIN
     WHERE coalesce(p.on_hand, 0) <> coalesce(ledger.quantity, 0)
   ) THEN RAISE EXCEPTION 'Stock projection differs from posted ledger'; END IF;
 
+  IF to_regclass('public.stock_lot_positions') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM (
+        SELECT m.lot_id, e.location_code, sum(e.delta) AS quantity
+        FROM stock_entries e JOIN stock_movements m ON m.id = e.movement_id
+        WHERE m.lot_id IS NOT NULL GROUP BY m.lot_id, e.location_code
+      ) ledger FULL JOIN stock_lot_positions p USING (lot_id, location_code)
+      WHERE coalesce(p.on_hand, 0) <> coalesce(ledger.quantity, 0)
+    ) THEN RAISE EXCEPTION 'Stock lot projection differs from posted ledger'; END IF;
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM assets a LEFT JOIN LATERAL (
       SELECT count(*) AS open_count FROM asset_assignments h

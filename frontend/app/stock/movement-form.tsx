@@ -49,6 +49,7 @@ export function MovementForm({
     "TRANSFER",
     "ADJUSTMENT_IN",
   ].includes(kind);
+  const acceptsExpiry = ["OPENING", "RECEIPT", "ADJUSTMENT_IN"].includes(kind);
   const requiresReason = [
     "SUPPLIER_RETURN",
     "ADJUSTMENT_IN",
@@ -77,6 +78,8 @@ export function MovementForm({
       itemCode: text(form, "itemCode"),
       quantity: text(form, "quantity"),
       unit: text(form, "unit"),
+      lotCode: text(form, "lotCode") || undefined,
+      expiresOn: text(form, "expiresOn") || undefined,
       reference: text(form, "reference"),
       reason: text(form, "reason") || undefined,
       fromCode: from ? text(form, "fromCode") : undefined,
@@ -96,8 +99,11 @@ export function MovementForm({
         requestKey: submission.current.key,
       });
       if (response.status === 409) {
+        const problem = await response.json().catch(() => null);
         setError(
-          "This movement conflicts with the current stock or linked records. Check the available quantity, location and issue before retrying.",
+          typeof problem?.message === "string" && problem.message !== "Conflict"
+            ? problem.message
+            : "This movement conflicts with the current stock or linked records. Check the available quantity, location and issue before retrying.",
         );
       } else if (!response.ok) {
         setError(
@@ -238,6 +244,31 @@ export function MovementForm({
             required
           />
         </label>
+        {kind === "RETURN" ? (
+          <p className="text-sm text-stone-600 sm:col-span-2">
+            A return uses the lot from the original issue.
+          </p>
+        ) : (
+          <label className="text-sm">
+            Lot code (optional)
+            <input name="lotCode" className={inputStyle} maxLength={32} />
+            <span className="text-xs text-stone-600">
+              Enter the code for tracked stock. Leave blank for untracked stock.
+            </span>
+          </label>
+        )}
+        {acceptsExpiry && (
+          <label className="text-sm">
+            Expiry date (optional)
+            <input
+              name="expiresOn"
+              type="date"
+              className={inputStyle}
+              min="2000-01-01"
+              max="2099-12-31"
+            />
+          </label>
+        )}
         <label className="text-sm sm:col-span-2">
           Reference
           <input
