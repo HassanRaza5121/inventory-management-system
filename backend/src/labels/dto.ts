@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsIn,
+  IsOptional,
   Matches,
   ArrayMaxSize,
   ArrayMinSize,
@@ -18,6 +19,10 @@ export class LabelLookup {
 export class LabelBatch {
   @IsIn(["a4", "single"])
   layout!: "a4" | "single";
+
+  @IsOptional()
+  @IsIn(["code128", "qr"])
+  format?: "code128" | "qr";
 
   @Matches(/^[ -~]*\S[ -~]*$/)
   @MaxLength(70)

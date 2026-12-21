@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added QR labels and an operator checklist and verifier for release acceptance.
+
 - Added a role-based sidebar, operational dashboards and reports, and configurable independent Finance sign-off.
 
 - Added employee return requests, Stores verification, assigned technician work queues and equipment warranty reminders.

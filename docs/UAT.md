@@ -30,3 +30,5 @@ Use a separate account for each participant. For each exercise, record the date,
 ## Company acceptance
 
 Named operators, approved source data, physical opening counts, actual Microsoft Entra access, scanner and printer trials, recovery targets, and the sponsor's sign-off are pending. Use the [pilot guide](PILOT.md) to schedule the supervised session and record exceptions.
+
+For the consolidated checklist covering approvals, QR, service operations and the new release evidence manifest, see [Production release acceptance](RELEASE_ACCEPTANCE.md).

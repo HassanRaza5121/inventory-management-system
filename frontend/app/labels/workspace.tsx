@@ -129,8 +129,12 @@ export function LabelWorkspace({ initialCode }: { initialCode: string }) {
     setMessage("");
     setCamera(true);
     try {
-      if (!(await Detector.getSupportedFormats()).includes("code_128"))
-        throw new Error("Code 128 unavailable");
+      const supported = await Detector.getSupportedFormats();
+      const formats = ["code_128", "qr_code"].filter((format) =>
+        supported.includes(format),
+      );
+      if (!formats.length)
+        throw new Error("Barcode and QR scanning unavailable");
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
@@ -144,7 +148,7 @@ export function LabelWorkspace({ initialCode }: { initialCode: string }) {
       video.srcObject = stream;
       await video.play();
       if (active !== generation.current) return;
-      const detector = new Detector({ formats: ["code_128"] });
+      const detector = new Detector({ formats });
       let previous = 0;
       async function scan(now: number) {
         if (active !== generation.current) return;
@@ -217,7 +221,7 @@ export function LabelWorkspace({ initialCode }: { initialCode: string }) {
           hidden={!camera}
           muted
           playsInline
-          aria-label="Barcode camera"
+          aria-label="Barcode and QR camera"
         />
         <p className="text-sm text-stone-700">
           Use I: followed by an item code, or L: followed by a bin code, to look
@@ -273,6 +277,7 @@ function PrintLabels({ initialCode }: { initialCode: string }) {
       const response = await post("/api/labels/pdf", {
         companyName: value(data, "companyName"),
         layout: value(data, "layout"),
+        format: value(data, "format"),
         codes,
       });
       if (!response.ok) throw new Error("PDF unavailable");
@@ -313,6 +318,13 @@ function PrintLabels({ initialCode }: { initialCode: string }) {
           <select className={inputClass} name="layout">
             <option value="a4">A4 sheets · 14 labels per sheet</option>
             <option value="single">Individual label · 88 × 42 mm</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Label format
+          <select className={inputClass} name="format">
+            <option value="code128">Code 128 barcode</option>
+            <option value="qr">QR code</option>
           </select>
         </label>
       </div>
