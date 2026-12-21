@@ -211,6 +211,31 @@ export function workspaceHome(account: Account) {
       title: "Department manager workspace",
     };
   }
+  const operations = [
+    { role: "IT_HEAD", path: "/workspace/it", title: "IT Head workspace" },
+    {
+      role: "TECHNICIAN",
+      path: "/workspace/technician",
+      title: "Technician workspace",
+    },
+    {
+      role: "STORE_ADMIN",
+      path: "/workspace/stores",
+      title: "Stores workspace",
+    },
+    {
+      role: "PROCUREMENT",
+      path: "/workspace/procurement",
+      title: "Procurement workspace",
+    },
+    {
+      role: "EXECUTIVE",
+      path: "/workspace/executive",
+      title: "Executive workspace",
+    },
+  ] as const;
+  const workspace = operations.find(({ role }) => account.roles.includes(role));
+  if (workspace) return { path: workspace.path, title: workspace.title };
   if (account.roles.length === 1 && account.roles.includes("EMPLOYEE")) {
     return { path: "/workspace/employee", title: "Employee workspace" };
   }

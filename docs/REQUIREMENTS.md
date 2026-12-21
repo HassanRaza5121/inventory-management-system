@@ -126,7 +126,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 ## Role-based demo evidence
 
-- **SEC-01 and AUTH-02** — Follow the [demo sign-in guide](DEMO_SIGN_IN.md) to verify three distinct sessions, scoped navigation, forbidden deep links and sign-out. The normal API's test suite verifies that demo access is disabled.
+- **SEC-01 and AUTH-02** — Follow the [demo sign-in guide](DEMO_SIGN_IN.md) to verify a distinct session for each of the ten product roles, scoped navigation, forbidden deep links and sign-out. The normal API's test suite verifies that demo access is disabled.
 
 ## Operational queue evidence
 

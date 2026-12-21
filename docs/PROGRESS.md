@@ -175,3 +175,8 @@
 
 - Added QR labels alongside Code 128 and selected camera formats based on browser support.
 - Added an operator release verifier and a role-by-role checklist for reconciliation, physical scanning and company acceptance.
+
+## Complete demo role roster
+
+- Added distinct demo sign-ins for all ten product roles and retained the Administrator walkthrough. Each dedicated account opens a role-specific workspace and uses the ordinary resource permissions.
+- Added a repeatable seed for the isolated preview and documented the role journeys.

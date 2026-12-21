@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 export interface DemoCredential {
-  persona: "Administrator" | "Employee" | "HR";
+  persona: string;
+  description: string;
   login: string;
   password: string;
 }
@@ -12,12 +13,6 @@ const field =
   "mt-1.5 block w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900";
 const button =
   "block w-full rounded-lg bg-[#12362b] px-4 py-3 text-center text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50";
-const personaAccess = {
-  Administrator: "Account administration, inventory and audit",
-  Employee: "Personal equipment, handovers and supply requests",
-  HR: "Department clearance and scoped staff reports",
-};
-
 function PasswordForm({
   busy,
   onSubmit,
@@ -105,16 +100,15 @@ export function SignInScreen({
   message: string;
   onSignIn: (method: "demo" | "emergency", input: object) => Promise<void>;
 }) {
-  const [persona, setPersona] =
-    useState<DemoCredential["persona"]>("Administrator");
+  const [persona, setPersona] = useState<string>();
   const [open, setOpen] = useState(false);
   const signInHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (open) signInHeading.current?.focus();
   }, [open]);
-  const demo = methods?.demo?.find(
-    (credential) => credential.persona === persona,
-  );
+  const demo =
+    methods?.demo?.find((credential) => credential.persona === persona) ??
+    methods?.demo?.[0];
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
       <section className="flex min-h-[31rem] flex-col justify-center rounded-2xl border border-stone-200 bg-white px-6 py-8 sm:px-10">
@@ -172,7 +166,7 @@ export function SignInScreen({
           {open && demo && (
             <div className="mt-6">
               <div
-                className="grid grid-cols-3 gap-1 rounded-lg bg-[#eff3ef] p-1"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-[#eff3ef] p-1 sm:grid-cols-3"
                 role="group"
                 aria-label="Demo accounts"
               >
@@ -180,11 +174,11 @@ export function SignInScreen({
                   <button
                     key={option}
                     type="button"
-                    aria-pressed={option === persona}
+                    aria-pressed={option === demo.persona}
                     disabled={busy}
                     className={
-                      "rounded-md px-1 py-2 text-xs font-semibold sm:text-sm " +
-                      (option === persona
+                      "min-h-10 rounded-md px-1.5 py-2 text-xs font-semibold " +
+                      (option === demo.persona
                         ? "bg-white text-emerald-950 shadow-sm"
                         : "text-stone-700 hover:bg-white/60")
                     }
@@ -194,9 +188,7 @@ export function SignInScreen({
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-stone-600">
-                {personaAccess[persona]}
-              </p>
+              <p className="mt-2 text-xs text-stone-600">{demo.description}</p>
               <div className="my-4 rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-xs leading-6 text-emerald-950">
                 <span className="font-semibold">Demo credentials</span>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3">

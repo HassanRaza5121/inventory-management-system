@@ -20,7 +20,7 @@ import type { Response } from "express";
 import { API_SETTINGS, ApiSettings } from "../config/environment";
 import { DatabaseService } from "../database/database.service";
 import { AuthRequest, isActive, OriginGuard, SessionGuard } from "./access";
-import { DemoAccess } from "./demo-access";
+import { DemoAccess, matchesDemoRoles } from "./demo-access";
 import { PasswordLogin } from "./dto";
 import { IDENTITY_PROVIDER, IdentityProvider } from "./oidc";
 import { verifyPassword } from "./password";
@@ -237,15 +237,24 @@ export class AuthController {
     const access = this.demoAccess;
     if (!access) throw new NotFoundException();
     await this.passwordSignIn(request, response, "demo", async () => {
-      const employeeRef = await access.authenticate(
-        input.login,
-        input.password,
-      );
-      if (!employeeRef) return;
+      const identity = await access.authenticate(input.login, input.password);
+      if (!identity) return;
       const account = await this.database.account.findUnique({
-        where: { employeeRef },
+        where: { employeeRef: identity.employeeRef },
+        select: {
+          id: true,
+          enabled: true,
+          employmentStatus: true,
+          roles: true,
+          employee: { select: { active: true } },
+        },
       });
-      return account && isActive(account) ? account.id : undefined;
+      return account &&
+        isActive(account) &&
+        account.employee?.active &&
+        matchesDemoRoles(identity.persona, account.roles)
+        ? account.id
+        : undefined;
     });
   }
 
