@@ -154,3 +154,9 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **AST-RET-01** — An accountable recipient can request a return. Stores verifies the physical asset before closing custody and records condition and accessory status. Clearance retains outstanding custody until an accepted return or authorized disposition.
 - **MNT-TECH-01** — IT Head assigns incidents. Only the assigned technician can act on a technician's job, and only approved service actions are available. Release and disposition require their existing authorities.
 - **MNT-WAR-01** — Record equipment warranty expiry and supporting references, scope writes to IT Head or an assigned technician, and display warnings to authorized users.
+
+## Role dashboards and independent Finance sign-off
+
+- **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar and see action counts from their assigned scope.
+- **RPT-OPS-01** — Authorized users can view and export current stock by location, net monthly consumption, pending returns and warranty expiry.
+- **FIN-02** — When enabled by policy, Finance signs off before Executive approval. The requester, beneficiary and proposer cannot record Finance sign-off. A Finance signer cannot also give Executive approval on that order.

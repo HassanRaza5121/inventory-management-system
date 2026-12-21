@@ -42,7 +42,7 @@ export class FinanceController {
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "no-store")
   setPolicy(@Body() input: ApprovalPolicyInput, @Req() request: AuthRequest) {
-    return this.service.setPolicy(input.secondApprovalFrom, request);
+    return this.service.setPolicy(input, request);
   }
 
   @Get("orders/:orderId/credits")

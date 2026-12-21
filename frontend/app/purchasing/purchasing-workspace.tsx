@@ -39,6 +39,9 @@ interface Order {
   quoteId?: string | null;
   reportingTotal?: string;
   requiresSecond?: boolean;
+  financeSignoffRequired?: boolean;
+  financeApprovedAt?: string | null;
+  financeApprovedBy?: string | null;
   firstApprover?: string | null;
   request: { itemCode: string; locationCode: string; kind: string };
 }
@@ -315,6 +318,7 @@ function Orders({
     revision,
   );
   const exec = actor.roles.includes("EXECUTIVE");
+  const finance = actor.roles.includes("FINANCE_MANAGER");
   const buyer = actor.roles.includes("PROCUREMENT");
   const store = actor.roles.includes("STORE_ADMIN");
   const it = actor.roles.includes("IT_HEAD");
@@ -342,6 +346,7 @@ function Orders({
         >
           <option value="">All orders</option>
           <option value="PENDING">Awaiting approval</option>
+          <option value="finance">Awaiting Finance sign-off</option>
           <option value="APPROVED">Ready to issue</option>
           <option value="receiving">Outstanding deliveries</option>
           <option value="overdue">Overdue deliveries</option>
@@ -460,43 +465,97 @@ function Orders({
                 View sourcing evidence
               </Link>
             )}
-            {row.state === "PENDING" && exec && row.proposedBy !== actor.id && (
-              <>
-                {row.requiresSecond && row.firstApprover && (
-                  <p className="text-sm">
-                    First approval recorded. A different Executive must approve.
+            {row.state === "PENDING" &&
+              row.financeSignoffRequired &&
+              !row.financeApprovedAt && (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold">
+                    Awaiting Finance sign-off
                   </p>
-                )}
-                {row.firstApprover !== actor.id && (
+                  {finance && row.proposedBy !== actor.id && (
+                    <>
+                      <Action
+                        path={`/api/purchasing/orders/${row.id}/transition`}
+                        label="Record Finance sign-off"
+                        shape={(data) => ({
+                          ...data,
+                          action: "finance-approve",
+                        })}
+                        changed={() => changed("Finance sign-off recorded.")}
+                      >
+                        <Field
+                          name="note"
+                          label="Finance note (optional)"
+                          optional
+                          length={300}
+                        />
+                      </Action>
+                      <Action
+                        path={`/api/purchasing/orders/${row.id}/transition`}
+                        label="Reject on behalf of Finance"
+                        shape={(data) => ({
+                          ...data,
+                          action: "finance-reject",
+                        })}
+                        changed={() => changed("Finance rejection recorded.")}
+                      >
+                        <Field
+                          name="note"
+                          label="Reason for Finance rejection"
+                          length={300}
+                        />
+                      </Action>
+                    </>
+                  )}
+                </div>
+              )}
+            {row.financeApprovedAt && (
+              <p className="text-sm">
+                Finance signed off · {row.financeApprovedAt.slice(0, 10)}
+              </p>
+            )}
+            {row.state === "PENDING" &&
+              exec &&
+              row.proposedBy !== actor.id &&
+              row.financeApprovedBy !== actor.id &&
+              (!row.financeSignoffRequired || row.financeApprovedAt) && (
+                <>
+                  {row.requiresSecond && row.firstApprover && (
+                    <p className="text-sm">
+                      First approval recorded. A different Executive must
+                      approve.
+                    </p>
+                  )}
+                  {row.firstApprover !== actor.id && (
+                    <Action
+                      path={`/api/purchasing/orders/${row.id}/transition`}
+                      shape={() => ({ action: "approve" })}
+                      label={
+                        row.requiresSecond
+                          ? row.firstApprover
+                            ? "Record final approval"
+                            : "Record first approval"
+                          : "Approve order"
+                      }
+                      changed={() =>
+                        changed(
+                          row.requiresSecond && !row.firstApprover
+                            ? "First approval recorded."
+                            : "Purchase terms approved.",
+                        )
+                      }
+                    />
+                  )}
                   <Action
                     path={`/api/purchasing/orders/${row.id}/transition`}
-                    shape={() => ({ action: "approve" })}
-                    label={
-                      row.requiresSecond
-                        ? row.firstApprover
-                          ? "Record final approval"
-                          : "Record first approval"
-                        : "Approve order"
-                    }
-                    changed={() =>
-                      changed(
-                        row.requiresSecond && !row.firstApprover
-                          ? "First approval recorded."
-                          : "Purchase terms approved.",
-                      )
-                    }
-                  />
-                )}
-                <Action
-                  path={`/api/purchasing/orders/${row.id}/transition`}
-                  shape={(data) => ({ ...data, action: "reject" })}
-                  label="Reject order"
-                  changed={() => changed("Purchase proposal rejected.")}
-                >
-                  <Field name="note" label="Rejection reason" length={300} />
-                </Action>
-              </>
-            )}
+                    shape={(data) => ({ ...data, action: "reject" })}
+                    label="Reject order"
+                    changed={() => changed("Purchase proposal rejected.")}
+                  >
+                    <Field name="note" label="Rejection reason" length={300} />
+                  </Action>
+                </>
+              )}
             {row.state === "APPROVED" && buyer && (
               <Action
                 path={`/api/purchasing/orders/${row.id}/transition`}
@@ -726,7 +785,13 @@ export function PurchasingWorkspace({
   if (!session.data) return <p role="alert">{session.error}</p>;
   const actor = session.data;
   const canSeeOrders = actor.roles.some((role) =>
-    ["IT_HEAD", "STORE_ADMIN", "PROCUREMENT", "EXECUTIVE"].includes(role),
+    [
+      "IT_HEAD",
+      "STORE_ADMIN",
+      "PROCUREMENT",
+      "EXECUTIVE",
+      "FINANCE_MANAGER",
+    ].includes(role),
   );
   function changed(next: string) {
     setMessage(next);

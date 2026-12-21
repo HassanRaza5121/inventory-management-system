@@ -19,3 +19,9 @@ After goods have been received, Procurement can open **Supplier credits** on the
 Approved credits cannot exceed the received value. A physical receipt correction through the receiving workflow is blocked if it would bring received value below the existing approved credits. Use the receipt-correction process for inventory changes and the supplier-credit process for invoice allowances.
 
 Use the budget report to review allocation, open commitments, accepted value net of approved credits, and available balance. Confirm the company’s approved rate sources, budget allocations, threshold and accounting posting process before using real supplier records.
+
+## Independent Finance sign-off
+
+Super Admin can require Finance sign-off when publishing a purchase approval policy. New and revised budget-controlled purchase orders snapshot that setting. Assign the Finance Manager role to a separate eligible reviewer. In **Requests and purchasing → Orders → Awaiting Finance sign-off**, review the price and budget context before recording sign-off or rejection. A rejection needs a reason.
+
+The requester, beneficiary, and proposal author cannot sign off. The Finance signer cannot also approve the same order as Executive. Existing approval thresholds still determine whether one or two Executive approvals are needed after Finance. Policy changes apply on the next proposal or revision, so historical commitments retain their controls.

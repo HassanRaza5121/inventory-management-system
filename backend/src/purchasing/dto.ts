@@ -46,6 +46,7 @@ const orderViews = [
   ...Object.values(PurchaseState),
   "receiving",
   "overdue",
+  "finance",
 ] as const;
 
 export class OrderQuery extends PurchaseQuery {
@@ -150,8 +151,21 @@ export class TermsInput {
 }
 
 export class PurchaseDecision {
-  @IsIn(["approve", "reject", "issue", "cancel"])
-  action!: "approve" | "reject" | "issue" | "cancel";
+  @IsIn([
+    "approve",
+    "reject",
+    "issue",
+    "cancel",
+    "finance-approve",
+    "finance-reject",
+  ])
+  action!:
+    | "approve"
+    | "reject"
+    | "issue"
+    | "cancel"
+    | "finance-approve"
+    | "finance-reject";
 
   @IsOptional()
   @Matches(namePattern)

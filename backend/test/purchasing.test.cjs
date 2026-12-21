@@ -1148,4 +1148,67 @@ describe("stock-aware requests and purchasing", () => {
     await departmentDecision(withdrawn.id, "cancel", hr).expect(201);
     await departmentDecision(withdrawn.id, "approve").expect(409);
   });
+  test("requires configured Finance sign-off before an independent Executive approves", async () => {
+    const finance = await person("SIGNOFF", ["FINANCE_MANAGER", "EXECUTIVE"]);
+    const admin = await person("SIGNOFF-ADMIN", ["SUPER_ADMIN"]);
+    const policyPath = "/api/purchasing/finance/policy";
+    await api("post", policyPath, admin)
+      .send({ secondApprovalFrom: "250000", financeSignoffRequired: true })
+      .expect(201);
+    try {
+      const supply = await approvedSupply({ quantity: "100" });
+      const order = (await propose(supply.id)).body;
+      expect(order).toMatchObject({
+        financeSignoffRequired: true,
+        financeApprovedAt: null,
+      });
+      await transition(order.id, "approve", executive).expect(409);
+      await transition(order.id, "finance-approve", executive).expect(403);
+      const queue = (
+        await api("get", "/api/purchasing/orders?view=finance", finance).expect(
+          200,
+        )
+      ).body;
+      expect(queue.items).toContainEqual(
+        expect.objectContaining({ id: order.id, unitPrice: "10.25" }),
+      );
+      const dashboard = (
+        await api("get", "/api/reports/workspace", finance).expect(200)
+      ).body;
+      expect(dashboard.tiles).toContainEqual(
+        expect.objectContaining({ label: "Orders awaiting Finance", count: 1 }),
+      );
+      const accepted = (
+        await transition(
+          order.id,
+          "finance-approve",
+          finance,
+          "Budget reviewed",
+        ).expect(201)
+      ).body;
+      expect(accepted).toMatchObject({
+        state: "PENDING",
+        financeApprovedBy: finance.id,
+        financeApprovalNote: "Budget reviewed",
+      });
+      await transition(order.id, "finance-approve", finance).expect(409);
+      await transition(order.id, "approve", finance).expect(403);
+      await transition(order.id, "approve", executive).expect(201);
+      await transition(order.id, "issue", issuer).expect(201);
+      await api("get", "/api/reports?kind=spending", finance).expect(200);
+      await api("get", "/api/reports?kind=warranties", other).expect(403);
+      const consumption = await api("get", "/api/reports", clerk)
+        .query({ kind: "consumption", locationCode: room })
+        .expect(200);
+      expect(
+        Number(
+          consumption.body.rows.find((row) => row.itemCode === pen)?.quantity,
+        ),
+      ).toBe(6);
+    } finally {
+      await api("post", policyPath, admin)
+        .send({ secondApprovalFrom: "250000", financeSignoffRequired: false })
+        .expect(201);
+    }
+  });
 });

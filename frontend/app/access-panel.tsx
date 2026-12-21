@@ -14,6 +14,7 @@ import {
 import { SignInScreen, type DemoCredential } from "./sign-in-screen";
 export type { Account } from "./workspace-access";
 
+import { WorkspaceMetrics } from "./workspace-metrics";
 import { WorkspaceReminders } from "./workspace-reminders";
 
 interface Methods {
@@ -486,6 +487,7 @@ export function AccessPanel({
           or cancelled.
         </p>
       )}
+      {!account.blindCounting && <WorkspaceMetrics />}
       {!account.blindCounting && <WorkspaceReminders />}
       {quickLinks.length > 0 && (
         <section

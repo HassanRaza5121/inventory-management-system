@@ -22,6 +22,12 @@ export class ReportController {
     return this.service.dashboard(request);
   }
 
+  @Get("workspace")
+  @Header("Cache-Control", "no-store")
+  workspace(@Req() request: AuthRequest) {
+    return this.service.workspace(request);
+  }
+
   @Get()
   @Header("Cache-Control", "no-store")
   entries(@Query() query: ReadReport, @Req() request: AuthRequest) {

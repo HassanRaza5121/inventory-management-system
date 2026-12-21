@@ -8,6 +8,10 @@ export const reportKinds = [
   "shortages",
   "repairs",
   "licenses",
+  "stock",
+  "consumption",
+  "returns",
+  "warranties",
 ] as const;
 export type ReportKind = (typeof reportKinds)[number];
 

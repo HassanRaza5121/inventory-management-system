@@ -1,3 +1,4 @@
+import { IsBoolean } from "class-validator";
 import { Transform } from "class-transformer";
 import {
   IsIn,
@@ -49,6 +50,10 @@ export class BudgetInput {
 export class ApprovalPolicyInput {
   @Matches(money)
   secondApprovalFrom!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  financeSignoffRequired?: boolean;
 }
 
 export class SupplierCreditInput {

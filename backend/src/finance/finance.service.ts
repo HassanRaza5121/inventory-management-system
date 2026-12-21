@@ -25,13 +25,21 @@ import {
   fiscalYear,
 } from "./finance-rules";
 
+import type { ApprovalPolicyInput } from "./dto";
+
 const readers: AppRole[] = [
+  "FINANCE_MANAGER",
   "SUPER_ADMIN",
   "IT_HEAD",
   "PROCUREMENT",
   "EXECUTIVE",
 ];
-const priceReaders: AppRole[] = ["IT_HEAD", "PROCUREMENT", "EXECUTIVE"];
+const priceReaders: AppRole[] = [
+  "IT_HEAD",
+  "PROCUREMENT",
+  "EXECUTIVE",
+  "FINANCE_MANAGER",
+];
 type Tx = Prisma.TransactionClient;
 
 function authorize(actor: AccountView, roles: AppRole[]) {
@@ -102,7 +110,11 @@ export class FinanceService {
         }
         const policy = await tx.purchaseApprovalPolicy.findFirstOrThrow({
           orderBy: { version: "desc" },
-          select: { version: true, secondApprovalFrom: true },
+          select: {
+            version: true,
+            secondApprovalFrom: true,
+            financeSignoffRequired: true,
+          },
         });
         return {
           year,
@@ -148,12 +160,17 @@ export class FinanceService {
     });
   }
 
-  setPolicy(value: string, request: AuthRequest) {
-    const secondApprovalFrom = new Prisma.Decimal(value);
+  setPolicy(input: ApprovalPolicyInput, request: AuthRequest) {
+    const secondApprovalFrom = new Prisma.Decimal(input.secondApprovalFrom);
     if (secondApprovalFrom.lte(0)) throw new BadRequestException();
     return this.write(request, ["SUPER_ADMIN"], async (tx, actor) => {
+      const previous = await tx.purchaseApprovalPolicy.findFirstOrThrow({
+        orderBy: { version: "desc" },
+      });
+      const financeSignoffRequired =
+        input.financeSignoffRequired ?? previous.financeSignoffRequired;
       const policy = await tx.purchaseApprovalPolicy.create({
-        data: { secondApprovalFrom },
+        data: { secondApprovalFrom, financeSignoffRequired },
       });
       await this.log(
         tx,
@@ -161,7 +178,10 @@ export class FinanceService {
         actor.id,
         "policy_published",
         String(policy.version),
-        { secondApprovalFrom: value },
+        {
+          secondApprovalFrom: input.secondApprovalFrom,
+          financeSignoffRequired,
+        },
       );
       return policy;
     });

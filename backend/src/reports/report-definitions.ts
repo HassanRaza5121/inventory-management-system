@@ -68,6 +68,52 @@ export const definitions: Record<
       col("cost", "Recorded repair cost (PKR)", true),
     ],
   },
+  stock: {
+    title: "Current stock by location",
+    columns: [
+      col("itemCode", "Item code"),
+      col("item", "Item"),
+      col("location", "Location"),
+      col("unit", "Base unit"),
+      col("onHand", "On hand", true),
+      col("inbound", "Expected inbound", true),
+    ],
+  },
+  consumption: {
+    title: "Monthly stock consumption",
+    columns: [
+      col("month", "Month"),
+      col("itemCode", "Item code"),
+      col("item", "Item"),
+      col("location", "Location"),
+      col("unit", "Base unit"),
+      col("quantity", "Net issued", true),
+    ],
+  },
+  returns: {
+    title: "Pending equipment returns",
+    columns: [
+      col("tag", "Asset tag"),
+      col("item", "Item"),
+      col("holder", "Accountable holder"),
+      col("department", "Department"),
+      col("location", "Physical location"),
+      col("requestedOn", "Return requested"),
+      col("dueOn", "Expected return"),
+    ],
+  },
+  warranties: {
+    title: "Equipment warranty expiry",
+    columns: [
+      col("tag", "Asset tag"),
+      col("item", "Item"),
+      col("location", "Location"),
+      col("provider", "Provider"),
+      col("reference", "Warranty reference"),
+      col("expiresOn", "Expiry date"),
+      col("days", "Days to expiry", true),
+    ],
+  },
   licenses: {
     title: "License usage and renewals",
     columns: [

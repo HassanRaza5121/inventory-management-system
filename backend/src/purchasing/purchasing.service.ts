@@ -62,7 +62,13 @@ const readers: AppRole[] = [
   "PROCUREMENT",
   "EXECUTIVE",
 ];
-const priceReaders: AppRole[] = ["IT_HEAD", "PROCUREMENT", "EXECUTIVE"];
+const orderReaders: AppRole[] = [...readers, "FINANCE_MANAGER"];
+const priceReaders: AppRole[] = [
+  "IT_HEAD",
+  "PROCUREMENT",
+  "EXECUTIVE",
+  "FINANCE_MANAGER",
+];
 const receiptFields = {
   id: true,
   orderId: true,
@@ -179,16 +185,22 @@ export class PurchasingService {
   async orders(query: OrderQuery, context: AuthRequest) {
     const actor = context.sessionAccount;
     if (!actor) throw new UnauthorizedException();
-    if (!has(actor, readers)) throw new ForbiddenException();
+    if (!has(actor, orderReaders)) throw new ForbiddenException();
     const where: Prisma.PurchaseOrderWhereInput =
-      query.view === "receiving" || query.view === "overdue"
+      query.view === "finance"
         ? {
-            state: "ISSUED",
-            quantity: { gt: this.db.purchaseOrder.fields.accepted },
-            promisedOn:
-              query.view === "overdue" ? { lt: officeToday() } : undefined,
+            state: "PENDING",
+            financeSignoffRequired: true,
+            financeApprovedAt: null,
           }
-        : { state: query.view };
+        : query.view === "receiving" || query.view === "overdue"
+          ? {
+              state: "ISSUED",
+              quantity: { gt: this.db.purchaseOrder.fields.accepted },
+              promisedOn:
+                query.view === "overdue" ? { lt: officeToday() } : undefined,
+            }
+          : { state: query.view };
     const rows = await this.db.purchaseOrder.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -249,7 +261,7 @@ export class PurchasingService {
   }
 
   async receipts(orderId: string, query: PurchaseQuery, context: AuthRequest) {
-    if (!context.sessionAccount || !has(context.sessionAccount, readers))
+    if (!context.sessionAccount || !has(context.sessionAccount, orderReaders))
       throw new ForbiddenException();
     if (
       !(await this.db.purchaseOrder.findUnique({
@@ -370,6 +382,10 @@ export class PurchasingService {
         policyVersion: policy?.version ?? null,
         requiresSecond:
           policy !== null && pricing.reporting.gte(policy.secondApprovalFrom),
+        financeSignoffRequired: policy?.financeSignoffRequired ?? false,
+        financeApprovedBy: null,
+        financeApprovedAt: null,
+        financeApprovalNote: null,
         firstApprover: null,
         firstApprovedAt: null,
         firstApprovalNote: null,
@@ -396,6 +412,7 @@ export class PurchasingService {
         duties: rowData.duties.toString(),
         policyVersion: rowData.policyVersion,
         requiresSecond: rowData.requiresSecond,
+        financeSignoffRequired: rowData.financeSignoffRequired,
         ...(quote
           ? {
               quoteId: quote.id,
@@ -409,8 +426,11 @@ export class PurchasingService {
   }
 
   async changeOrder(id: string, input: PurchaseDecision, context: AuthRequest) {
-    const allowed: AppRole[] =
-      input.action === "issue"
+    const finance =
+      input.action === "finance-approve" || input.action === "finance-reject";
+    const allowed: AppRole[] = finance
+      ? ["FINANCE_MANAGER"]
+      : input.action === "issue"
         ? ["PROCUREMENT"]
         : input.action === "cancel"
           ? ["PROCUREMENT", "IT_HEAD"]
@@ -421,7 +441,42 @@ export class PurchasingService {
       const note = input.note?.trim() ?? null;
       let data: Prisma.PurchaseOrderUpdateInput;
       let action: string = input.action;
-      if (input.action === "approve" || input.action === "reject") {
+      if (finance) {
+        if (
+          order.state !== "PENDING" ||
+          !order.financeSignoffRequired ||
+          order.financeApprovedAt
+        )
+          throw new ConflictException();
+        if (
+          actor.id === request.requesterId ||
+          actor.employeeRef === request.employeeRef ||
+          actor.id === order.proposedBy
+        )
+          throw new ForbiddenException();
+        if (input.action === "finance-reject" && !note)
+          throw new BadRequestException();
+        if (input.action === "finance-approve") {
+          await this.checkOrderStillNeeded(tx, request, order);
+          if (order.budgetYear !== null) {
+            if (order.budgetYear !== fiscalYear())
+              throw new ConflictException();
+            await checkBudget(
+              tx,
+              request.department,
+              order.budgetYear,
+              order.reportingTotal,
+            );
+          }
+          data = {
+            financeApprovedBy: actor.id,
+            financeApprovedAt: new Date(),
+            financeApprovalNote: note,
+          };
+        } else {
+          data = { state: "REJECTED", note, decidedAt: new Date() };
+        }
+      } else if (input.action === "approve" || input.action === "reject") {
         if (order.state !== "PENDING") throw new ConflictException();
         if (
           actor.id === request.requesterId ||
@@ -430,7 +485,11 @@ export class PurchasingService {
         )
           throw new ForbiddenException();
         if (input.action === "reject" && !note) throw new BadRequestException();
+        if (order.financeApprovedBy === actor.id)
+          throw new ForbiddenException();
         if (input.action === "approve") {
+          if (order.financeSignoffRequired && !order.financeApprovedAt)
+            throw new ConflictException();
           await this.checkOrderStillNeeded(tx, request, order);
           if (order.budgetYear !== null) {
             if (order.budgetYear !== fiscalYear())

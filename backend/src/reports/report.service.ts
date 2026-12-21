@@ -5,19 +5,28 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { canReviewAssets, checkActor } from "../assets/asset-access";
-import { openCustody } from "../assets/asset-read.service";
+import { openCustody, ownHandover } from "../assets/asset-read.service";
 import { AuditService } from "../audit/audit.service";
 import { AccountView, AuthRequest } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
+import {
+  departmentUnit,
+  requestDepartment,
+} from "../purchasing/equipment-request-rules";
 import { AppRole, Prisma } from "../generated/prisma/client";
 import {
   orderInbound,
   positionView,
   withReorder,
 } from "../stock/stock-read.service";
-import { officeToday } from "../deadlines/calendar";
+import { daysUntil, officeToday } from "../deadlines/calendar";
 import { ExportReport, ReadReport, ReportFilters, ReportKind } from "./dto";
-import { repairs, spending, reportingMonth } from "./period-reports";
+import {
+  consumption,
+  repairs,
+  spending,
+  reportingMonth,
+} from "./period-reports";
 import { definitions, ReportRow } from "./report-definitions";
 import { writeCsv, writeXlsx } from "./report-export";
 
@@ -30,12 +39,20 @@ function has(actor: AccountView, roles: AppRole[]) {
 
 function availableReports(actor: AccountView): ReportKind[] {
   const kinds: ReportKind[] = [];
-  if (has(actor, ["IT_HEAD", "EXECUTIVE", "PROCUREMENT", "SUPER_ADMIN"]))
+  if (
+    has(actor, [
+      "IT_HEAD",
+      "EXECUTIVE",
+      "PROCUREMENT",
+      "SUPER_ADMIN",
+      "FINANCE_MANAGER",
+    ])
+  )
     kinds.push("spending");
   if (has(actor, ["IT_HEAD", "EXECUTIVE", "STORE_ADMIN", "HR"]))
-    kinds.push("holdings");
-  if (canReviewAssets(actor)) kinds.push("shortages");
-  if (has(actor, ["IT_HEAD", "EXECUTIVE"])) kinds.push("repairs");
+    kinds.push("holdings", "returns");
+  if (canReviewAssets(actor)) kinds.push("shortages", "stock", "consumption");
+  if (has(actor, ["IT_HEAD", "EXECUTIVE"])) kinds.push("repairs", "warranties");
   if (has(actor, ["IT_HEAD", "EXECUTIVE", "SUPER_ADMIN"]))
     kinds.push("licenses");
   return kinds;
@@ -111,6 +128,151 @@ export class ReportService {
     );
   }
 
+  async workspace(request: AuthRequest) {
+    return this.db.$transaction(
+      async (tx) => {
+        const actor = await checkActor(tx, request);
+        const tiles: { label: string; count: number; href: string }[] = [];
+        if (actor.employeeRef) {
+          tiles.push({
+            label: "My open handovers",
+            count: await tx.assetAssignment.count({
+              where: { ...openCustody, ...ownHandover(actor.employeeRef) },
+            }),
+            href: "/assets",
+          });
+          tiles.push({
+            label: "My requests awaiting approval",
+            count: await tx.equipmentRequest.count({
+              where: { employeeRef: actor.employeeRef, decision: "PENDING" },
+            }),
+            href: "/purchasing#equipment-requests",
+          });
+        }
+        if (actor.roles.includes("DEPARTMENT_HEAD") && actor.employeeRef) {
+          const person = await tx.employee.findUnique({
+            where: { employeeRef: actor.employeeRef },
+            select: { orgUnit: { select: departmentUnit } },
+          });
+          const department = requestDepartment(person?.orgUnit);
+          if (department)
+            tiles.push({
+              label: "Department requests awaiting my review",
+              count: await tx.equipmentRequest.count({
+                where: {
+                  departmentCode: department,
+                  decision: "PENDING",
+                  employeeRef: { not: actor.employeeRef },
+                  submittedById: { not: actor.id },
+                },
+              }),
+              href: "/purchasing#equipment-requests",
+            });
+        }
+        if (actor.roles.includes("HR")) {
+          const covered = (
+            await tx.hrCoverage.findMany({
+              where: {
+                accountId: actor.id,
+                active: true,
+                department: { active: true },
+              },
+              select: { departmentCode: true },
+            })
+          ).map(({ departmentCode }) => departmentCode);
+          tiles.push({
+            label: "Pending onboarding requests",
+            count: await tx.equipmentRequest.count({
+              where: {
+                onboarding: true,
+                decision: "PENDING",
+                departmentCode: { in: covered },
+              },
+            }),
+            href: "/purchasing#equipment-requests",
+          });
+          tiles.push({
+            label: "Open employee clearances",
+            count: await tx.clearanceCase.count({
+              where: { closedAt: null, departmentCode: { in: covered } },
+            }),
+            href: "/clearance?queue=open",
+          });
+        }
+        if (actor.roles.includes("SUPER_ADMIN")) {
+          tiles.push({
+            label: "Active employees",
+            count: await tx.employee.count({ where: { active: true } }),
+            href: "/catalog",
+          });
+          tiles.push({
+            label: "Active products",
+            count: await tx.itemDefinition.count({ where: { active: true } }),
+            href: "/catalog",
+          });
+        }
+        if (canReviewAssets(actor)) {
+          tiles.push({
+            label: "Available tagged assets",
+            count: await tx.asset.count({ where: { status: "IN_STOCK" } }),
+            href: "/assets",
+          });
+          tiles.push({
+            label: "Low-stock positions",
+            count: await tx.stockPosition.count({
+              where: {
+                ...activeStock,
+                onHand: { lte: tx.stockPosition.fields.reorderPoint },
+              },
+            }),
+            href: "/reports?kind=shortages",
+          });
+          tiles.push({
+            label: "Open return requests",
+            count: await tx.assetAssignment.count({
+              where: { ...openCustody, returnRequestedAt: { not: null } },
+            }),
+            href: "/reports?kind=returns",
+          });
+        }
+        if (
+          actor.roles.includes("IT_HEAD") ||
+          actor.roles.includes("TECHNICIAN")
+        ) {
+          tiles.push({
+            label: actor.roles.includes("IT_HEAD")
+              ? "Open repairs"
+              : "My assigned repairs",
+            count: await tx.assetIncident.count({
+              where: {
+                closedAt: null,
+                technicianId: actor.roles.includes("IT_HEAD")
+                  ? undefined
+                  : actor.id,
+              },
+            }),
+            href: "/maintenance",
+          });
+        }
+        if (actor.roles.includes("FINANCE_MANAGER")) {
+          tiles.push({
+            label: "Orders awaiting Finance",
+            count: await tx.purchaseOrder.count({
+              where: {
+                financeSignoffRequired: true,
+                financeApprovedAt: null,
+                state: "PENDING",
+              },
+            }),
+            href: "/purchasing?queue=finance",
+          });
+        }
+        return { tiles };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
   async read(input: ReadReport, request: AuthRequest) {
     return this.db.$transaction(
       async (tx) => {
@@ -150,7 +312,7 @@ export class ReportService {
         if (rows.length > exportLimit) throw new ConflictException();
         const { kind, format } = input;
         const files =
-          kind === "spending" || kind === "repairs"
+          kind === "spending" || kind === "repairs" || kind === "consumption"
             ? { month: input.month ?? reportingMonth() }
             : {};
         await this.audit.append(tx, {
@@ -187,7 +349,45 @@ export class ReportService {
       case "holdings":
         return this.holdings(tx, actor, filter, offset, limit);
       case "shortages":
-        return this.shortages(tx, filter, offset, limit);
+      case "stock":
+        return this.shortages(tx, filter, offset, limit, kind === "shortages");
+      case "returns":
+        return this.holdings(tx, actor, filter, offset, limit, true);
+      case "consumption":
+        return consumption(tx, filter, offset, limit);
+      case "warranties": {
+        const records = await tx.asset.findMany({
+          where: {
+            warrantyExpiresOn: { not: null },
+            physicalLocationCode: filter.locationCode,
+            item: { parentCode: filter.categoryCode },
+            status: { notIn: ["LOST", "RETIRED"] },
+          },
+          orderBy: [{ warrantyExpiresOn: "asc" }, { tag: "asc" }],
+          take: limit,
+          skip: offset,
+          select: {
+            tag: true,
+            item: { select: { name: true } },
+            physicalLocationCode: true,
+            warrantyProvider: true,
+            warrantyReference: true,
+            warrantyExpiresOn: true,
+          },
+        });
+        const today = officeToday();
+        return records.map((row) => ({
+          tag: row.tag,
+          item: row.item.name,
+          location: row.physicalLocationCode,
+          expiresOn: row.warrantyExpiresOn?.toISOString().slice(0, 10) ?? null,
+          days: row.warrantyExpiresOn
+            ? daysUntil(row.warrantyExpiresOn, today)
+            : null,
+          provider: row.warrantyProvider,
+          reference: row.warrantyReference,
+        }));
+      }
       case "licenses":
         return this.licenses(tx, filter, offset, limit);
     }
@@ -199,6 +399,7 @@ export class ReportService {
     filter: ReportFilters,
     offset: number,
     limit: number,
+    returnsOnly = false,
   ): Promise<ReportRow[]> {
     const limited = !canReviewAssets(actor);
     const department = filter.departmentCode;
@@ -224,6 +425,14 @@ export class ReportService {
     const rows = await tx.assetAssignment.findMany({
       where: {
         ...openCustody,
+        ...(returnsOnly
+          ? {
+              OR: [
+                { returnDueOn: { not: null } },
+                { returnRequestedAt: { not: null } },
+              ],
+            }
+          : {}),
         asset: {
           physicalLocationCode: filter.locationCode,
           item: { parentCode: filter.categoryCode },
@@ -259,6 +468,8 @@ export class ReportService {
         employeeRef: true,
         delegateRef: true,
         custodianName: true,
+        returnDueOn: true,
+        returnRequestedAt: true,
         departmentCode: true,
         asset: {
           select: {
@@ -288,6 +499,13 @@ export class ReportService {
         holder: row.custodianName,
         department: row.departmentCode ?? org?.parentCode ?? org?.code ?? null,
         location: row.asset.physicalLocationCode,
+        ...(returnsOnly
+          ? {
+              requestedOn:
+                row.returnRequestedAt?.toISOString().slice(0, 10) ?? null,
+              dueOn: row.returnDueOn?.toISOString().slice(0, 10) ?? null,
+            }
+          : {}),
       };
     });
   }
@@ -297,11 +515,16 @@ export class ReportService {
     filter: ReportFilters,
     offset: number,
     limit: number,
+    lowOnly: boolean,
   ): Promise<ReportRow[]> {
     const rows = await tx.stockPosition.findMany({
       where: {
-        ...activeStock,
-        onHand: { lte: tx.stockPosition.fields.reorderPoint },
+        ...(lowOnly
+          ? {
+              ...activeStock,
+              onHand: { lte: tx.stockPosition.fields.reorderPoint },
+            }
+          : { location: { active: true } }),
         locationCode: filter.locationCode,
         item: {
           active: true,
