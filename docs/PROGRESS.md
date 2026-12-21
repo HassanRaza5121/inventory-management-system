@@ -159,3 +159,8 @@
 
 - Added scoped HR equipment onboarding and department review for new requests, including approval, rejection, withdrawal and audit history.
 - Preserved the existing stock-shortfall, purchasing, stock ledger and custody workflows. Request progress includes partial fulfillment and outstanding tagged handover acknowledgment. See the [equipment request guide](EQUIPMENT_REQUESTS.md).
+
+## Return and service operations
+
+- Added employee return requests, physical verification for requested and offboarding returns, and a department-scoped HR return checklist.
+- Added technician assignment, restricted service actions, and equipment warranties with scoped expiry reminders.

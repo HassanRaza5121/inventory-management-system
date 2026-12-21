@@ -63,6 +63,11 @@ export const handoverView = {
   dispositionAt: true,
   returnedAt: true,
   returnCondition: true,
+  returnRequestedAt: true,
+  returnRequestNote: true,
+  returnVerifiedSerial: true,
+  returnAccessories: true,
+  returnAccessoriesNote: true,
   returnLocationCode: true,
   asset: {
     select: {
@@ -147,6 +152,11 @@ export class AssetReadService {
       where: {
         tag: query.after ? { gt: query.after } : undefined,
         status: query.status,
+        assignments: query.returns
+          ? {
+              some: { ...openCustody, returnRequestedAt: { not: null } },
+            }
+          : undefined,
         OR: contains
           ? [
               { tag: contains },

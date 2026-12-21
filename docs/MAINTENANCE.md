@@ -22,3 +22,9 @@ Use **Incident status** in Maintenance records to work through a stage such as U
 In **Asset maintenance → Preventive maintenance schedules**, IT can create a plan against an equipment tag. Specify the task, first due date, a repeat interval of 1–366 days and optional instructions. Executives can review the same schedules and service history. Eligible equipment can be in stock, assigned or under maintenance.
 
 Record a completion with service notes. The log captures the original due date, technician and completion time. The next date follows the original cadence and advances to a future occurrence even when service was late. IT can archive a schedule to stop reminders and retain its service log. Current schedules due in seven days or less appear on the workspace. Missing, lost and retired equipment stops generating preventive service reminders.
+
+## Technician assignments and warranties
+
+Grant the Technician role to an active staff account. IT Head assigns open incidents in **Maintenance records**. Assigned technicians can record inspection and repair actions and consult their job history. IT Head authorizes release, and executives retain independent disposition approval. After reassignment, the original technician loses access to the assigned job unless another existing scope applies.
+
+Use **Equipment warranties** to record an asset's expiry date, provider and reference. IT Head can edit by asset tag. A technician can record the warranty on an assigned open job. IT and executives see impending and overdue expiry reminders, and technicians see reminders for assigned open jobs. Warranty expiry is informational and does not block asset movements.

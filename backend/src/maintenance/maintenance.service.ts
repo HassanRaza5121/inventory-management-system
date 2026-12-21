@@ -18,10 +18,19 @@ import {
   openCustody,
   ownHandover,
 } from "../assets/asset-read.service";
-import { AccountView, AuthRequest } from "../auth/access";
+import { AccountView, AuthRequest, isActive } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
 import { AssetStatus, IncidentState, Prisma } from "../generated/prisma/client";
-import { ChangeIncident, IncidentQuery, ReportIncident } from "./dto";
+import { dateOnly } from "../deadlines/calendar";
+import { page } from "../catalog/catalog.service";
+import {
+  AssignTechnician,
+  ChangeIncident,
+  IncidentQuery,
+  ReportIncident,
+  SetWarranty,
+  WarrantyQuery,
+} from "./dto";
 
 const view = {
   id: true,
@@ -34,6 +43,7 @@ const view = {
       item: { select: { name: true } },
     },
   },
+  technician: { select: { id: true, displayName: true } },
   state: true,
   description: true,
   reportedAt: true,
@@ -53,8 +63,34 @@ function readsDetails(actor: AccountView) {
 }
 
 function scope(actor: AccountView) {
-  return readsDetails(actor) ? {} : { reporterId: actor.id };
+  return readsDetails(actor)
+    ? {}
+    : {
+        OR: [
+          { reporterId: actor.id },
+          ...(actor.roles.includes("TECHNICIAN")
+            ? [{ technicianId: actor.id }]
+            : []),
+        ],
+      };
 }
+
+const technicianActions = new Set([
+  "inspect",
+  "repair",
+  "repaired",
+  "unrepairable",
+]);
+
+const warrantyView = {
+  id: true,
+  tag: true,
+  status: true,
+  item: { select: { name: true } },
+  warrantyExpiresOn: true,
+  warrantyProvider: true,
+  warrantyReference: true,
+} satisfies Prisma.AssetSelect;
 
 const allowedStates: Record<
   ChangeIncident["action"],
@@ -155,6 +191,10 @@ export class MaintenanceService {
         canAttachPhoto:
           !incident.closedAt &&
           (actor.roles.includes("IT_HEAD") || reporterId === actor.id),
+        canService:
+          actor.roles.includes("TECHNICIAN") &&
+          incident.technician?.id === actor.id &&
+          !incident.closedAt,
         canDecide:
           actor.roles.includes("EXECUTIVE") && incident.proposerId !== actor.id,
       }));
@@ -262,6 +302,159 @@ export class MaintenanceService {
     return incident;
   }
 
+  async technicians(request: AuthRequest) {
+    const actor = await checkActor(this.db, request);
+    if (!actor.roles.includes("IT_HEAD")) throw new ForbiddenException();
+    return this.db.account.findMany({
+      where: {
+        roles: { has: "TECHNICIAN" },
+        enabled: true,
+        employmentStatus: "ACTIVE",
+        employee: { active: true },
+      },
+      select: { id: true, displayName: true },
+      orderBy: [{ displayName: "asc" }, { id: "asc" }],
+    });
+  }
+
+  async assign(id: string, input: AssignTechnician, request: AuthRequest) {
+    return this.db.$transaction(async (tx) => {
+      await protectReferences(tx);
+      const actor = await checkActor(tx, request);
+      if (!actor.roles.includes("IT_HEAD")) throw new ForbiddenException();
+      const initial = await tx.assetIncident.findUnique({
+        where: { id },
+        select: { assetId: true },
+      });
+      if (!initial) throw new NotFoundException();
+      await lockAsset(tx, initial.assetId);
+      const incident = await tx.assetIncident.findUniqueOrThrow({
+        where: { id },
+        select: { closedAt: true, technicianId: true },
+      });
+      if (incident.closedAt) throw new ConflictException();
+      if (input.accountId) {
+        const target = await tx.account.findUnique({
+          where: { id: input.accountId.toLowerCase() },
+          select: {
+            enabled: true,
+            employmentStatus: true,
+            roles: true,
+            employee: { select: { active: true } },
+          },
+        });
+        if (
+          !target ||
+          !isActive(target) ||
+          !target.employee?.active ||
+          !target.roles.includes("TECHNICIAN")
+        )
+          throw new BadRequestException();
+      }
+      const technicianId = input.accountId?.toLowerCase() ?? null;
+      if (technicianId === incident.technicianId)
+        return tx.assetIncident.findUniqueOrThrow({
+          where: { id },
+          select: view,
+        });
+      const updated = await tx.assetIncident.update({
+        where: { id },
+        data: { technicianId },
+        select: view,
+      });
+      await this.log(tx, request, actor.id, id, "technician_assigned", {
+        previousTechnicianId: incident.technicianId,
+        technicianId,
+      });
+      return updated;
+    });
+  }
+
+  async warranties(query: WarrantyQuery, request: AuthRequest) {
+    const actor = await checkActor(this.db, request);
+    if (!readsDetails(actor) && !actor.roles.includes("TECHNICIAN"))
+      throw new ForbiddenException();
+    const rows = await this.db.asset.findMany({
+      where: {
+        ...this.warrantyScope(actor),
+        warrantyExpiresOn: { not: null },
+        status: { notIn: ["LOST", "RETIRED"] },
+      },
+      orderBy: [{ warrantyExpiresOn: "asc" }, { id: "asc" }],
+      ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),
+      take: 51,
+      select: warrantyView,
+    });
+    return page(rows, (row) => row.id);
+  }
+
+  async setWarranty(id: string, input: SetWarranty, request: AuthRequest) {
+    const expiresOn =
+      input.expiresOn === null ? null : dateOnly(input.expiresOn);
+    if (!expiresOn && (input.provider || input.reference))
+      throw new BadRequestException();
+    return this.db.$transaction(async (tx) => {
+      await protectReferences(tx);
+      await lockAsset(tx, id);
+      const actor = await checkActor(tx, request);
+      if (
+        !actor.roles.includes("IT_HEAD") &&
+        !actor.roles.includes("TECHNICIAN")
+      )
+        throw new ForbiddenException();
+      const asset = await tx.asset.findFirst({
+        where: {
+          id,
+          ...(actor.roles.includes("IT_HEAD")
+            ? {}
+            : this.technicianAssets(actor)),
+        },
+        select: warrantyView,
+      });
+      if (!asset) throw new NotFoundException();
+      if (asset.status === "RETIRED" || asset.status === "LOST")
+        throw new ConflictException();
+      const updated = await tx.asset.update({
+        where: { id },
+        data: {
+          warrantyExpiresOn: expiresOn,
+          warrantyProvider: input.provider?.trim() ?? null,
+          warrantyReference: input.reference?.trim() ?? null,
+        },
+        select: warrantyView,
+      });
+      await this.audit.append(tx, {
+        action: "asset.warranty_updated",
+        actorId: actor.id,
+        requestId: request.requestId ?? randomUUID(),
+        entityType: "asset",
+        entityId: id,
+        details: {
+          before: {
+            expiresOn:
+              asset.warrantyExpiresOn?.toISOString().slice(0, 10) ?? null,
+            provider: asset.warrantyProvider,
+            reference: asset.warrantyReference,
+          },
+          after: {
+            expiresOn: input.expiresOn,
+            provider: updated.warrantyProvider,
+            reference: updated.warrantyReference,
+          },
+        },
+      });
+      return updated;
+    });
+  }
+
+  private warrantyScope(actor: AccountView) {
+    return readsDetails(actor) ? {} : this.technicianAssets(actor);
+  }
+
+  private technicianAssets(actor: AccountView): Prisma.AssetWhereInput {
+    return { incidents: { some: { technicianId: actor.id, closedAt: null } } };
+  }
+
   async change(id: string, input: ChangeIncident, request: AuthRequest) {
     if (
       actionFields.some(
@@ -274,7 +467,14 @@ export class MaintenanceService {
     return this.db.$transaction(async (tx) => {
       await protectReferences(tx);
       const actor = await checkActor(tx, request);
-      if (!actor.roles.includes(decision ? "EXECUTIVE" : "IT_HEAD"))
+      const technician =
+        !decision &&
+        actor.roles.includes("TECHNICIAN") &&
+        technicianActions.has(input.action);
+      if (
+        !actor.roles.includes(decision ? "EXECUTIVE" : "IT_HEAD") &&
+        !technician
+      )
         throw new ForbiddenException();
       const identity = await tx.assetIncident.findUnique({
         where: { id },
@@ -285,6 +485,12 @@ export class MaintenanceService {
       const incident = await tx.assetIncident.findUniqueOrThrow({
         where: { id },
       });
+      if (
+        !decision &&
+        !actor.roles.includes("IT_HEAD") &&
+        incident.technicianId !== actor.id
+      )
+        throw new NotFoundException();
       if (!allowedStates[input.action].includes(incident.state))
         throw new ConflictException();
       if (decision && incident.proposerId === actor.id)
@@ -487,10 +693,14 @@ export class MaintenanceService {
   async history(id: string, request: AuthRequest) {
     return this.db.$transaction(async (tx) => {
       const actor = await checkActor(tx, request);
-      if (!readsDetails(actor)) throw new ForbiddenException();
+      if (!readsDetails(actor) && !actor.roles.includes("TECHNICIAN"))
+        throw new ForbiddenException();
       if (
-        !(await tx.assetIncident.findUnique({
-          where: { id },
+        !(await tx.assetIncident.findFirst({
+          where: {
+            id,
+            ...(!readsDetails(actor) ? { technicianId: actor.id } : {}),
+          },
           select: { id: true },
         }))
       )

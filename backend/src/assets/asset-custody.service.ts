@@ -31,6 +31,7 @@ import {
   RegisterAsset,
   RespondToHandover,
   ReturnAsset,
+  RequestAssetReturn,
   TransferAsset,
 } from "./dto";
 
@@ -547,6 +548,72 @@ export class AssetCustodyService {
     });
   }
 
+  async requestReturn(
+    id: string,
+    input: RequestAssetReturn,
+    request: AuthRequest,
+  ) {
+    const ref = request.sessionAccount?.employeeRef;
+    if (!ref) throw new NotFoundException();
+    const note = input.note.trim();
+    return this.database.$transaction(async (tx) => {
+      const where = { id, ...ownHandover(ref) };
+      const row = await tx.assetAssignment.findFirst({
+        where,
+        select: { assetId: true },
+      });
+      if (!row) throw new NotFoundException();
+      await lockAsset(tx, row.assetId);
+      const actor = await checkActor(tx, request);
+      if (actor.employeeRef !== ref) throw new NotFoundException();
+      const current = await tx.assetAssignment.findFirst({
+        where,
+        select: {
+          returnedAt: true,
+          transferredAt: true,
+          dispositionAt: true,
+          returnRequestedAt: true,
+          returnRequestedById: true,
+          returnRequestNote: true,
+        },
+      });
+      if (!current) throw new NotFoundException();
+      if (
+        current.returnRequestedById === actor.id &&
+        current.returnRequestNote === note
+      )
+        return tx.assetAssignment.findUniqueOrThrow({
+          where: { id },
+          select: handoverView,
+        });
+      if (
+        current.returnedAt ||
+        current.transferredAt ||
+        current.dispositionAt ||
+        current.returnRequestedAt
+      )
+        throw new ConflictException();
+      const updated = await tx.assetAssignment.update({
+        where: { id },
+        data: {
+          returnRequestedAt: await databaseTime(tx),
+          returnRequestedById: actor.id,
+          returnRequestNote: note,
+        },
+        select: handoverView,
+      });
+      await this.audit.append(tx, {
+        action: "asset.return_requested",
+        actorId: actor.id,
+        entityType: "asset-assignment",
+        entityId: id,
+        requestId: request.requestId ?? randomUUID(),
+        details: { assetId: row.assetId, note },
+      });
+      return updated;
+    });
+  }
+
   async acceptReturn(
     assignmentId: string,
     input: ReturnAsset,
@@ -574,6 +641,36 @@ export class AssetCustodyService {
         current.asset.status !== AssetStatus.ASSIGNED
       )
         throw new ConflictException();
+      const requiresVerification =
+        current.returnRequestedAt ||
+        (await tx.clearanceCase.findFirst({
+          where: {
+            closedAt: null,
+            employeeRef: {
+              in: [current.employeeRef, current.delegateRef].filter(
+                (ref): ref is string => Boolean(ref),
+              ),
+            },
+          },
+          select: { id: true },
+        }));
+      const serial = input.verifiedSerial?.trim() ?? null;
+      const accessoriesNote = input.accessoriesNote?.trim() ?? null;
+      if (
+        requiresVerification ||
+        input.verifiedTag ||
+        serial ||
+        input.accessories ||
+        accessoriesNote
+      ) {
+        if (
+          input.verifiedTag !== current.asset.tag ||
+          (current.asset.serial ?? null) !== serial ||
+          !input.accessories ||
+          (input.accessories === "MISSING" && !accessoriesNote)
+        )
+          throw new BadRequestException();
+      }
       await ensureUsableLocation(tx, input.locationCode);
       const status = storageStatus(input.condition);
       const result = await tx.assetAssignment.update({
@@ -584,6 +681,9 @@ export class AssetCustodyService {
           returnedByName: actor.displayName,
           returnCondition: input.condition,
           returnLocationCode: input.locationCode,
+          returnVerifiedSerial: serial,
+          returnAccessories: input.accessories,
+          returnAccessoriesNote: accessoriesNote,
         },
         select: handoverView,
       });
@@ -607,6 +707,8 @@ export class AssetCustodyService {
           condition: input.condition,
           status,
           location: input.locationCode,
+          verifiedTag: input.verifiedTag ?? null,
+          accessories: input.accessories ?? null,
         },
       });
       return result;

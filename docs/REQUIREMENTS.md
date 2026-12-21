@@ -148,3 +148,9 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **REQ-02 department decision** — A new employee request must receive a decision from an independent Department Manager in the request's department before sourcing, purchase proposal or stock fulfillment. The requester may withdraw a pending request. Rejection requires a reason, and retries preserve the recorded decision.
 - **HR-02 onboarding** — HR may request multiple items for an eligible new joiner in an assigned department before their account exists. Stores may issue approved lines in parts. The request reaches fulfilled status once quantities are issued and the employee has acknowledged all related tagged handovers.
 - **Compatibility** — Requests already recorded before migration retain their prior purchasing route. The approval decision and stock fulfillment history remain distinct.
+
+## Return and service operations
+
+- **AST-RET-01** — An accountable recipient can request a return. Stores verifies the physical asset before closing custody and records condition and accessory status. Clearance retains outstanding custody until an accepted return or authorized disposition.
+- **MNT-TECH-01** — IT Head assigns incidents. Only the assigned technician can act on a technician's job, and only approved service actions are available. Release and disposition require their existing authorities.
+- **MNT-WAR-01** — Record equipment warranty expiry and supporting references, scope writes to IT Head or an assigned technician, and display warnings to authorized users.

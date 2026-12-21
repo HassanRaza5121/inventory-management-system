@@ -67,14 +67,45 @@ export class ClearanceService {
           },
           orderBy: { id: "asc" },
           take: 51,
-          select: caseView,
+          select: { ...caseView, returnInstructions: true },
         });
         const records = rows.slice(0, 50);
-        const employeeRefs = records
-          .filter((record) => departments.includes(record.departmentCode))
-          .map((record) => record.employeeRef);
+        const covered = records.filter((record) =>
+          departments.includes(record.departmentCode),
+        );
+        const employeeRefs = covered.map((record) => record.employeeRef);
         const assets = employeeRefs.length
           ? await this.outstanding(tx, employeeRefs)
+          : [];
+        const returns = covered.length
+          ? await tx.assetAssignment.findMany({
+              where: {
+                returnedAt: {
+                  gte: new Date(
+                    Math.min(
+                      ...covered.map((record) => record.startedAt.getTime()),
+                    ),
+                  ),
+                },
+                OR: [
+                  { employeeRef: { in: employeeRefs } },
+                  { delegateRef: { in: employeeRefs } },
+                ],
+              },
+              orderBy: [{ returnedAt: "desc" }, { id: "asc" }],
+              select: {
+                id: true,
+                employeeRef: true,
+                delegateRef: true,
+                returnedAt: true,
+                returnCondition: true,
+                returnAccessories: true,
+                returnAccessoriesNote: true,
+                asset: {
+                  select: { tag: true, item: { select: { name: true } } },
+                },
+              },
+            })
           : [];
         const caseIds = records.map(({ id }) => id);
         const taskScope = { caseId: { in: caseIds } };
@@ -94,11 +125,40 @@ export class ClearanceService {
             })
           ).map(({ caseId }) => caseId),
         );
-        const items = records.map((record) => {
+        const items = records.map(({ returnInstructions, ...record }) => {
           const canConfirm = departments.includes(record.departmentCode);
           return {
             ...record,
+            returnInstructions: canConfirm ? returnInstructions : null,
             canConfirm,
+            verifiedReturns: canConfirm
+              ? returns
+                  .filter(
+                    (entry) =>
+                      (entry.employeeRef === record.employeeRef ||
+                        entry.delegateRef === record.employeeRef) &&
+                      entry.returnedAt &&
+                      entry.returnedAt >= record.startedAt &&
+                      (!record.closedAt || entry.returnedAt <= record.closedAt),
+                  )
+                  .map(
+                    ({
+                      id,
+                      asset,
+                      returnedAt,
+                      returnCondition,
+                      returnAccessories,
+                      returnAccessoriesNote,
+                    }) => ({
+                      id,
+                      asset,
+                      returnedAt,
+                      returnCondition,
+                      returnAccessories,
+                      returnAccessoriesNote,
+                    }),
+                  )
+              : null,
             licenseClearance: pendingCases.has(record.id)
               ? "PENDING"
               : taskCases.has(record.id)
@@ -111,7 +171,11 @@ export class ClearanceService {
                       entry.employeeRef === record.employeeRef ||
                       entry.delegateRef === record.employeeRef,
                   )
-                  .map(({ asset }) => ({ asset }))
+                  .map(({ id, asset, returnRequestedAt }) => ({
+                    id,
+                    asset,
+                    returnRequestedAt,
+                  }))
               : null,
           };
         });
@@ -132,6 +196,8 @@ export class ClearanceService {
       },
       orderBy: { asset: { tag: "asc" } },
       select: {
+        id: true,
+        returnRequestedAt: true,
         employeeRef: true,
         delegateRef: true,
         asset: { select: { tag: true, item: { select: { name: true } } } },
@@ -217,6 +283,7 @@ export class ClearanceService {
           employeeRef: input.employeeRef,
           departmentCode: department,
           accessRequired: input.accessRequired,
+          returnInstructions: input.returnInstructions?.trim(),
           dueOn: input.dueOn ? dateOnly(input.dueOn) : null,
           startedBy: actor.id,
         },
@@ -232,7 +299,11 @@ export class ClearanceService {
       await this.log(tx, request, actor.id, record.id, "clearance.started", {
         dueOn: input.dueOn ?? null,
       });
-      return { ...record, licenseClearance };
+      return {
+        ...record,
+        returnInstructions: input.returnInstructions?.trim() ?? null,
+        licenseClearance,
+      };
     });
   }
 

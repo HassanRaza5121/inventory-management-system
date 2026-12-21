@@ -31,6 +31,7 @@ enum AppRole {
   EMPLOYEE
   HR
   IT_HEAD
+  TECHNICIAN
   STORE_ADMIN
   DEPARTMENT_HEAD
   PROCUREMENT
@@ -76,6 +77,8 @@ model Account {
   countSchedules  InventoryCountSchedule[]
 
   preventiveCompletions PreventiveCompletion[]
+  serviceAssignments    AssetIncident[]        @relation("IncidentTechnician")
+  returnRequests        AssetAssignment[]      @relation("HandoverReturnRequester")
 
   submittedEquipmentRequests EquipmentRequest[] @relation("EquipmentRequestSubmitter")
   reviewedEquipmentRequests  EquipmentRequest[] @relation("EquipmentRequestReviewer")
@@ -329,53 +332,70 @@ model Asset {
   assignments          AssetAssignment[]
   incidents            AssetIncident[]
 
-  preventivePlans PreventivePlan[]
+  preventivePlans   PreventivePlan[]
+  warrantyExpiresOn DateTime?        @map("warranty_expires_on") @db.Date
+  warrantyProvider  String?          @map("warranty_provider") @db.VarChar(120)
+  warrantyReference String?          @map("warranty_reference") @db.VarChar(120)
 
+  @@index([warrantyExpiresOn, id])
   @@index([itemCode])
   @@index([physicalLocationCode, status])
   @@index([status, tag])
   @@map("assets")
 }
 
+enum AssetReturnAccessories {
+  COMPLETE
+  MISSING
+  NOT_APPLICABLE
+}
+
 model AssetAssignment {
-  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  assetId             String            @map("asset_id") @db.Uuid
-  employeeRef         String?           @map("employee_ref") @db.VarChar(64)
-  departmentCode      String?           @map("department_code") @db.VarChar(32)
-  custodyLocationCode String?           @map("custody_location_code") @db.VarChar(32)
-  custodianName       String            @map("custodian_name") @db.VarChar(120)
-  issuedById          String            @map("issued_by_id") @db.Uuid
-  issuedByName        String            @map("issued_by_name") @db.VarChar(120)
-  issuedAt            DateTime          @default(now()) @map("issued_at") @db.Timestamptz(3)
-  returnDueOn         DateTime?         @map("return_due_on") @db.Date
-  issueCondition      AssetCondition    @map("issue_condition")
-  issueLocationCode   String            @map("issue_location_code") @db.VarChar(32)
-  response            HandoverResponse?
-  responseReason      String?           @map("response_reason") @db.VarChar(500)
-  respondedById       String?           @map("responded_by_id") @db.Uuid
-  respondedAt         DateTime?         @map("responded_at") @db.Timestamptz(3)
-  returnedById        String?           @map("returned_by_id") @db.Uuid
-  returnedByName      String?           @map("returned_by_name") @db.VarChar(120)
-  delegateRef         String?           @map("delegate_ref") @db.VarChar(64)
-  transferFromId      String?           @unique @map("transfer_from_id") @db.Uuid
-  transferredAt       DateTime?         @map("transferred_at") @db.Timestamptz(3)
-  transferredById     String?           @map("transferred_by_id") @db.Uuid
-  transferredByName   String?           @map("transferred_by_name") @db.VarChar(120)
-  transferReason      String?           @map("transfer_reason") @db.VarChar(300)
-  dispositionAt       DateTime?         @map("disposition_at") @db.Timestamptz(3)
-  dispositionId       String?           @unique @map("disposition_id") @db.Uuid
-  returnedAt          DateTime?         @map("returned_at") @db.Timestamptz(3)
-  returnCondition     AssetCondition?   @map("return_condition")
-  returnLocationCode  String?           @map("return_location_code") @db.VarChar(32)
-  asset               Asset             @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  employee            Employee?         @relation("EmployeeCustody", fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
-  department          OrgUnit?          @relation("DepartmentCustody", fields: [departmentCode], references: [code], onDelete: Restrict)
-  custodyLocation     Location?         @relation("LocationCustody", fields: [custodyLocationCode], references: [code], onDelete: Restrict)
-  issueLocation       Location          @relation("AssetIssueLocation", fields: [issueLocationCode], references: [code], onDelete: Restrict)
-  returnLocation      Location?         @relation("AssetReturnLocation", fields: [returnLocationCode], references: [code], onDelete: Restrict)
-  issuedBy            Account           @relation("CustodyIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
-  respondedBy         Account?          @relation("CustodyRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
-  returnedBy          Account?          @relation("CustodyReturnedBy", fields: [returnedById], references: [id], onDelete: Restrict)
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId               String                  @map("asset_id") @db.Uuid
+  employeeRef           String?                 @map("employee_ref") @db.VarChar(64)
+  departmentCode        String?                 @map("department_code") @db.VarChar(32)
+  custodyLocationCode   String?                 @map("custody_location_code") @db.VarChar(32)
+  custodianName         String                  @map("custodian_name") @db.VarChar(120)
+  issuedById            String                  @map("issued_by_id") @db.Uuid
+  issuedByName          String                  @map("issued_by_name") @db.VarChar(120)
+  issuedAt              DateTime                @default(now()) @map("issued_at") @db.Timestamptz(3)
+  returnDueOn           DateTime?               @map("return_due_on") @db.Date
+  issueCondition        AssetCondition          @map("issue_condition")
+  issueLocationCode     String                  @map("issue_location_code") @db.VarChar(32)
+  response              HandoverResponse?
+  responseReason        String?                 @map("response_reason") @db.VarChar(500)
+  respondedById         String?                 @map("responded_by_id") @db.Uuid
+  respondedAt           DateTime?               @map("responded_at") @db.Timestamptz(3)
+  returnedById          String?                 @map("returned_by_id") @db.Uuid
+  returnedByName        String?                 @map("returned_by_name") @db.VarChar(120)
+  delegateRef           String?                 @map("delegate_ref") @db.VarChar(64)
+  transferFromId        String?                 @unique @map("transfer_from_id") @db.Uuid
+  transferredAt         DateTime?               @map("transferred_at") @db.Timestamptz(3)
+  transferredById       String?                 @map("transferred_by_id") @db.Uuid
+  transferredByName     String?                 @map("transferred_by_name") @db.VarChar(120)
+  transferReason        String?                 @map("transfer_reason") @db.VarChar(300)
+  dispositionAt         DateTime?               @map("disposition_at") @db.Timestamptz(3)
+  dispositionId         String?                 @unique @map("disposition_id") @db.Uuid
+  returnedAt            DateTime?               @map("returned_at") @db.Timestamptz(3)
+  returnRequestedAt     DateTime?               @map("return_requested_at") @db.Timestamptz(3)
+  returnRequestedById   String?                 @map("return_requested_by_id") @db.Uuid
+  returnRequester       Account?                @relation("HandoverReturnRequester", fields: [returnRequestedById], references: [id], onDelete: Restrict)
+  returnRequestNote     String?                 @map("return_request_note") @db.VarChar(300)
+  returnVerifiedSerial  String?                 @map("return_verified_serial") @db.VarChar(100)
+  returnAccessories     AssetReturnAccessories? @map("return_accessories")
+  returnAccessoriesNote String?                 @map("return_accessories_note") @db.VarChar(300)
+  returnCondition       AssetCondition?         @map("return_condition")
+  returnLocationCode    String?                 @map("return_location_code") @db.VarChar(32)
+  asset                 Asset                   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  employee              Employee?               @relation("EmployeeCustody", fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  department            OrgUnit?                @relation("DepartmentCustody", fields: [departmentCode], references: [code], onDelete: Restrict)
+  custodyLocation       Location?               @relation("LocationCustody", fields: [custodyLocationCode], references: [code], onDelete: Restrict)
+  issueLocation         Location                @relation("AssetIssueLocation", fields: [issueLocationCode], references: [code], onDelete: Restrict)
+  returnLocation        Location?               @relation("AssetReturnLocation", fields: [returnLocationCode], references: [code], onDelete: Restrict)
+  issuedBy              Account                 @relation("CustodyIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  respondedBy           Account?                @relation("CustodyRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
+  returnedBy            Account?                @relation("CustodyReturnedBy", fields: [returnedById], references: [id], onDelete: Restrict)
 
   delegate      Employee?          @relation("CustodyDelegate", fields: [delegateRef], references: [employeeRef], onDelete: Restrict)
   transferredBy Account?           @relation("CustodyTransferredBy", fields: [transferredById], references: [id], onDelete: Restrict)
@@ -709,18 +729,19 @@ model HrCoverage {
 }
 
 model ClearanceCase {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  employeeRef     String    @unique @map("employee_ref") @db.VarChar(64)
-  departmentCode  String    @map("department_code") @db.VarChar(32)
-  startedBy       String    @map("started_by") @db.Uuid
-  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
-  dueOn           DateTime? @map("due_on") @db.Date
-  accessRequired  Boolean   @map("access_required")
-  accessClearedBy String?   @map("access_cleared_by") @db.Uuid
-  accessClearedAt DateTime? @map("access_cleared_at") @db.Timestamptz(3)
-  closedBy        String?   @map("closed_by") @db.Uuid
-  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
-  employee        Employee  @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeRef        String    @unique @map("employee_ref") @db.VarChar(64)
+  departmentCode     String    @map("department_code") @db.VarChar(32)
+  startedBy          String    @map("started_by") @db.Uuid
+  returnInstructions String?   @map("return_instructions") @db.VarChar(500)
+  startedAt          DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  dueOn              DateTime? @map("due_on") @db.Date
+  accessRequired     Boolean   @map("access_required")
+  accessClearedBy    String?   @map("access_cleared_by") @db.Uuid
+  accessClearedAt    DateTime? @map("access_cleared_at") @db.Timestamptz(3)
+  closedBy           String?   @map("closed_by") @db.Uuid
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(3)
+  employee           Employee  @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
 
   licenseTasks LicenseExitTask[]
 
@@ -771,9 +792,13 @@ model AssetIncident {
   discharged       AssetAssignment?
   photo            AssetFaultPhoto?
 
+  technicianId String?  @map("technician_id") @db.Uuid
+  technician   Account? @relation("IncidentTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+
   reportDepartment String? @map("report_department") @db.VarChar(32)
   reportCategory   String? @map("report_category") @db.VarChar(32)
 
+  @@index([technicianId, closedAt, id])
   @@index([assetId, id])
   @@index([reporterId, id])
   @@index([state, id])

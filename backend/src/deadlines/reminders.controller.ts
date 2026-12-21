@@ -15,7 +15,8 @@ type ReminderKind =
   | "license"
   | "count"
   | "expiry"
-  | "maintenance";
+  | "maintenance"
+  | "warranty";
 type Reminder = {
   id: string;
   kind: ReminderKind;
@@ -227,6 +228,33 @@ export class RemindersController {
             plan.id,
             plan.asset.tag + " · " + plan.task,
             plan.nextDueOn,
+          );
+      }
+
+      if (hasRole("IT_HEAD", "EXECUTIVE", "TECHNICIAN")) {
+        const assets = await tx.asset.findMany({
+          where: {
+            status: { in: maintainableStatuses },
+            warrantyExpiresOn: { lte: addDays(today, 30) },
+            incidents: hasRole("IT_HEAD", "EXECUTIVE")
+              ? undefined
+              : { some: { technicianId: actor.id, closedAt: null } },
+          },
+          orderBy: [{ warrantyExpiresOn: "asc" }, { id: "asc" }],
+          take: perGroup,
+          select: {
+            id: true,
+            tag: true,
+            warrantyExpiresOn: true,
+            item: { select: { name: true } },
+          },
+        });
+        for (const asset of assets)
+          add(
+            "warranty",
+            asset.id,
+            asset.tag + " · " + asset.item.name,
+            asset.warrantyExpiresOn,
           );
       }
 

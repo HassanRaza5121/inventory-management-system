@@ -15,7 +15,14 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
-import { ChangeIncident, IncidentQuery, ReportIncident } from "./dto";
+import {
+  AssignTechnician,
+  ChangeIncident,
+  IncidentQuery,
+  ReportIncident,
+  SetWarranty,
+  WarrantyQuery,
+} from "./dto";
 import { MaintenanceService, maxPhotoBytes } from "./maintenance.service";
 
 @Controller("maintenance")
@@ -34,6 +41,40 @@ export class MaintenanceController {
   @Header("Cache-Control", "no-store")
   report(@Body() input: ReportIncident, @Req() request: AuthRequest) {
     return this.service.report(input, request);
+  }
+
+  @Get("technicians")
+  @Header("Cache-Control", "no-store")
+  technicians(@Req() request: AuthRequest) {
+    return this.service.technicians(request);
+  }
+
+  @Post(":id/technician")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  assign(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: AssignTechnician,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.assign(id, input, request);
+  }
+
+  @Get("warranties")
+  @Header("Cache-Control", "no-store")
+  warranties(@Query() query: WarrantyQuery, @Req() request: AuthRequest) {
+    return this.service.warranties(query, request);
+  }
+
+  @Post("warranties/:id")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  warranty(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: SetWarranty,
+    @Req() request: AuthRequest,
+  ) {
+    return this.service.setWarranty(id, input, request);
   }
 
   @Post(":id/action")

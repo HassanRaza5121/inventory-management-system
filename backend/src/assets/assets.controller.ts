@@ -29,6 +29,7 @@ import {
   RegisterAsset,
   RespondToHandover,
   ReturnAsset,
+  RequestAssetReturn,
   TransferAsset,
 } from "./dto";
 import { handoverPdf } from "./handover-pdf";
@@ -179,6 +180,17 @@ export class AssetsController {
     @Req() request: AuthRequest,
   ) {
     return this.custody.respond(id, input, request);
+  }
+
+  @Post("handovers/:id/return-request")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  requestReturn(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: RequestAssetReturn,
+    @Req() request: AuthRequest,
+  ) {
+    return this.custody.requestReturn(id, input, request);
   }
 
   @Post("handovers/:id/return")

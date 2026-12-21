@@ -27,8 +27,24 @@ interface Clearance {
   closedAt: string | null;
   canConfirm: boolean;
   licenseClearance: "NOT_REQUIRED" | "PENDING" | "CLEARED";
+  returnInstructions: string | null;
+  verifiedReturns:
+    | {
+        id: string;
+        asset: { tag: string; item: { name: string } };
+        returnedAt: string;
+        returnCondition: string | null;
+        returnAccessories: string | null;
+        returnAccessoriesNote: string | null;
+      }[]
+    | null;
   outstandingAssets:
-    { asset: { tag: string; item: { name: string } } }[] | null;
+    | {
+        id: string;
+        returnRequestedAt: string | null;
+        asset: { tag: string; item: { name: string } };
+      }[]
+    | null;
 }
 
 export function ClearanceWorkspace({ initialView }: { initialView: string }) {
@@ -149,6 +165,7 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
         "",
         {
           employeeRef,
+          returnInstructions: value(data, "returnInstructions") || undefined,
           accessRequired: data.has("accessRequired"),
           dueOn: value(data, "dueOn") || undefined,
         },
@@ -238,6 +255,18 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
           <p className="text-sm text-stone-700">
             Starting clearance disables the employee’s application sign-in and
             revokes active sessions.
+          </p>
+          <label className="block text-sm">
+            Return instructions (optional)
+            <input
+              name="returnInstructions"
+              className={inputClass}
+              maxLength={500}
+            />
+          </label>
+          <p className="text-sm text-stone-600">
+            Share return instructions through the approved team channel before
+            starting clearance. App access ends when the case starts.
           </p>
           <button className={buttonClass} disabled={busy}>
             Start clearance
@@ -329,15 +358,43 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
                       IT access removal {waitingForIt ? "pending" : "confirmed"}
                     </p>
                   )}
+                  {record.returnInstructions && (
+                    <p className="break-words text-sm">
+                      Return instructions · {record.returnInstructions}
+                    </p>
+                  )}
                   {record.outstandingAssets && (
                     <div className="text-sm">
                       <p>
                         Outstanding assets ({record.outstandingAssets.length})
                       </p>
                       <ul className="ml-5 list-disc">
-                        {record.outstandingAssets.map(({ asset }) => (
-                          <li key={asset.tag}>
-                            {asset.tag} · {asset.item.name}
+                        {record.outstandingAssets.map(
+                          ({ id, asset, returnRequestedAt }) => (
+                            <li key={id}>
+                              {asset.tag} · {asset.item.name} ·{" "}
+                              {returnRequestedAt
+                                ? "Return requested"
+                                : "Awaiting physical return"}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                  {!!record.verifiedReturns?.length && (
+                    <div className="text-sm">
+                      <p>Recorded returns ({record.verifiedReturns.length})</p>
+                      <ul className="ml-5 list-disc">
+                        {record.verifiedReturns.map((entry) => (
+                          <li key={entry.id} className="break-words">
+                            {entry.asset.tag} · {entry.asset.item.name} ·{" "}
+                            {entry.returnCondition?.toLowerCase()} ·{" "}
+                            {dateText(entry.returnedAt)}
+                            {entry.returnAccessories &&
+                              ` · Accessories ${entry.returnAccessories.toLowerCase().replaceAll("_", " ")}`}
+                            {entry.returnAccessoriesNote &&
+                              ` · ${entry.returnAccessoriesNote}`}
                           </li>
                         ))}
                       </ul>

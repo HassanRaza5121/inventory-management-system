@@ -634,6 +634,25 @@ describe("asset custody", () => {
           .expect(200)
       ).body.rows,
     ).toEqual([]);
+    const requestReturn = (actor) =>
+      api(
+        "post",
+        `/api/assets/handovers/${handover.id}/return-request`,
+        actor,
+      ).send({ note: "Return equipment before departure" });
+    await requestReturn(otherHr).expect(404);
+    const requested = (await requestReturn(exiting).expect(201)).body;
+    expect(
+      (await requestReturn(exiting).expect(201)).body.returnRequestedAt,
+    ).toBe(requested.returnRequestedAt);
+    const queue = (
+      await api("get", "/api/assets")
+        .query({ returns: "requested" })
+        .expect(200)
+    ).body;
+    expect(queue.items).toContainEqual(
+      expect.objectContaining({ tag: asset.tag }),
+    );
     const record = (await start(hr).expect(201)).body;
     await api("post", `/api/clearance/${record.id}/due`, otherHr)
       .send({ dueOn: "2024-01-02" })
@@ -706,7 +725,22 @@ describe("asset custody", () => {
     await step("close", otherHr).expect(404);
     await step("close", hr).expect(409);
     await step("access", hr).expect(403);
-    await accept(handover.id).expect(201);
+    await accept(handover.id).expect(400);
+    const verified = (
+      await api("post", `/api/assets/handovers/${handover.id}/return`)
+        .send({
+          locationCode: spare,
+          condition: "GOOD",
+          verifiedTag: asset.tag,
+          accessories: "MISSING",
+          accessoriesNote: "Power adapter missing",
+        })
+        .expect(201)
+    ).body;
+    expect(verified).toMatchObject({
+      returnAccessories: "MISSING",
+      returnAccessoriesNote: "Power adapter missing",
+    });
     await step("close", hr).expect(409);
     await step("access", it).expect(201);
     await step("close", hr).expect(201);
@@ -733,6 +767,8 @@ describe("asset custody", () => {
   });
   test("holds a faulty asset through vendor repair and permits only authorized release", async () => {
     const tech = await person("IT_HEAD", "REPAIRTECH");
+    const technician = await person("TECHNICIAN", "ASSIGNED-TECHNICIAN");
+    const otherTechnician = await person("TECHNICIAN", "OTHER-TECHNICIAN");
     const reporter = await person("EMPLOYEE", "REPORTER");
     const other = await person("EMPLOYEE", "OBSERVER");
     const vendorCode = code("REPAIR");
@@ -788,7 +824,42 @@ describe("asset custody", () => {
     await api("get", photoPath, tech)
       .expect("Content-Disposition", /attachment/)
       .expect(200);
-    await step("inspect", tech, { locationCode: spare }).expect(201);
+    await step("inspect", technician, { locationCode: spare }).expect(404);
+    const assignment = (actor) =>
+      api("post", `/api/maintenance/${incident.id}/technician`, actor).send({
+        accountId: technician.id,
+      });
+    await assignment(technician).expect(403);
+    await assignment(tech).expect(201);
+    expect(
+      (await api("get", "/api/maintenance", otherTechnician).expect(200)).body
+        .items,
+    ).toEqual([]);
+    expect(
+      (await api("get", "/api/maintenance", technician).expect(200)).body.items,
+    ).toContainEqual(
+      expect.objectContaining({ id: incident.id, canService: true }),
+    );
+    const warranty = (actor) =>
+      api("post", `/api/maintenance/warranties/${asset.id}`, actor).send({
+        expiresOn: "2029-01-04",
+        provider: "Synthetic manufacturer",
+        reference: "Warranty record",
+      });
+    await warranty(otherTechnician).expect(404);
+    expect(
+      (await warranty(technician).expect(201)).body.warrantyExpiresOn,
+    ).toBe("2029-01-04T00:00:00.000Z");
+    expect(
+      (await api("get", "/api/maintenance/warranties", technician).expect(200))
+        .body.items,
+    ).toContainEqual(expect.objectContaining({ id: asset.id }));
+    await step("inspect", technician, { locationCode: spare }).expect(201);
+    await step("release", technician, {
+      locationCode: office,
+      condition: "GOOD",
+      destination: "holder",
+    }).expect(403);
     await step("repair", tech, { locationCode: spare, vendorCode }).expect(201);
     await step("repaired", tech).expect(400);
     await step("repaired", tech, { repairCost: "150.50" }).expect(201);

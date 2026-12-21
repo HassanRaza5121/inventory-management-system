@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added employee return requests, Stores verification, assigned technician work queues and equipment warranty reminders.
+
 - Added multi-item HR onboarding, department-scoped equipment request approvals and Stores fulfillment progress through asset acknowledgment.
 
 - Added stock lot balances and expiry controls, recurring preventive maintenance schedules, and synthetic examples for both workflows.

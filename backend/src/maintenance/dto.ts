@@ -1,3 +1,4 @@
+import { calendarDay } from "../deadlines/calendar";
 import { Transform } from "class-transformer";
 import {
   IsEnum,
@@ -6,8 +7,9 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  ValidateIf,
 } from "class-validator";
-import { codePattern } from "../catalog/dto";
+import { codePattern, namePattern } from "../catalog/dto";
 import {
   AssetCondition,
   AssetDisposition,
@@ -92,4 +94,32 @@ export class ChangeIncident {
   @IsOptional()
   @Matches(/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,119}$/)
   evidenceRef?: string;
+}
+
+export class AssignTechnician {
+  @ValidateIf((_dto, value) => value !== null)
+  @IsUUID()
+  accountId!: string | null;
+}
+
+export class WarrantyQuery {
+  @IsOptional()
+  @IsUUID()
+  after?: string;
+}
+
+export class SetWarranty {
+  @ValidateIf((_dto, value) => value !== null)
+  @Matches(calendarDay)
+  expiresOn!: string | null;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(120)
+  provider?: string;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(120)
+  reference?: string;
 }

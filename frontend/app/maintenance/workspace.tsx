@@ -15,6 +15,7 @@ import {
   value,
 } from "../assets/asset-client";
 import { Lookup } from "../assets/lookup";
+import { Warranties, WarrantyEditor } from "./warranties";
 import { PreventiveSchedules } from "./preventive-schedules";
 
 interface Incident {
@@ -30,6 +31,8 @@ interface Incident {
   photo: { mime: string } | null;
   canAttachPhoto: boolean;
   canDecide: boolean;
+  canService: boolean;
+  technician: { id: string; displayName: string } | null;
   reportedAt: string;
   inspectionAt: string | null;
   repairStartedAt: string | null;
@@ -115,6 +118,29 @@ export function MaintenanceWorkspace({
   const [listFailure, setListFailure] = useState("");
   const it = roles?.includes("IT_HEAD") ?? false;
   const executive = roles?.includes("EXECUTIVE") ?? false;
+  const technician = roles?.includes("TECHNICIAN") ?? false;
+  const [technicians, setTechnicians] = useState<
+    { id: string; displayName: string }[]
+  >([]);
+  useEffect(() => {
+    if (!it) return;
+    const controller = new AbortController();
+    void fetch("/api/maintenance/technicians", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (response.ok) {
+          const options = (await response.json()) as {
+            id: string;
+            displayName: string;
+          }[];
+          if (!controller.signal.aborted) setTechnicians(options);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [it]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -279,6 +305,7 @@ export function MaintenanceWorkspace({
           .
         </p>
       )}
+      {(it || executive || technician) && <Warranties manage={it} />}
       <section className={`${panelClass} space-y-3`}>
         <h2 className="text-lg font-semibold">Maintenance records</h2>
         <label className="block w-fit text-sm font-medium">
@@ -320,6 +347,7 @@ export function MaintenanceWorkspace({
               key={`${incident.id}-${incident.state}`}
               incident={incident}
               it={it}
+              technicians={technicians}
               executive={executive}
               busy={busy}
               run={run}
@@ -351,12 +379,14 @@ function IncidentCard({
   incident,
   it,
   executive,
+  technicians,
   busy,
   run,
 }: {
   incident: Incident;
   it: boolean;
   executive: boolean;
+  technicians: { id: string; displayName: string }[];
   busy: boolean;
   run: (action: () => Promise<Response>, success: string) => Promise<boolean>;
 }) {
@@ -364,7 +394,13 @@ function IncidentCard({
   const [history, setHistory] = useState<Event[]>();
   const [historyError, setHistoryError] = useState("");
   const actions = [
-    ...(it ? technicalActions[incident.state] : []),
+    ...(it
+      ? technicalActions[incident.state]
+      : incident.canService
+        ? technicalActions[incident.state].filter((action) =>
+            ["inspect", "repair", "repaired", "unrepairable"].includes(action),
+          )
+        : []),
     ...(executive && incident.state === "PROPOSED" && incident.canDecide
       ? ["approve", "reject"]
       : []),
@@ -511,6 +547,63 @@ function IncidentCard({
             </button>
           </form>
         )
+      )}
+      {(it || executive || incident.canService) && (
+        <p className="text-sm">
+          Technician · {incident.technician?.displayName ?? "Unassigned"}
+        </p>
+      )}
+      {it && !incident.closedAt && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          key={incident.technician?.id ?? "unassigned"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            void run(
+              () =>
+                post(`${path}/technician`, {
+                  accountId: value(data, "accountId") || null,
+                }),
+              "Technician assignment saved.",
+            );
+          }}
+        >
+          <label className="text-sm">
+            Assign technician
+            <select
+              name="accountId"
+              className={inputClass}
+              defaultValue={incident.technician?.id ?? ""}
+            >
+              <option value="">Unassigned</option>
+              {incident.technician &&
+                !technicians.some(
+                  (person) => person.id === incident.technician?.id,
+                ) && (
+                  <option value={incident.technician.id} disabled>
+                    {incident.technician.displayName}
+                  </option>
+                )}
+              {technicians.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.displayName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className={secondaryClass} disabled={busy}>
+            Save assignment
+          </button>
+        </form>
+      )}
+      {incident.canService && !it && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Record warranty
+          </summary>
+          <WarrantyEditor assetId={incident.asset.id} saved={() => {}} />
+        </details>
       )}
       {actions.length > 0 && (
         <form
