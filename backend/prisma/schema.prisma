@@ -75,6 +75,8 @@ model Account {
   inventoryCounts InventoryCount[]
   countSchedules  InventoryCountSchedule[]
 
+  preventiveCompletions PreventiveCompletion[]
+
   @@unique([tenantId, objectId])
   @@map("accounts")
 }
@@ -178,6 +180,8 @@ model Location {
   returnedAssets AssetAssignment[]        @relation("AssetReturnLocation")
   countSchedules InventoryCountSchedule[]
 
+  stockLotPositions StockLotPosition[]
+
   @@index([parentCode])
   @@map("locations")
 }
@@ -235,6 +239,8 @@ model ItemDefinition {
   stockMovements StockMovement[]
 
   licenses SoftwareLicense[]
+
+  stockLots StockLot[]
 
   @@index([parentCode])
   @@map("item_definitions")
@@ -315,6 +321,8 @@ model Asset {
   registeredBy         Account           @relation("AssetRegistration", fields: [registeredById], references: [id], onDelete: Restrict)
   assignments          AssetAssignment[]
   incidents            AssetIncident[]
+
+  preventivePlans PreventivePlan[]
 
   @@index([itemCode])
   @@index([physicalLocationCode, status])
@@ -443,6 +451,8 @@ model StockMovement {
   postedAt       DateTime          @default(now()) @map("posted_at") @db.Timestamptz(3)
   reversesId     String?           @unique @map("reverses_id") @db.Uuid
   relatedIssueId String?           @map("related_issue_id") @db.Uuid
+  lotId          String?           @map("lot_id") @db.Uuid
+  lot            StockLot?         @relation(fields: [lotId, itemCode], references: [id, itemCode], onDelete: Restrict)
   actor          Account           @relation(fields: [actorId], references: [id], onDelete: Restrict)
   item           ItemDefinition    @relation(fields: [itemCode], references: [code], onDelete: Restrict)
   from           Location?         @relation("StockSource", fields: [fromCode], references: [code], onDelete: Restrict)
@@ -457,7 +467,36 @@ model StockMovement {
   @@index([relatedIssueId])
   @@index([fromCode])
   @@index([toCode])
+  @@index([lotId])
   @@map("stock_movements")
+}
+
+model StockLot {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemCode  String             @map("item_code") @db.VarChar(32)
+  code      String             @db.VarChar(32)
+  expiresOn DateTime?          @map("expires_on") @db.Date
+  item      ItemDefinition     @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  positions StockLotPosition[]
+  movements StockMovement[]
+
+  @@unique([itemCode, code])
+  @@unique([id, itemCode])
+  @@index([expiresOn, id])
+  @@map("stock_lots")
+}
+
+model StockLotPosition {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lotId        String   @map("lot_id") @db.Uuid
+  locationCode String   @map("location_code") @db.VarChar(32)
+  onHand       Decimal  @default(0) @map("on_hand") @db.Decimal(18, 3)
+  lot          StockLot @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  location     Location @relation(fields: [locationCode], references: [code], onDelete: Restrict)
+
+  @@unique([lotId, locationCode])
+  @@index([locationCode, lotId])
+  @@map("stock_lot_positions")
 }
 
 model StockEntry {
@@ -1032,4 +1071,35 @@ model CountObservation {
   @@unique([countId, key])
   @@index([countId, id])
   @@map("count_observations")
+}
+
+model PreventivePlan {
+  id             String                 @id @db.Uuid
+  definitionHash String                 @map("definition_hash") @db.Char(64)
+  assetId        String                 @map("asset_id") @db.Uuid
+  task           String                 @db.VarChar(120)
+  instructions   String?                @db.VarChar(600)
+  nextDueOn      DateTime               @map("next_due_on") @db.Date
+  intervalDays   Int                    @map("interval_days") @db.SmallInt
+  active         Boolean                @default(true)
+  asset          Asset                  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  completions    PreventiveCompletion[]
+
+  @@index([active, nextDueOn, id])
+  @@index([assetId, active])
+  @@map("preventive_plans")
+}
+
+model PreventiveCompletion {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId       String         @map("plan_id") @db.Uuid
+  dueOn        DateTime       @map("due_on") @db.Date
+  completedAt  DateTime       @default(now()) @map("completed_at") @db.Timestamptz(3)
+  technicianId String         @map("technician_id") @db.Uuid
+  notes        String         @db.VarChar(600)
+  plan         PreventivePlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  technician   Account        @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, dueOn])
+  @@map("preventive_completions")
 }

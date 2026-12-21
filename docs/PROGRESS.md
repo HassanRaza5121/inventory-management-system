@@ -148,3 +148,9 @@
 - Counts start at reviewer request on or after the due date. One-time schedules close after starting, recurring schedules advance, and start retries reuse the existing occurrence. See the [operational guide](OPERATIONAL_DEADLINES.md).
 
 - Verified the migration on a clean database and the existing synthetic preview. Migration replay and Prisma drift passed. Chromium verified the reminders and module controls for Administrator, Employee and HR.
+
+## Stock lots and preventive maintenance
+
+- Added optional lot tracking for consumable stock, purchasing receipts and fulfillment. The ledger projects lot balances by location and blocks expired stock from issue. See the [stock ledger guide](STOCK_LEDGER.md).
+- Added recurring equipment service schedules, completion history, archiving and scoped workspace reminders. See the [maintenance guide](MAINTENANCE.md).
+- Added synthetic expired and current stock lots, a near-expiry lot, and overdue, upcoming and completed equipment service examples. See the [handover guide](HANDOVER.md).

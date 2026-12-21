@@ -2,10 +2,11 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import type { AuthRequest } from "../auth/access";
 import { page } from "../catalog/catalog.service";
 import { DatabaseService } from "../database/database.service";
+import { addDays, daysUntil, officeToday } from "../deadlines/calendar";
 import { Prisma } from "../generated/prisma/client";
 import { requireStockReader } from "./stock-access";
 import { movementView } from "./stock-ledger.service";
-import { MovementQuery, PositionQuery } from "./dto";
+import { LotQuery, MovementQuery, PositionQuery } from "./dto";
 
 export const positionView = {
   id: true,
@@ -77,6 +78,51 @@ export function withReorder(row: Position, orderDue?: Prisma.Decimal) {
 @Injectable()
 export class StockReadService {
   constructor(private readonly database: DatabaseService) {}
+
+  async lots(query: LotQuery, request: AuthRequest) {
+    requireStockReader(request.sessionAccount);
+    const today = officeToday();
+    const rows = await this.database.stockLotPosition.findMany({
+      where: {
+        onHand: { gt: 0 },
+        locationCode: query.locationCode,
+        lot: {
+          itemCode: query.itemCode,
+          expiresOn:
+            query.expiry === "expired"
+              ? { lt: today }
+              : query.expiry === "expiring"
+                ? { gte: today, lte: addDays(today, 30) }
+                : undefined,
+        },
+      },
+      orderBy: [{ lot: { expiresOn: "asc" } }, { id: "asc" }],
+      ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),
+      take: 51,
+      select: {
+        id: true,
+        onHand: true,
+        locationCode: true,
+        lot: {
+          select: {
+            code: true,
+            expiresOn: true,
+            itemCode: true,
+            item: { select: { name: true, baseUnit: true } },
+          },
+        },
+      },
+    });
+    return page(
+      rows.map((row) => ({
+        ...row,
+        daysLeft: row.lot.expiresOn
+          ? daysUntil(row.lot.expiresOn, today)
+          : null,
+      })),
+      (row) => row.id,
+    );
+  }
 
   async positions(query: PositionQuery, request: AuthRequest) {
     requireStockReader(request.sessionAccount);

@@ -16,3 +16,9 @@
 This pilot records the disposition and evidence reference. Confirm the company’s evidence register, financial posting process, approval authority and photo retention before a live rollout.
 
 Use **Incident status** in Maintenance records to work through a stage such as Under repair. The filter applies before pagination and preserves the existing access scope.
+
+## Preventive maintenance
+
+In **Asset maintenance → Preventive maintenance schedules**, IT can create a plan against an equipment tag. Specify the task, first due date, a repeat interval of 1–366 days and optional instructions. Executives can review the same schedules and service history. Eligible equipment can be in stock, assigned or under maintenance.
+
+Record a completion with service notes. The log captures the original due date, technician and completion time. The next date follows the original cadence and advances to a future occurrence even when service was late. IT can archive a schedule to stop reminders and retain its service log. Current schedules due in seven days or less appear on the workspace. Missing, lost and retired equipment stops generating preventive service reminders.

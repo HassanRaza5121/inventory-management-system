@@ -21,6 +21,7 @@ interface RequestRow {
   requesterId: string;
   department: string;
   itemCode: string;
+  kind: "ASSET" | "CONSUMABLE";
   locationCode: string;
   quantity: string;
   minimumQuotes: number;
@@ -216,12 +217,16 @@ function Action({
         ),
       });
       if (!response.ok) {
+        const problem = await response.json().catch(() => null);
         setError(
-          response.status === 409
-            ? "The stock, remaining quantity or workflow state changed. Refresh and review before retrying."
-            : response.status === 403
-              ? "Your role or involvement in this purchase prevents this action."
-              : "The action could not be recorded. Check the fields and your access.",
+          typeof problem?.code === "string" &&
+            typeof problem.message === "string"
+            ? problem.message
+            : response.status === 409
+              ? "The stock, remaining quantity or workflow state changed. Refresh and review before retrying."
+              : response.status === 403
+                ? "Your role or involvement in this purchase prevents this action."
+                : "The action could not be recorded. Check the fields and your access.",
         );
         return;
       }
@@ -413,6 +418,14 @@ function Requests({
                           changed={() => changed("Stock fulfillment posted.")}
                         >
                           <Field name="quantity" label="Quantity to issue" />
+                          {row.kind === "CONSUMABLE" && (
+                            <Field
+                              name="lotCode"
+                              label="Lot code (for tracked stock)"
+                              optional
+                              length={32}
+                            />
+                          )}
                         </Action>
                       )}
                   </>
@@ -733,6 +746,22 @@ function Orders({
                   optional
                   length={300}
                 />
+                {row.request.kind === "CONSUMABLE" && (
+                  <>
+                    <Field
+                      name="lotCode"
+                      label="Lot code (optional)"
+                      optional
+                      length={32}
+                    />
+                    <Field
+                      name="expiresOn"
+                      label="Lot expiry date (optional)"
+                      optional
+                      type="date"
+                    />
+                  </>
+                )}
                 {row.request.kind === "ASSET" && (
                   <label className="block text-sm">
                     Accepted serial numbers (optional, one per line)

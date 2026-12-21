@@ -1,3 +1,4 @@
+import { LotCodeInput, LotInput } from "../stock/dto";
 import { calendarDay } from "../deadlines/calendar";
 import { PurchaseState } from "../generated/prisma/client";
 import { Transform } from "class-transformer";
@@ -107,7 +108,7 @@ export class PurchaseDecision {
   note?: string;
 }
 
-export class FulfillmentInput {
+export class FulfillmentInput extends LotCodeInput {
   @IsUUID("4")
   requestKey!: string;
 
@@ -115,7 +116,7 @@ export class FulfillmentInput {
   quantity!: string;
 }
 
-export class ReceiptInput {
+export class ReceiptInput extends LotInput {
   @IsUUID("4")
   requestKey!: string;
 

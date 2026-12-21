@@ -13,6 +13,7 @@ import {
   Min,
 } from "class-validator";
 import { codePattern, namePattern } from "../catalog/dto";
+import { calendarDay } from "../deadlines/calendar";
 import { StockMovementKind } from "../generated/prisma/client";
 
 const quantity = /^\d{1,15}(?:\.\d{1,3})?$/;
@@ -73,7 +74,47 @@ export class MovementQuery {
   kind?: StockMovementKind;
 }
 
-export class PostMovement {
+export class LotQuery {
+  @IsOptional()
+  @IsUUID()
+  after?: string;
+
+  @IsOptional()
+  @Transform(code)
+  @Matches(codePattern)
+  itemCode?: string;
+
+  @IsOptional()
+  @Transform(code)
+  @Matches(codePattern)
+  locationCode?: string;
+
+  @IsOptional()
+  @IsIn(["expired", "expiring"])
+  expiry?: "expired" | "expiring";
+}
+
+export class LotCodeInput {
+  @IsOptional()
+  @Transform(code)
+  @Matches(codePattern)
+  lotCode?: string;
+}
+
+export class LotInput extends LotCodeInput {
+  @IsOptional()
+  @Matches(calendarDay)
+  expiresOn?: string;
+}
+
+// Omit absent lot data to preserve replay compatibility for legacy requests.
+export function lotFingerprint(input: LotInput) {
+  return input.lotCode || input.expiresOn
+    ? [input.lotCode ?? null, input.expiresOn ?? null]
+    : [];
+}
+
+export class PostMovement extends LotInput {
   @IsUUID("4")
   requestKey!: string;
 

@@ -13,6 +13,8 @@ const { readEnvironment } = require("../dist/config/environment");
 const { DatabaseService } = require("../dist/database/database.service");
 const { newToken, tokenHash } = require("../dist/auth/tokens");
 
+const { addDays, officeToday } = require("../dist/deadlines/calendar");
+
 const origin = "https://inventory.example";
 const suffix = randomUUID().slice(0, 6).toUpperCase();
 const code = (name) => `${name}-${suffix}`;
@@ -1665,5 +1667,107 @@ describe("asset custody", () => {
     await api("get", "/api/audit", executive)
       .query({ from: "2026-04-30", through: "2026-04-01" })
       .expect(400);
+  });
+
+  test("keeps preventive schedules role scoped and records each service occurrence once", async () => {
+    const technician = await person("IT_HEAD", "MAINT-TECH");
+    const asset = await register();
+    const date = (days) =>
+      addDays(officeToday(), days).toISOString().slice(0, 10);
+    const plans = "/api/maintenance/plans";
+    const input = {
+      requestKey: randomUUID(),
+      assetId: asset.id,
+      task: "Synthetic battery health check",
+      instructions: "Record the test reading",
+      dueOn: date(-10),
+      intervalDays: 7,
+    };
+    await api("get", plans, employee).expect(403);
+    await api("post", plans, executive).send(input).expect(403);
+    await api("post", plans, technician, "https://untrusted.example")
+      .send(input)
+      .expect(403);
+    const created = (
+      await api("post", plans, technician).send(input).expect(201)
+    ).body;
+    expect(created).toMatchObject({
+      id: input.requestKey,
+      daysLeft: -10,
+      active: true,
+    });
+    await api("post", plans, technician)
+      .send({ ...input, task: "Different task" })
+      .expect(409);
+    const reminders = (
+      await api("get", "/api/reminders", executive).expect(200)
+    ).body.items;
+    expect(reminders).toContainEqual(
+      expect.objectContaining({ kind: "maintenance", id: created.id }),
+    );
+    const row = plans + "/" + created.id;
+    const occurrence = { dueOn: input.dueOn, notes: "Battery test passed" };
+    await api("post", row + "/complete", technician)
+      .send({ ...occurrence, dueOn: date(-9) })
+      .expect(409);
+    const records = await Promise.all([
+      api("post", row + "/complete", technician)
+        .send(occurrence)
+        .expect(201),
+      api("post", row + "/complete", technician)
+        .send(occurrence)
+        .expect(201),
+    ]);
+    for (const result of records) {
+      expect(result.body).toMatchObject({
+        nextDueOn: date(4) + "T00:00:00.000Z",
+        daysLeft: 4,
+      });
+      expect(result.body.completions).toHaveLength(1);
+    }
+    await api("post", row + "/complete", technician)
+      .send({ ...occurrence, notes: "Conflicting report" })
+      .expect(409);
+    const history = (await api("get", row + "/history", executive).expect(200))
+      .body.items;
+    expect(history).toEqual([
+      expect.objectContaining({
+        notes: occurrence.notes,
+        technician: { displayName: "MAINT-TECH" },
+      }),
+    ]);
+    await expect(
+      database.preventiveCompletion.update({
+        where: { id: history[0].id },
+        data: { notes: "Attempted rewrite" },
+      }),
+    ).rejects.toThrow();
+    expect(
+      (await database.asset.findUnique({ where: { id: asset.id } })).status,
+    ).toBe("IN_STOCK");
+    expect(
+      (
+        await api("post", row + "/archive", technician)
+          .send({})
+          .expect(201)
+      ).body.active,
+    ).toBe(false);
+    await api("post", row + "/complete", technician)
+      .send({ dueOn: date(4), notes: "Archived plan" })
+      .expect(409);
+    expect(
+      (await api("get", plans + "?status=archived", executive).expect(200)).body
+        .items,
+    ).toContainEqual(
+      expect.objectContaining({ id: created.id, active: false }),
+    );
+    expect(
+      await database.auditEvent.count({
+        where: {
+          entityId: created.id,
+          action: "maintenance.preventive.completed",
+        },
+      }),
+    ).toBe(1);
   });
 });

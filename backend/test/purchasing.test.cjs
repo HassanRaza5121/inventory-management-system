@@ -13,6 +13,8 @@ const { DatabaseService } = require("../dist/database/database.service");
 const { newToken, tokenHash } = require("../dist/auth/tokens");
 const { fiscalYear } = require("../dist/finance/finance-rules");
 
+const { addDays, officeToday } = require("../dist/deadlines/calendar");
+
 const origin = "https://inventory.example";
 const suffix = randomUUID().slice(0, 7).toUpperCase();
 const code = (name) => name + "-" + suffix;
@@ -365,6 +367,7 @@ describe("stock-aware requests and purchasing", () => {
         quantity: "6",
         toCode: room,
         reference: code("OPEN"),
+        lotCode: "PURCHASE-CURRENT",
       })
       .expect(201);
     const row = (await supply({ itemCode: pen }).expect(201)).body;
@@ -383,6 +386,7 @@ describe("stock-aware requests and purchasing", () => {
       api("post", `/api/purchasing/requests/${row.id}/fulfill`, clerk).send({
         requestKey: key,
         quantity: "6",
+        lotCode: "PURCHASE-CURRENT",
       });
     const outcomes = await Promise.all([
       issue().expect(201),
@@ -433,8 +437,36 @@ describe("stock-aware requests and purchasing", () => {
       ]),
     );
     const posted = (
-      await receipt(order.id, { accepted: "2", rejected: "1" }).expect(201)
+      await receipt(order.id, {
+        accepted: "2",
+        rejected: "1",
+        lotCode: "PURCHASE-EXPIRED",
+        expiresOn: addDays(officeToday(), -1).toISOString().slice(0, 10),
+      }).expect(201)
     ).body;
+    const postedStock = (
+      await api(
+        "get",
+        `/api/stock/movements/${posted.stockMovementId}`,
+        clerk,
+      ).expect(200)
+    ).body;
+    expect(postedStock.lot.code).toBe("PURCHASE-EXPIRED");
+    const updatedAvailability = (
+      await api(
+        "get",
+        `/api/purchasing/requests/${row.id}/availability`,
+        agent,
+      ).expect(200)
+    ).body;
+    expect(updatedAvailability).toMatchObject({ onHand: "0", shortage: "4" });
+    await api("post", `/api/purchasing/requests/${row.id}/fulfill`, clerk)
+      .send({
+        requestKey: randomUUID(),
+        quantity: "1",
+        lotCode: "PURCHASE-EXPIRED",
+      })
+      .expect(409);
     const received = await api("get", "/api/stock/positions", clerk)
       .query({ itemCode: pen, low: "true" })
       .expect(200);
@@ -468,6 +500,12 @@ describe("stock-aware requests and purchasing", () => {
       onHand: "0",
       inbound: "4",
     });
+    const tracked = (
+      await api("get", "/api/stock/lots", clerk)
+        .query({ itemCode: pen })
+        .expect(200)
+    ).body.items;
+    expect(tracked).toHaveLength(0);
   });
 
   test("preserves posted receipt history and refuses correction after an asset handover", async () => {

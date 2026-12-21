@@ -12,6 +12,8 @@ const { readEnvironment } = require("../dist/config/environment");
 const { DatabaseService } = require("../dist/database/database.service");
 const { newToken, tokenHash } = require("../dist/auth/tokens");
 
+const { addDays, officeToday } = require("../dist/deadlines/calendar");
+
 const origin = "https://inventory.example";
 const suffix = randomUUID().slice(0, 6).toUpperCase();
 const code = (name) => `${name}-${suffix}`;
@@ -146,6 +148,7 @@ describe("consumable stock ledger", () => {
           "DB",
           "ARCHIVE",
           "REORDER",
+          "LOTS",
         ].map((name) => ({
           code: code(name),
           name: `Synthetic ${name.toLowerCase()}`,
@@ -200,6 +203,131 @@ describe("consumable stock ledger", () => {
     });
   });
   afterAll(async () => app?.close());
+
+  test("keeps stock lots isolated and traces expiry, transfers, returns and reversals", async () => {
+    const item = code("LOTS");
+    const date = (days) =>
+      addDays(officeToday(), days).toISOString().slice(0, 10);
+    const receipt = draft("RECEIPT", item, {
+      quantity: "5",
+      toCode: depot,
+      lotCode: "CURRENT-LOT",
+      expiresOn: date(0),
+    });
+    const posted = await api("post", "/api/stock/movements")
+      .send(receipt)
+      .expect(201);
+    expect(
+      (await api("post", "/api/stock/movements").send(receipt).expect(201)).body
+        .id,
+    ).toBe(posted.body.id);
+    await api("post", "/api/stock/movements")
+      .send({ ...receipt, expiresOn: date(2) })
+      .expect(409);
+    await post("RECEIPT", item, {
+      ...receipt,
+      requestKey: randomUUID(),
+      expiresOn: date(2),
+    }).expect(409);
+    await post("RECEIPT", item, { toCode: depot, expiresOn: date(1) }).expect(
+      400,
+    );
+    await post("RECEIPT", item, {
+      toCode: depot,
+      lotCode: "INVALID",
+      expiresOn: "2026-02-31",
+    }).expect(400);
+    await post("RECEIPT", item, {
+      quantity: "9",
+      toCode: depot,
+      lotCode: "EXPIRED-LOT",
+      expiresOn: date(-1),
+    }).expect(201);
+    await post("RECEIPT", item, { quantity: "2", toCode: depot }).expect(201);
+    await post("ISSUE", item, { fromCode: depot, quantity: "3" }).expect(409);
+    const blocked = await post("ISSUE", item, {
+      fromCode: depot,
+      lotCode: "EXPIRED-LOT",
+    }).expect(409);
+    expect(blocked.body).toMatchObject({
+      code: "lot_expired",
+      message: "Expired lots cannot be issued.",
+    });
+    await post("ISSUE", item, {
+      fromCode: depot,
+      quantity: "6",
+      lotCode: "CURRENT-LOT",
+    }).expect(409);
+    const issue = (
+      await post("ISSUE", item, {
+        fromCode: depot,
+        lotCode: "CURRENT-LOT",
+      }).expect(201)
+    ).body;
+    await post("RETURN", item, {
+      toCode: depot,
+      relatedIssueId: issue.id,
+      lotCode: "EXPIRED-LOT",
+    }).expect(409);
+    const returned = (
+      await post("RETURN", item, {
+        toCode: depot,
+        relatedIssueId: issue.id,
+      }).expect(201)
+    ).body;
+    expect(returned.lot.code).toBe("CURRENT-LOT");
+    expect((await reverse(returned.id).expect(201)).body.lot.code).toBe(
+      "CURRENT-LOT",
+    );
+    const transfer = (
+      await post("TRANSFER", item, {
+        fromCode: depot,
+        toCode: office,
+        lotCode: "EXPIRED-LOT",
+        quantity: "4",
+      }).expect(201)
+    ).body;
+    expect(transfer.lot.code).toBe("EXPIRED-LOT");
+    const lots = "/api/stock/lots";
+    await api("get", lots, employee).expect(403);
+    const expired = await api("get", lots, executive)
+      .query({ itemCode: item, expiry: "expired" })
+      .expect(200);
+    expect(expired.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          onHand: "5",
+          locationCode: depot,
+          daysLeft: -1,
+        }),
+        expect.objectContaining({
+          onHand: "4",
+          locationCode: office,
+          daysLeft: -1,
+        }),
+      ]),
+    );
+    expect(expired.body.items).toHaveLength(2);
+    const expiring = await api("get", lots)
+      .query({ itemCode: item, locationCode: depot, expiry: "expiring" })
+      .expect(200);
+    expect(expiring.body.items).toEqual([
+      expect.objectContaining({
+        onHand: "4",
+        daysLeft: 0,
+        lot: expect.objectContaining({ code: "CURRENT-LOT" }),
+      }),
+    ]);
+    expect((await position(item)).onHand.toString()).toBe("11");
+    const reminders = (await api("get", "/api/reminders").expect(200)).body
+      .items;
+    expect(reminders).toContainEqual(
+      expect.objectContaining({
+        kind: "expiry",
+        label: expect.stringContaining(item),
+      }),
+    );
+  });
 
   test("posts only within approved roles, item kinds, and active locations", async () => {
     const item = code("PEN");

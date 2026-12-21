@@ -1,3 +1,4 @@
+import { officeToday } from "../deadlines/calendar";
 import { Prisma, SupplyRequest } from "../generated/prisma/client";
 
 export function cost(
@@ -15,28 +16,34 @@ export async function shortfall(
   request: SupplyRequest,
 ) {
   const remaining = request.quantity.minus(request.fulfilled);
-  const onHand =
-    request.kind === "ASSET"
-      ? new Prisma.Decimal(
-          await tx.asset.count({
-            where: {
-              itemCode: request.itemCode,
-              physicalLocationCode: request.locationCode,
-              status: "IN_STOCK",
-            },
-          }),
-        )
-      : ((
-          await tx.stockPosition.findUnique({
-            where: {
-              itemCode_locationCode: {
-                itemCode: request.itemCode,
-                locationCode: request.locationCode,
-              },
-            },
-            select: { onHand: true },
-          })
-        )?.onHand ?? new Prisma.Decimal(0));
+  const { itemCode, locationCode } = request;
+  let onHand: Prisma.Decimal;
+  if (request.kind === "ASSET") {
+    onHand = new Prisma.Decimal(
+      await tx.asset.count({
+        where: {
+          itemCode,
+          physicalLocationCode: locationCode,
+          status: "IN_STOCK",
+        },
+      }),
+    );
+  } else {
+    const position = await tx.stockPosition.findUnique({
+      where: { itemCode_locationCode: { itemCode, locationCode } },
+      select: { onHand: true },
+    });
+    const expired = await tx.stockLotPosition.aggregate({
+      where: {
+        locationCode,
+        lot: { itemCode, expiresOn: { lt: officeToday() } },
+      },
+      _sum: { onHand: true },
+    });
+    onHand = (position?.onHand ?? new Prisma.Decimal(0)).minus(
+      expired._sum.onHand ?? 0,
+    );
+  }
   return {
     remaining,
     onHand,

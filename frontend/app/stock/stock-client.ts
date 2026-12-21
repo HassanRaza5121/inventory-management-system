@@ -53,7 +53,20 @@ export interface Position {
   item: { name: string; baseUnit: string };
   location: { name: string };
 }
+export interface LotBalance {
+  id: string;
+  onHand: string;
+  locationCode: string;
+  daysLeft: number | null;
+  lot: {
+    code: string;
+    itemCode: string;
+    expiresOn: string | null;
+    item: { name: string; baseUnit: string };
+  };
+}
 export interface Movement {
+  lot: { code: string; expiresOn: string | null } | null;
   id: string;
   kind: Kind;
   itemCode: string;
