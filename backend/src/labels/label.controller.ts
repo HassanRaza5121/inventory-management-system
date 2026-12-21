@@ -31,7 +31,12 @@ export class LabelController {
   async pdf(@Body() input: LabelBatch, @Req() request: AuthRequest) {
     const labels = await this.service.print(input, request);
     return new StreamableFile(
-      await labelsPdf(labels, input.layout, input.companyName.trim()),
+      await labelsPdf(
+        labels,
+        input.layout,
+        input.companyName.trim(),
+        input.format,
+      ),
       {
         type: "application/pdf",
         disposition: 'attachment; filename="inventory-labels.pdf"',

@@ -160,3 +160,8 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 - **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar and see action counts from their assigned scope.
 - **RPT-OPS-01** — Authorized users can view and export current stock by location, net monthly consumption, pending returns and warranty expiry.
 - **FIN-02** — When enabled by policy, Finance signs off before Executive approval. The requester, beneficiary and proposer cannot record Finance sign-off. A Finance signer cannot also give Executive approval on that order.
+
+## QR labels and release evidence
+
+- **LBL-QR-01** — User may choose QR or Code 128 in either label layout. Both formats resolve the same record under the existing authorization rules.
+- **OPS-REL-01** — Verify readiness through trusted HTTPS and capture a read-only evidence manifest for an isolated backup/restore comparison. Record office acceptance separately from synthetic evidence.

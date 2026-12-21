@@ -170,3 +170,8 @@
 - Added a responsive role-filtered sidebar and workspace action counts.
 - Added stock-by-location, net consumption, returns, and warranty reports with scoped exports.
 - Added a Finance Manager role and versioned Finance sign-off controls for purchase orders.
+
+## QR labels and release acceptance
+
+- Added QR labels alongside Code 128 and selected camera formats based on browser support.
+- Added an operator release verifier and a role-by-role checklist for reconciliation, physical scanning and company acceptance.

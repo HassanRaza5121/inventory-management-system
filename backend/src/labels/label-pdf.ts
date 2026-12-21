@@ -11,6 +11,7 @@ export async function labelsPdf(
   labels: PrintedLabel[],
   layout: "a4" | "single",
   companyName: string,
+  format: "code128" | "qr" = "code128",
 ) {
   const points = (millimetres: number) => (millimetres * 72) / 25.4;
   const pageSize: "A4" | [number, number] =
@@ -39,12 +40,12 @@ export async function labelsPdf(
     const y = edge + Math.floor(position / columns) * height;
     const inset = points(4);
     const textWidth = width - inset * 2;
+    const qr = format === "qr";
     const symbol = await bwip.toBuffer({
-      bcid: "code128",
+      bcid: qr ? "qrcode" : "code128",
       text: label.barcode,
-      scale: 3,
-      height: 9,
-      paddingwidth: 12,
+      scale: qr ? 5 : 3,
+      ...(qr ? { padding: 4 } : { height: 9, paddingwidth: 12 }),
       backgroundcolor: "FFFFFF",
     });
     if (layout === "a4")
@@ -59,8 +60,8 @@ export async function labelsPdf(
         height: 24,
         ellipsis: true,
       });
-    page.image(symbol, x + inset, y + 34, {
-      fit: [textWidth, 36],
+    page.image(symbol, x + inset, y + (qr ? 29 : 34), {
+      fit: [textWidth, qr ? 43 : 36],
       align: "center",
       valign: "center",
     });

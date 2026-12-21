@@ -1354,7 +1354,7 @@ describe("asset custody", () => {
       .send({ ...terms, renewsOn: next, quantity: 2 })
       .expect(201);
   });
-  test("creates local Code 128 sheets and scopes scanner and manual lookups", async () => {
+  test("creates local Code 128 and QR labels and scopes scanner and manual lookups", async () => {
     const holder = await person("EMPLOYEE", "LABELHOLDER");
     const other = await person("EMPLOYEE", "LABELOTHER");
     const asset = await register();
@@ -1394,9 +1394,9 @@ describe("asset custody", () => {
     await lookup(`L:${binCode}`, store).expect(200);
     await lookup(`I:${itemCodes[0]}`, holder).expect(404);
     await lookup(`I:${laptop}`, store).expect(404);
-    const print = (codes, layout, actor = store) =>
+    const print = (codes, layout, actor = store, format) =>
       api("post", "/api/labels/pdf", actor)
-        .send({ codes, layout, companyName: "Synthetic Office" })
+        .send({ codes, layout, companyName: "Synthetic Office", format })
         .buffer(true)
         .parse((response, done) => {
           const chunks = [];
@@ -1421,6 +1421,16 @@ describe("asset custody", () => {
       ).expect(201)
     ).body.toString("latin1");
     expect(sheets).toMatch(/\/Count 2\b/);
+    await print([asset.tag], "single", holder, "qr").expect(403);
+    await print([asset.tag], "single", store, "invalid").expect(400);
+    for (const layout of ["single", "a4"]) {
+      const qr = (
+        await print([asset.tag], layout, store, "qr").expect(201)
+      ).body.toString("latin1");
+      expect(qr).toMatch(/^%PDF/);
+      expect(qr).toMatch(/\/Subtype \/Image/);
+      expect(qr).toMatch(/\/Count 1\b/);
+    }
   });
   test("keeps open counts blind and applies independent variances once", async () => {
     const counter = await person(["STORE_ADMIN", "EXECUTIVE"], "BLIND");
