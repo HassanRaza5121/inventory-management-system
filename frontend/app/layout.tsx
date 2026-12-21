@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { WorkspaceNavigation } from "./workspace-navigation";
 
 export const metadata: Metadata = {
   title: "Office Inventory",
@@ -19,7 +20,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        {children}
+        <WorkspaceNavigation>{children}</WorkspaceNavigation>
       </body>
     </html>
   );

@@ -164,3 +164,9 @@
 
 - Added employee return requests, physical verification for requested and offboarding returns, and a department-scoped HR return checklist.
 - Added technician assignment, restricted service actions, and equipment warranties with scoped expiry reminders.
+
+## Navigation, reporting and Finance
+
+- Added a responsive role-filtered sidebar and workspace action counts.
+- Added stock-by-location, net consumption, returns, and warranty reports with scoped exports.
+- Added a Finance Manager role and versioned Finance sign-off controls for purchase orders.

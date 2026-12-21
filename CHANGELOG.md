@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a role-based sidebar, operational dashboards and reports, and configurable independent Finance sign-off.
+
 - Added employee return requests, Stores verification, assigned technician work queues and equipment warranty reminders.
 
 - Added multi-item HR onboarding, department-scoped equipment request approvals and Stores fulfillment progress through asset acknowledgment.

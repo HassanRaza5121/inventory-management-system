@@ -15,3 +15,9 @@ Reporting months use Asia/Karachi time. Procurement reports recognize partial re
 Apply filters before exporting. The screen shows up to 50 rows per page. CSV and Excel downloads include up to 500 matching rows. Narrow the filters if prompted. Exports obey the same access rules as the screen and create an audit record. Formula-like text is escaped in CSV and written as text in Excel. Large exact amounts are preserved as text where Excel’s numeric precision would change them.
 
 Report type, applied filters and page are reflected in the address bar. Bookmark the view or use browser Back and Forward to revisit it. Reopening the link applies the current account’s permissions.
+
+## Operational reports and role dashboards
+
+Open **Inventory reports** from the sidebar. **Current stock by location** uses ledger balances and base units. **Monthly stock consumption** nets issues, employee returns and the corresponding reversals in the month they were posted. It excludes transfers and incidental stock adjustments. **Pending equipment returns** lists open handovers with a due date or return request and applies existing custody and department scope. **Equipment warranty expiry** lists expiry dates and remaining days for recorded warranties on active equipment in the IT and Executive scope.
+
+The workspace dashboard shows action counts for the signed-in role. Department Managers see pending requests in their assigned department. HR sees onboarding and clearance in covered departments. Technicians see assigned open repairs. Finance sees orders awaiting a separate Finance decision. These measures use the same authentication and business scope as the underlying workflow.

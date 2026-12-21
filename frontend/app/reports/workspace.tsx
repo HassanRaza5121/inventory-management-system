@@ -178,7 +178,7 @@ export function ReportWorkspace() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={apply}
         >
-          {(kind === "spending" || kind === "repairs") && (
+          {["spending", "repairs", "consumption"].includes(kind) && (
             <label className="text-sm">
               Reporting month
               <input
@@ -189,7 +189,7 @@ export function ReportWorkspace() {
               />
             </label>
           )}
-          {["holdings", "spending", "repairs"].includes(kind) && (
+          {["holdings", "returns", "spending", "repairs"].includes(kind) && (
             <label className="text-sm">
               Department code
               <input
@@ -211,7 +211,14 @@ export function ReportWorkspace() {
               />
             </label>
           )}
-          {["holdings", "shortages"].includes(kind) && (
+          {[
+            "holdings",
+            "shortages",
+            "stock",
+            "returns",
+            "warranties",
+            "consumption",
+          ].includes(kind) && (
             <label className="text-sm">
               Location code
               <input
@@ -222,7 +229,7 @@ export function ReportWorkspace() {
               />
             </label>
           )}
-          {kind === "holdings" && (
+          {["holdings", "returns"].includes(kind) && (
             <label className="text-sm">
               Employee reference
               <input

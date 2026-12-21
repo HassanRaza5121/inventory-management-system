@@ -104,3 +104,29 @@ export function repairs(
     GROUP BY department, category ORDER BY department NULLS LAST, category NULLS LAST OFFSET ${offset} LIMIT ${limit}
   `;
 }
+
+export function consumption(
+  tx: Prisma.TransactionClient,
+  filters: ReportFilters,
+  offset: number,
+  limit: number,
+) {
+  const month = filters.month ?? reportingMonth();
+  return tx.$queryRaw<ReportRow[]>`
+    WITH ${bounds(month)}
+    SELECT ${month}::text AS month, m.item_code AS "itemCode", i.name AS item,
+        e.location_code AS location, i.base_unit AS unit, (-SUM(e.delta))::text AS quantity
+    FROM stock_movements m
+    JOIN stock_entries e ON e.movement_id = m.id
+    JOIN item_definitions i ON i.code = m.item_code
+    LEFT JOIN stock_movements prior ON prior.id = m.reverses_id
+    CROSS JOIN bounds b
+    WHERE m.posted_at >= b.lower AND m.posted_at < b.upper
+      AND (m.kind IN ('ISSUE', 'RETURN') OR prior.kind IN ('ISSUE', 'RETURN'))
+      AND (${filters.locationCode ?? null}::text IS NULL OR e.location_code = ${filters.locationCode ?? null})
+      AND (${filters.categoryCode ?? null}::text IS NULL OR i.category_code = ${filters.categoryCode ?? null})
+    GROUP BY m.item_code, i.name, e.location_code, i.base_unit
+    ORDER BY m.item_code, e.location_code
+    LIMIT ${limit} OFFSET ${offset}
+  `;
+}

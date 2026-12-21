@@ -6,6 +6,7 @@ const roles = [
   "STORE_ADMIN",
   "DEPARTMENT_HEAD",
   "PROCUREMENT",
+  "FINANCE_MANAGER",
   "EXECUTIVE",
   "SUPER_ADMIN",
 ] as const;
@@ -60,7 +61,13 @@ const workspaces: Workspace[] = [
       "Submit equipment requests, review approvals and follow purchasing activity.",
     label: "PO",
     group: "inventory",
-    roles: [...inventoryRoles, "PROCUREMENT", "HR", "DEPARTMENT_HEAD"],
+    roles: [
+      ...inventoryRoles,
+      "PROCUREMENT",
+      "HR",
+      "DEPARTMENT_HEAD",
+      "FINANCE_MANAGER",
+    ],
     staff: true,
   },
   {
@@ -127,7 +134,13 @@ const workspaces: Workspace[] = [
     description: "Review available summaries and export records in scope.",
     label: "RP",
     group: "oversight",
-    roles: [...inventoryRoles, "PROCUREMENT", "HR", "SUPER_ADMIN"],
+    roles: [
+      ...inventoryRoles,
+      "PROCUREMENT",
+      "HR",
+      "SUPER_ADMIN",
+      "FINANCE_MANAGER",
+    ],
   },
   {
     path: "/audit",
@@ -143,7 +156,13 @@ const workspaces: Workspace[] = [
     description: "Review department allocations and purchase commitments.",
     label: "FN",
     group: "oversight",
-    roles: ["SUPER_ADMIN", "IT_HEAD", "PROCUREMENT", "EXECUTIVE"],
+    roles: [
+      "SUPER_ADMIN",
+      "IT_HEAD",
+      "PROCUREMENT",
+      "EXECUTIVE",
+      "FINANCE_MANAGER",
+    ],
   },
   {
     path: "/sourcing",
@@ -182,6 +201,9 @@ export function workspaceHome(account: Account) {
   }
   if (account.roles.includes("HR")) {
     return { path: "/workspace/hr", title: "HR workspace" };
+  }
+  if (account.roles.includes("FINANCE_MANAGER")) {
+    return { path: "/workspace/finance", title: "Finance workspace" };
   }
   if (account.roles.includes("DEPARTMENT_HEAD")) {
     return {

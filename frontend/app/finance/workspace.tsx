@@ -109,7 +109,11 @@ function Feedback({
 
 interface BudgetReport {
   year: number;
-  policy: { version: number; secondApprovalFrom: string };
+  policy: {
+    version: number;
+    secondApprovalFrom: string;
+    financeSignoffRequired: boolean;
+  };
   canConfigure: boolean;
   items: {
     departmentCode: string;
@@ -296,7 +300,10 @@ export function Budgets() {
               const data = new FormData(event.currentTarget);
               void save(
                 `${base}/policy`,
-                { secondApprovalFrom: value(data, "threshold") },
+                {
+                  secondApprovalFrom: value(data, "threshold"),
+                  financeSignoffRequired: data.has("financeSignoffRequired"),
+                },
                 "Approval policy published.",
               );
             }}
@@ -314,6 +321,14 @@ export function Budgets() {
                 inputMode="decimal"
                 required
               />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="financeSignoffRequired"
+                defaultChecked={record.policy.financeSignoffRequired}
+              />
+              Require an independent Finance sign-off before Executive approval
             </label>
             <button className={buttonClass} disabled={busy}>
               Publish approval policy
