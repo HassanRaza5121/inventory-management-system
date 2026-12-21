@@ -217,12 +217,16 @@ function Action({
         ),
       });
       if (!response.ok) {
+        const problem = await response.json().catch(() => null);
         setError(
-          response.status === 409
-            ? "The stock, remaining quantity or workflow state changed. Refresh and review before retrying."
-            : response.status === 403
-              ? "Your role or involvement in this purchase prevents this action."
-              : "The action could not be recorded. Check the fields and your access.",
+          typeof problem?.code === "string" &&
+            typeof problem.message === "string"
+            ? problem.message
+            : response.status === 409
+              ? "The stock, remaining quantity or workflow state changed. Refresh and review before retrying."
+              : response.status === 403
+                ? "Your role or involvement in this purchase prevents this action."
+                : "The action could not be recorded. Check the fields and your access.",
         );
         return;
       }

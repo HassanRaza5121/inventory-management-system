@@ -11,6 +11,7 @@ import { tokenHash } from "../auth/tokens";
 import { DatabaseService } from "../database/database.service";
 import { dateOnly, officeToday } from "../deadlines/calendar";
 import { Prisma, StockMovementKind } from "../generated/prisma/client";
+import { PublicConflict } from "../http/public-conflict";
 import {
   authorizeStockWrite,
   lockStockItem,
@@ -532,7 +533,7 @@ export class StockLedgerService {
       input.expiresOn ||
       (input.lotCode && input.lotCode !== original.lot?.code)
     )
-      throw new ConflictException("A return must use the original issue lot");
+      throw new PublicConflict("lot_wrong_return");
     const prior = await tx.stockMovement.aggregate({
       where: { relatedIssueId, reversal: null },
       _sum: { baseQuantity: true },
@@ -563,18 +564,16 @@ export class StockLedgerService {
     });
     if (existing) {
       if (date && date.getTime() !== existing.expiresOn?.getTime())
-        throw new ConflictException(
-          "The lot already has a different expiry setting",
-        );
+        throw new PublicConflict("lot_expiry_mismatch");
       if (
         kind === "ISSUE" &&
         existing.expiresOn &&
         existing.expiresOn < officeToday()
       )
-        throw new ConflictException("Expired lots cannot be issued");
+        throw new PublicConflict("lot_expired");
       return existing.id;
     }
-    if (!incoming) throw new ConflictException("Stock lot does not exist");
+    if (!incoming) throw new PublicConflict("lot_missing");
     const lot = await tx.stockLot.create({
       data: { itemCode, code: lotCode, expiresOn: date },
       select: { id: true },
@@ -618,10 +617,8 @@ export class StockLedgerService {
             )._sum.onHand ?? 0,
           );
       if (available.lt(draft.baseQuantity))
-        throw new ConflictException(
-          draft.lotId
-            ? "Insufficient stock in this lot"
-            : "Insufficient untracked stock",
+        throw new PublicConflict(
+          draft.lotId ? "lot_shortage" : "untracked_stock_shortage",
         );
     }
     if (draft.toCode) {

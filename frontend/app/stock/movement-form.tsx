@@ -101,7 +101,8 @@ export function MovementForm({
       if (response.status === 409) {
         const problem = await response.json().catch(() => null);
         setError(
-          typeof problem?.message === "string" && problem.message !== "Conflict"
+          typeof problem?.code === "string" &&
+            typeof problem.message === "string"
             ? problem.message
             : "This movement conflicts with the current stock or linked records. Check the available quantity, location and issue before retrying.",
         );

@@ -7,6 +7,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { PublicConflict } from "./public-conflict";
 
 export type RequestWithId = Request & { requestId?: string };
 
@@ -44,7 +45,11 @@ export class ErrorFilter implements ExceptionFilter {
     response.setHeader("Cache-Control", "no-store");
     response.status(status).json({
       statusCode: status,
-      message: messages[status] ?? fallback,
+      message:
+        error instanceof PublicConflict
+          ? error.message
+          : (messages[status] ?? fallback),
+      ...(error instanceof PublicConflict ? { code: error.code } : {}),
       requestId,
     });
   }

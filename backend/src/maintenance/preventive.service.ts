@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -20,6 +19,7 @@ import {
   officeToday,
 } from "../deadlines/calendar";
 import { AssetStatus, Prisma } from "../generated/prisma/client";
+import { PublicConflict } from "../http/public-conflict";
 import {
   CompletePlan,
   CompletionQuery,
@@ -143,9 +143,7 @@ export class PreventiveService {
       if (prior) {
         const { definitionHash: stored, ...plan } = prior;
         if (stored !== definitionHash)
-          throw new ConflictException(
-            "This request key already created a different plan",
-          );
+          throw new PublicConflict("preventive_replay_mismatch");
         return view(plan);
       }
       await this.serviceableAsset(tx, assetId);
@@ -191,7 +189,7 @@ export class PreventiveService {
       });
       if (prior) {
         if (prior.technicianId !== actor.id || prior.notes !== notes)
-          throw new ConflictException("This occurrence was already recorded");
+          throw new PublicConflict("preventive_already_completed");
         return view(
           await tx.preventivePlan.findUniqueOrThrow({
             where: { id },
@@ -201,9 +199,7 @@ export class PreventiveService {
       }
       const today = officeToday();
       if (!plan.active || plan.nextDueOn.getTime() !== dueOn.getTime())
-        throw new ConflictException(
-          "The schedule has changed. Reload to see its current due date",
-        );
+        throw new PublicConflict("preventive_stale");
       await this.serviceableAsset(tx, plan.assetId);
       const nextDueOn = addDays(
         dueOn,
@@ -297,8 +293,6 @@ export class PreventiveService {
     });
     if (!asset) throw new NotFoundException();
     if (!maintainableStatuses.includes(asset.status))
-      throw new ConflictException(
-        "This equipment is unavailable for preventive service",
-      );
+      throw new PublicConflict("preventive_asset_unavailable");
   }
 }

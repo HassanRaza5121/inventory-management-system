@@ -245,10 +245,14 @@ describe("consumable stock ledger", () => {
     }).expect(201);
     await post("RECEIPT", item, { quantity: "2", toCode: depot }).expect(201);
     await post("ISSUE", item, { fromCode: depot, quantity: "3" }).expect(409);
-    await post("ISSUE", item, {
+    const blocked = await post("ISSUE", item, {
       fromCode: depot,
       lotCode: "EXPIRED-LOT",
     }).expect(409);
+    expect(blocked.body).toMatchObject({
+      code: "lot_expired",
+      message: "Expired lots cannot be issued.",
+    });
     await post("ISSUE", item, {
       fromCode: depot,
       quantity: "6",
