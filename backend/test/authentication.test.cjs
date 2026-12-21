@@ -58,9 +58,9 @@ test("covers every product role with a distinct demo persona and blocks role cro
   const dedicated = Object.entries(demoPersonas).filter(
     ([, profile]) => !profile.walkthrough,
   );
-  expect(dedicated.map(([, profile]) => profile.role).sort()).toEqual(
-    roles.sort(),
-  );
+  expect(
+    [...new Set(dedicated.map(([, profile]) => profile.role))].sort(),
+  ).toEqual(roles.sort());
   for (const [persona, profile] of dedicated) {
     expect(matchesDemoRoles(persona, ["EMPLOYEE", profile.role])).toBe(true);
     expect(
@@ -78,7 +78,9 @@ test("covers every product role with a distinct demo persona and blocks role cro
     login: "demo-role-" + index,
     password: randomUUID(),
   }));
-  expect(parseDemoAccounts(roster)).toHaveLength(11);
+  expect(parseDemoAccounts(roster)).toHaveLength(12);
+  expect(matchesDemoRoles("New Hire", ["EMPLOYEE"])).toBe(true);
+  expect(matchesDemoRoles("New Hire", ["EMPLOYEE", "STORE_ADMIN"])).toBe(false);
   expect(() =>
     parseDemoAccounts([
       roster[0],

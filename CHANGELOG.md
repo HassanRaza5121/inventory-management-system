@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a private Client Services demo covering HR onboarding, department approval, stock issue, new-hire acknowledgment, purchasing sign-off and an assigned repair.
+
 - Added dedicated private demo sign-ins for every product role.
 
 - Added QR labels and an operator checklist and verifier for release acceptance.
