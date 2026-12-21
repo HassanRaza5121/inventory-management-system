@@ -56,6 +56,7 @@ import { StockController } from "./stock/stock.controller";
 import { StockLedgerService } from "./stock/stock-ledger.service";
 import { StockReadService } from "./stock/stock-read.service";
 import { StockSettingsService } from "./stock/stock-settings.service";
+import { EquipmentRequestService } from "./purchasing/equipment-request.service";
 import { PurchasingController } from "./purchasing/purchasing.controller";
 import { PurchasingService } from "./purchasing/purchasing.service";
 import { ErrorFilter, RequestWithId } from "./http/error.filter";
@@ -98,6 +99,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     StockReadService,
     StockSettingsService,
     PurchasingService,
+    EquipmentRequestService,
     ClearanceService,
     MaintenanceService,
     PreventiveService,

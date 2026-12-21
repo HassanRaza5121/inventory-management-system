@@ -77,6 +77,9 @@ model Account {
 
   preventiveCompletions PreventiveCompletion[]
 
+  submittedEquipmentRequests EquipmentRequest[] @relation("EquipmentRequestSubmitter")
+  reviewedEquipmentRequests  EquipmentRequest[] @relation("EquipmentRequestReviewer")
+
   @@unique([tenantId, objectId])
   @@map("accounts")
 }
@@ -137,6 +140,8 @@ model OrgUnit {
 
   licenseGrants LicenseGrant[]
 
+  equipmentRequests EquipmentRequest[]
+
   @@index([parentCode])
   @@map("org_units")
 }
@@ -156,6 +161,8 @@ model Employee {
   assetCustody     AssetAssignment[] @relation("EmployeeCustody")
 
   licenseGrants LicenseGrant[]
+
+  equipmentRequests EquipmentRequest[]
 
   @@index([orgUnitCode])
   @@index([managerRef])
@@ -519,6 +526,38 @@ enum PurchaseState {
   CANCELLED
 }
 
+enum EquipmentRequestDecision {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model EquipmentRequest {
+  id             String                   @id @db.Uuid
+  payloadHash    String                   @map("payload_hash") @db.Char(64)
+  submittedById  String                   @map("submitted_by_id") @db.Uuid
+  employeeRef    String                   @map("employee_ref") @db.VarChar(64)
+  departmentCode String                   @map("department_code") @db.VarChar(32)
+  onboarding     Boolean                  @default(false)
+  decision       EquipmentRequestDecision @default(PENDING)
+  decidedById    String?                  @map("decided_by_id") @db.Uuid
+  decidedAt      DateTime?                @map("decided_at") @db.Timestamptz(3)
+  decisionNote   String?                  @map("decision_note") @db.VarChar(300)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submittedBy Account         @relation("EquipmentRequestSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  decidedBy   Account?        @relation("EquipmentRequestReviewer", fields: [decidedById], references: [id], onDelete: Restrict)
+  employee    Employee        @relation(fields: [employeeRef], references: [employeeRef], onDelete: Restrict)
+  department  OrgUnit         @relation(fields: [departmentCode], references: [code], onDelete: Restrict)
+  lines       SupplyRequest[]
+
+  @@index([departmentCode, decision, createdAt, id])
+  @@index([employeeRef, createdAt, id])
+  @@index([submittedById, createdAt, id])
+  @@map("equipment_requests")
+}
+
 model SupplyRequest {
   id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   requesterId     String              @map("requester_id") @db.Uuid
@@ -541,6 +580,10 @@ model SupplyRequest {
   order           PurchaseOrder?
   fulfillments    SupplyFulfillment[]
 
+  equipmentRequestId String?           @map("equipment_request_id") @db.Uuid
+  equipmentRequest   EquipmentRequest? @relation(fields: [equipmentRequestId], references: [id], onDelete: Restrict)
+
+  @@index([equipmentRequestId])
   @@index([requesterId, createdAt, id])
   @@index([itemCode, locationCode])
   @@map("supply_requests")

@@ -1,18 +1,22 @@
 import { LotCodeInput, LotInput } from "../stock/dto";
 import { calendarDay } from "../deadlines/calendar";
 import { PurchaseState } from "../generated/prisma/client";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  IsDefined,
+  ValidateNested,
   IsArray,
   IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
 } from "class-validator";
-import { codePattern, namePattern } from "../catalog/dto";
+import { codePattern, namePattern, referencePattern } from "../catalog/dto";
 
 const quantity = /^\d{1,8}(?:\.\d{1,3})?$/;
 function code({ value }: { value: unknown }): unknown {
@@ -30,6 +34,12 @@ export class PurchaseQuery {
   @IsOptional()
   @IsUUID()
   after?: string;
+}
+
+export class SupplyRequestQuery extends PurchaseQuery {
+  @IsOptional()
+  @IsUUID()
+  equipmentRequestId?: string;
 }
 
 const orderViews = [
@@ -55,20 +65,13 @@ export class DeliveryInput {
   trackingReference?: string | null;
 }
 
-export class RequestInput {
+class RequestDetails {
   @IsUUID("4")
   requestKey!: string;
 
   @Transform(code)
   @Matches(codePattern)
-  itemCode!: string;
-
-  @Transform(code)
-  @Matches(codePattern)
   locationCode!: string;
-
-  @Matches(quantity)
-  quantity!: string;
 
   @Matches(namePattern)
   @MaxLength(300)
@@ -76,6 +79,54 @@ export class RequestInput {
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   needBy!: string;
+}
+
+export class RequestLineInput {
+  @Transform(code)
+  @Matches(codePattern)
+  itemCode!: string;
+
+  @Matches(quantity)
+  quantity!: string;
+}
+
+export class RequestInput extends RequestDetails {
+  @Transform(code)
+  @Matches(codePattern)
+  itemCode!: string;
+
+  @Matches(quantity)
+  quantity!: string;
+}
+
+export class OnboardingInput extends RequestDetails {
+  @Matches(referencePattern)
+  employeeRef!: string;
+
+  @IsDefined()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => RequestLineInput)
+  lines!: RequestLineInput[];
+}
+
+export class EquipmentRequestQuery extends PurchaseQuery {
+  @IsOptional()
+  @IsIn(["PENDING", "APPROVED", "REJECTED", "CANCELLED"])
+  decision?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+}
+
+export class EquipmentDecisionInput {
+  @IsIn(["approve", "reject", "cancel"])
+  action!: "approve" | "reject" | "cancel";
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(300)
+  note?: string;
 }
 
 export class TermsInput {

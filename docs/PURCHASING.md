@@ -2,6 +2,8 @@
 
 The Phase 7 pilot uses one item per request and purchase order. Quantities use the catalog base unit. Asset quantities are whole units. Stock and prices use exact decimal arithmetic. Pilot order values are in PKR with totals rounded to two decimal places. Use the company-approved purchasing process for real commitments.
 
+New equipment requests pass through [department approval](EQUIPMENT_REQUESTS.md) before the purchasing workflow below. Use the same process to procure an approved onboarding shortfall.
+
 ## Workflow
 
 1. A staff member with an active department assignment submits an item code, destination, quantity, need date and purpose. Staff can view their own requests. License requests remain restricted to a later workflow.

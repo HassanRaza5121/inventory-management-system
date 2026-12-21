@@ -14,21 +14,29 @@ import { AuthRequest, OriginGuard, SessionGuard } from "../auth/access";
 import {
   CorrectionInput,
   DeliveryInput,
+  EquipmentDecisionInput,
+  EquipmentRequestQuery,
   FulfillmentInput,
   ItemSearch,
+  OnboardingInput,
   OrderQuery,
   PurchaseDecision,
   PurchaseQuery,
   ReceiptInput,
   RequestInput,
+  SupplyRequestQuery,
   TermsInput,
 } from "./dto";
+import { EquipmentRequestService } from "./equipment-request.service";
 import { PurchasingService } from "./purchasing.service";
 
 @Controller("purchasing")
 @UseGuards(SessionGuard)
 export class PurchasingController {
-  constructor(private readonly service: PurchasingService) {}
+  constructor(
+    private readonly service: PurchasingService,
+    private readonly equipment: EquipmentRequestService,
+  ) {}
 
   @Get("request-items")
   @Header("Cache-Control", "no-store")
@@ -38,7 +46,7 @@ export class PurchasingController {
 
   @Get("requests")
   @Header("Cache-Control", "no-store")
-  requests(@Query() query: PurchaseQuery, @Req() context: AuthRequest) {
+  requests(@Query() query: SupplyRequestQuery, @Req() context: AuthRequest) {
     return this.service.requests(query, context);
   }
 
@@ -46,7 +54,43 @@ export class PurchasingController {
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "no-store")
   create(@Body() input: RequestInput, @Req() context: AuthRequest) {
-    return this.service.createRequest(input, context);
+    return this.equipment.createOwn(input, context);
+  }
+
+  @Get("equipment-requests")
+  @Header("Cache-Control", "no-store")
+  equipmentRequests(
+    @Query() query: EquipmentRequestQuery,
+    @Req() context: AuthRequest,
+  ) {
+    return this.equipment.list(query, context);
+  }
+
+  @Get("onboarding-recipients")
+  @Header("Cache-Control", "no-store")
+  onboardingRecipients(
+    @Query() query: ItemSearch,
+    @Req() context: AuthRequest,
+  ) {
+    return this.equipment.recipients(query.search, context);
+  }
+
+  @Post("onboarding")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  startOnboarding(@Body() input: OnboardingInput, @Req() context: AuthRequest) {
+    return this.equipment.createOnboarding(input, context);
+  }
+
+  @Post("equipment-requests/:id/decision")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "no-store")
+  decideEquipmentRequest(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: EquipmentDecisionInput,
+    @Req() context: AuthRequest,
+  ) {
+    return this.equipment.decide(id, input, context);
   }
 
   @Get("requests/:id/availability")

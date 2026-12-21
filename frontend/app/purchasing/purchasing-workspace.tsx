@@ -1,34 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useState } from "react";
 import {
   buttonStyle,
   inputStyle,
   panelStyle,
   secondaryStyle,
 } from "../stock/stock-client";
+import { EquipmentRequests } from "./equipment-requests";
+import {
+  Action,
+  Field,
+  RequestItem,
+  requestStages,
+  useRead,
+  type Page,
+  type RequestRow,
+  type Session,
+} from "./purchasing-client";
 
-interface Session {
-  id: string;
-  employeeRef: string | null;
-  roles: string[];
-}
-interface RequestRow {
-  id: string;
-  employeeRef: string;
-  requesterId: string;
-  department: string;
-  itemCode: string;
-  kind: "ASSET" | "CONSUMABLE";
-  locationCode: string;
-  quantity: string;
-  minimumQuotes: number;
-  fulfilled: string;
-  purpose: string;
-  needBy: string;
-}
 interface Order {
   id: string;
   requestId: string;
@@ -61,200 +52,10 @@ interface Receipt {
   correction?: { reason: string } | null;
   assets?: { tag: string }[];
 }
-interface Page<T> {
-  items: T[];
-  nextCursor: string | null;
-}
 interface Availability {
   onHand: string;
   shortage: string;
   remaining: string;
-}
-
-function useRead<T>(path: string | undefined, revision: number) {
-  const [state, setState] = useState<{
-    path: string;
-    revision: number;
-    data?: T;
-    error?: string;
-  }>();
-  useEffect(() => {
-    if (!path) return;
-    const controller = new AbortController();
-    void fetch(path, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data = (await response.json()) as T;
-        if (!controller.signal.aborted) setState({ path, revision, data });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setState({
-            path,
-            revision,
-            error:
-              "Could not load these records. Check your sign-in and access.",
-          });
-      });
-    return () => controller.abort();
-  }, [path, revision]);
-  return state?.path === path && state?.revision === revision
-    ? state
-    : undefined;
-}
-
-function Field({
-  name,
-  label,
-  type = "text",
-  optional = false,
-  initial,
-  length = 100,
-}: {
-  name: string;
-  label: string;
-  type?: string;
-  optional?: boolean;
-  initial?: string;
-  length?: number;
-}) {
-  return (
-    <label className="block text-sm">
-      {label}
-      <input
-        name={name}
-        className={inputStyle}
-        type={type}
-        required={!optional}
-        maxLength={length}
-        defaultValue={initial}
-        inputMode={
-          name === "quantity" ||
-          name === "unitPrice" ||
-          name === "accepted" ||
-          name === "rejected"
-            ? "decimal"
-            : undefined
-        }
-      />
-    </label>
-  );
-}
-
-function RequestItem({ initial = "" }: { initial?: string }) {
-  const [item, setItem] = useState(initial);
-  const choices = useRead<{ code: string; name: string; baseUnit: string }[]>(
-    `/api/purchasing/request-items?search=${encodeURIComponent(item)}`,
-    0,
-  );
-  return (
-    <label className="block text-sm">
-      Item code
-      <input
-        name="itemCode"
-        className={inputStyle}
-        list="purchase-item-options"
-        maxLength={32}
-        value={item}
-        onChange={(event) => setItem(event.target.value)}
-        autoComplete="off"
-        required
-      />
-      <datalist id="purchase-item-options">
-        {choices?.data?.map((choice) => (
-          <option
-            key={choice.code}
-            value={choice.code}
-            label={`${choice.name} · ${choice.baseUnit}`}
-          />
-        ))}
-      </datalist>
-    </label>
-  );
-}
-
-function record(form: FormData) {
-  return Object.fromEntries(
-    [...form]
-      .filter(([, value]) => typeof value === "string" && value.trim())
-      .map(([key, value]) => [key, String(value).trim()]),
-  );
-}
-
-function Action({
-  path,
-  label,
-  keyed = false,
-  shape,
-  changed,
-  children,
-}: {
-  path: string;
-  label: string;
-  keyed?: boolean;
-  shape?: (data: Record<string, string>) => Record<string, unknown>;
-  changed: (data: unknown) => void;
-  children?: ReactNode;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const draft = useRef<{ payload: string; key: string } | undefined>(undefined);
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
-    const data = record(new FormData(event.currentTarget));
-    const payload = shape ? shape(data) : data;
-    const encoded = JSON.stringify(payload);
-    try {
-      if (keyed && draft.current?.payload !== encoded)
-        draft.current = { payload: encoded, key: crypto.randomUUID() };
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          keyed ? { ...payload, requestKey: draft.current?.key } : payload,
-        ),
-      });
-      if (!response.ok) {
-        const problem = await response.json().catch(() => null);
-        setError(
-          typeof problem?.code === "string" &&
-            typeof problem.message === "string"
-            ? problem.message
-            : response.status === 409
-              ? "The stock, remaining quantity or workflow state changed. Refresh and review before retrying."
-              : response.status === 403
-                ? "Your role or involvement in this purchase prevents this action."
-                : "The action could not be recorded. Check the fields and your access.",
-        );
-        return;
-      }
-      changed(await response.json());
-    } catch {
-      setError(
-        "The request did not return a result. Reload the record or retry with the same details.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form
-      onSubmit={send}
-      className="space-y-2 rounded-md border border-stone-200 p-3"
-    >
-      {children}
-      {error && (
-        <p role="alert" className="text-sm text-red-900">
-          {error}
-        </p>
-      )}
-      <button type="submit" className={buttonStyle} disabled={busy}>
-        {label}
-      </button>
-    </form>
-  );
 }
 
 type RequestDefaults = { item: string; location: string };
@@ -264,8 +65,12 @@ function Requests({
   revision,
   changed,
   defaults,
+  equipmentRequestId,
+  resetLines,
 }: {
   defaults?: RequestDefaults;
+  equipmentRequestId?: string;
+  resetLines: () => void;
   actor: Session;
   revision: number;
   changed: (next: string) => void;
@@ -275,8 +80,11 @@ function Requests({
     Boolean(defaults && actor.employeeRef),
   );
   const [checking, setChecking] = useState<string>();
+  const params = new URLSearchParams();
+  if (cursor) params.set("after", cursor);
+  if (equipmentRequestId) params.set("equipmentRequestId", equipmentRequestId);
   const result = useRead<Page<RequestRow>>(
-    `/api/purchasing/requests${cursor ? `?after=${cursor}` : ""}`,
+    `/api/purchasing/requests?${params}`,
     revision,
   );
   const availability = useRead<Availability>(
@@ -292,12 +100,22 @@ function Requests({
     <section
       className={`space-y-4 ${panelStyle}`}
       aria-labelledby="requests-heading"
+      id="stock-fulfillment"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="requests-heading" className="text-lg font-semibold">
-          {staff ? "Supply requests" : "My supply requests"}
+          {equipmentRequestId
+            ? "Stock fulfillment"
+            : staff
+              ? "Supply request lines"
+              : "My supply request lines"}
         </h2>
-        {actor.employeeRef && (
+        {equipmentRequestId && (
+          <button className={secondaryStyle} type="button" onClick={resetLines}>
+            Show all request lines
+          </button>
+        )}
+        {!equipmentRequestId && actor.employeeRef && (
           <button
             className={secondaryStyle}
             type="button"
@@ -314,7 +132,7 @@ function Requests({
           keyed
           changed={() => {
             setCreating(false);
-            changed("Supply request submitted.");
+            changed("Supply request submitted for department approval.");
           }}
         >
           <div className="grid gap-3 sm:grid-cols-2">
@@ -353,18 +171,27 @@ function Requests({
             <p className="text-sm text-stone-700">
               {row.employeeRef} · {row.department}
             </p>
-            {staff && (
-              <button
-                type="button"
-                className={secondaryStyle}
-                onClick={() =>
-                  setChecking(checking === row.id ? undefined : row.id)
-                }
-              >
-                Check stock
-              </button>
+            {row.equipmentRequest && (
+              <p className="text-sm font-medium text-stone-700">
+                {requestStages[row.equipmentRequest.decision]}
+              </p>
             )}
-            {row.minimumQuotes > 0 &&
+            {staff &&
+              (!row.equipmentRequest ||
+                row.equipmentRequest.decision === "APPROVED") && (
+                <button
+                  type="button"
+                  className={secondaryStyle}
+                  onClick={() =>
+                    setChecking(checking === row.id ? undefined : row.id)
+                  }
+                >
+                  Check stock
+                </button>
+              )}
+            {(!row.equipmentRequest ||
+              row.equipmentRequest.decision === "APPROVED") &&
+              row.minimumQuotes > 0 &&
               actor.roles.some((role) =>
                 ["IT_HEAD", "PROCUREMENT", "EXECUTIVE"].includes(role),
               ) && (
@@ -893,6 +720,7 @@ export function PurchasingWorkspace({
     initialOrderView ? "orders" : "requests",
   );
   const [revision, setRevision] = useState(0);
+  const [equipmentRequestId, setEquipmentRequestId] = useState<string>();
   const [message, setMessage] = useState("");
   if (!session) return <p role="status">Checking access…</p>;
   if (!session.data) return <p role="alert">{session.error}</p>;
@@ -941,12 +769,23 @@ export function PurchasingWorkspace({
         </p>
       )}
       {tab === "requests" || !canSeeOrders ? (
-        <Requests
-          actor={actor}
-          revision={revision}
-          changed={changed}
-          defaults={defaults}
-        />
+        <>
+          <EquipmentRequests
+            actor={actor}
+            revision={revision}
+            changed={changed}
+            showLines={setEquipmentRequestId}
+          />
+          <Requests
+            actor={actor}
+            revision={revision}
+            changed={changed}
+            defaults={equipmentRequestId ? undefined : defaults}
+            key={equipmentRequestId ?? "all"}
+            equipmentRequestId={equipmentRequestId}
+            resetLines={() => setEquipmentRequestId(undefined)}
+          />
+        </>
       ) : (
         <Orders
           actor={actor}

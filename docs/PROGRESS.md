@@ -154,3 +154,8 @@
 - Added optional lot tracking for consumable stock, purchasing receipts and fulfillment. The ledger projects lot balances by location and blocks expired stock from issue. See the [stock ledger guide](STOCK_LEDGER.md).
 - Added recurring equipment service schedules, completion history, archiving and scoped workspace reminders. See the [maintenance guide](MAINTENANCE.md).
 - Added synthetic expired and current stock lots, a near-expiry lot, and overdue, upcoming and completed equipment service examples. See the [handover guide](HANDOVER.md).
+
+## Equipment requests, onboarding and department approval
+
+- Added scoped HR equipment onboarding and department review for new requests, including approval, rejection, withdrawal and audit history.
+- Preserved the existing stock-shortfall, purchasing, stock ledger and custody workflows. Request progress includes partial fulfillment and outstanding tagged handover acknowledgment. See the [equipment request guide](EQUIPMENT_REQUESTS.md).

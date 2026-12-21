@@ -12,6 +12,7 @@ import { AccountView, AuthRequest } from "../auth/access";
 import { DatabaseService } from "../database/database.service";
 import { AppRole, Prisma } from "../generated/prisma/client";
 import { isPdf, PdfUpload } from "../http/pdf-upload";
+import { requireApprovedRequest } from "../purchasing/equipment-request-rules";
 import { lockPurchasing, shortfall } from "../purchasing/purchasing-rules";
 import {
   ExceptionDecision,
@@ -157,7 +158,8 @@ export class SourcingService {
                   exception.state === "PENDING" &&
                   actor.roles.includes("EXECUTIVE") &&
                   actor.id !== exception.proposerId &&
-                  actor.id !== row.requesterId,
+                  actor.id !== row.requesterId &&
+                  actor.employeeRef !== row.employeeRef,
               }
             : null,
           canManageOffers: offerWriters.some((role) =>
@@ -394,7 +396,11 @@ export class SourcingService {
       });
       if (!exception) throw new NotFoundException();
       if (exception.state !== "PENDING") throw new ConflictException();
-      if (actor.id === row.requesterId || actor.id === exception.proposerId)
+      if (
+        actor.id === row.requesterId ||
+        actor.employeeRef === row.employeeRef ||
+        actor.id === exception.proposerId
+      )
         throw new ForbiddenException();
       if (input.decision === "approve") {
         const quote = await this.exceptionQuote(
@@ -492,6 +498,7 @@ export class SourcingService {
   private async request(tx: Tx, id: string) {
     const row = await tx.supplyRequest.findUnique({ where: { id } });
     if (!row) throw new NotFoundException();
+    await requireApprovedRequest(tx, row);
     return row;
   }
 

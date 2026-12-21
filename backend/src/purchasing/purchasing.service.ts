@@ -19,18 +19,13 @@ import { DatabaseService } from "../database/database.service";
 import {
   AppRole,
   AssetStatus,
-  ItemKind,
   Prisma,
   PurchaseOrder,
   SupplyRequest,
 } from "../generated/prisma/client";
 import { lockStockItem } from "../stock/stock-access";
 import { StockLedgerService } from "../stock/stock-ledger.service";
-import {
-  checkLocations,
-  getScale,
-  validateQuantity,
-} from "../stock/stock-rules";
+import { checkLocations } from "../stock/stock-rules";
 import {
   CorrectionInput,
   DeliveryInput,
@@ -39,11 +34,19 @@ import {
   PurchaseDecision,
   PurchaseQuery,
   ReceiptInput,
-  RequestInput,
+  SupplyRequestQuery,
   TermsInput,
 } from "./dto";
 
-import { cost, lockPurchasing, shortfall } from "./purchasing-rules";
+import {
+  checkSupplyQuantity,
+  cost,
+  lockPurchasing,
+  purchasableItem,
+  requestFields,
+  shortfall,
+} from "./purchasing-rules";
+import { requireApprovedRequest } from "./equipment-request-rules";
 import { landed, selectQuote } from "../sourcing/sourcing-rules";
 import {
   acceptedWithoutCredits,
@@ -60,21 +63,6 @@ const readers: AppRole[] = [
   "EXECUTIVE",
 ];
 const priceReaders: AppRole[] = ["IT_HEAD", "PROCUREMENT", "EXECUTIVE"];
-const requestFields = {
-  id: true,
-  requesterId: true,
-  employeeRef: true,
-  department: true,
-  itemCode: true,
-  locationCode: true,
-  kind: true,
-  quantity: true,
-  minimumQuotes: true,
-  fulfilled: true,
-  purpose: true,
-  needBy: true,
-  createdAt: true,
-} satisfies Prisma.SupplyRequestSelect;
 const receiptFields = {
   id: true,
   orderId: true,
@@ -153,10 +141,22 @@ export class PurchasingService {
     });
   }
 
-  async requests(query: PurchaseQuery, context: AuthRequest) {
+  async requests(query: SupplyRequestQuery, context: AuthRequest) {
     const actor = context.sessionAccount;
     if (!actor) throw new UnauthorizedException();
-    const where = has(actor, readers) ? {} : { requesterId: actor.id };
+    const where: Prisma.SupplyRequestWhereInput = {
+      equipmentRequestId: query.equipmentRequestId,
+      ...(has(actor, readers)
+        ? {}
+        : {
+            OR: [
+              { requesterId: actor.id },
+              ...(actor.employeeRef
+                ? [{ employeeRef: actor.employeeRef }]
+                : []),
+            ],
+          }),
+    };
     if (
       query.after &&
       !(await this.db.supplyRequest.findFirst({
@@ -277,77 +277,11 @@ export class PurchasingService {
     return page(rows, (row) => row.id);
   }
 
-  async createRequest(input: RequestInput, context: AuthRequest) {
-    const needBy = new Date(`${input.needBy}T00:00:00Z`);
-    if (
-      Number.isNaN(needBy.getTime()) ||
-      !needBy.toISOString().startsWith(input.needBy)
-    )
-      throw new BadRequestException();
-    const quantity = new Prisma.Decimal(input.quantity);
-    const purpose = input.purpose.trim();
-    const requestKey = input.requestKey.toLowerCase();
-    const hash = tokenHash(
-      JSON.stringify([
-        input.itemCode,
-        input.locationCode,
-        quantity.toString(),
-        purpose,
-        input.needBy,
-      ]),
-    );
-    return this.write(context, [], async (tx, actor, requestId) => {
-      if (!actor.employeeRef) throw new ForbiddenException();
-      const earlier = await tx.supplyRequest.findUnique({
-        where: { requestKey },
-      });
-      if (earlier) {
-        matchReplay(earlier, hash, actor.id, earlier.requesterId);
-        return tx.supplyRequest.findUniqueOrThrow({
-          where: { id: earlier.id },
-          select: requestFields,
-        });
-      }
-      await lockStockItem(tx, input.itemCode);
-      await checkLocations(tx, input.locationCode);
-      const item = await this.item(tx, input.itemCode);
-      await this.checkQuantity(tx, item.kind, input.itemCode, quantity, false);
-      const staff = await tx.employee.findUnique({
-        where: { employeeRef: actor.employeeRef },
-        include: { orgUnit: true },
-      });
-      if (!staff?.active || !staff.orgUnit?.active)
-        throw new ConflictException();
-      const policy = await tx.sourcingPolicy.findUniqueOrThrow({
-        where: { id: 1 },
-      });
-      const row = await tx.supplyRequest.create({
-        data: {
-          employeeRef: actor.employeeRef,
-          requesterId: actor.id,
-          department: staff.orgUnit.parentCode ?? staff.orgUnit.code,
-          itemCode: input.itemCode,
-          locationCode: input.locationCode,
-          kind: item.kind,
-          quantity,
-          minimumQuotes: policy.minimumQuotes,
-          financeRequired: true,
-          purpose,
-          needBy,
-          requestKey,
-          payloadHash: hash,
-        },
-        select: requestFields,
-      });
-      await this.record(tx, actor, requestId, "supply.requested", row.id);
-      return row;
-    });
-  }
-
   async availability(id: string, context: AuthRequest) {
     const actor = context.sessionAccount;
     if (!actor || !has(actor, readers)) throw new ForbiddenException();
     const row = await this.request(this.db, id);
+    await requireApprovedRequest(this.db, row);
     return { ...(await shortfall(this.db, row)), requestId: id };
   }
 
@@ -356,6 +290,7 @@ export class PurchasingService {
       const row = await this.request(tx, id);
       await lockStockItem(tx, row.itemCode);
       await this.validateReferences(tx, row);
+      await requireApprovedRequest(tx, row);
       await this.activeRequester(tx, row);
       const { shortage, onHand } = await shortfall(tx, row);
       const current = await tx.purchaseOrder.findUnique({
@@ -488,7 +423,11 @@ export class PurchasingService {
       let action: string = input.action;
       if (input.action === "approve" || input.action === "reject") {
         if (order.state !== "PENDING") throw new ConflictException();
-        if (actor.id === request.requesterId || actor.id === order.proposedBy)
+        if (
+          actor.id === request.requesterId ||
+          actor.employeeRef === request.employeeRef ||
+          actor.id === order.proposedBy
+        )
           throw new ForbiddenException();
         if (input.action === "reject" && !note) throw new BadRequestException();
         if (input.action === "approve") {
@@ -567,8 +506,9 @@ export class PurchasingService {
         const row = await this.request(tx, id);
         await lockStockItem(tx, row.itemCode);
         await this.validateReferences(tx, row);
+        await requireApprovedRequest(tx, row);
         await this.activeRequester(tx, row);
-        await this.checkQuantity(tx, row.kind, row.itemCode, quantity, false);
+        await checkSupplyQuantity(tx, row.kind, row.itemCode, quantity, false);
         if (quantity.gt(row.quantity.minus(row.fulfilled)))
           throw new ConflictException();
         const assignments: string[] = [];
@@ -696,8 +636,8 @@ export class PurchasingService {
         const row = await this.request(tx, order.requestId);
         await lockStockItem(tx, row.itemCode);
         await this.validateReferences(tx, row);
-        await this.checkQuantity(tx, row.kind, row.itemCode, accepted, true);
-        await this.checkQuantity(tx, row.kind, row.itemCode, rejected, true);
+        await checkSupplyQuantity(tx, row.kind, row.itemCode, accepted, true);
+        await checkSupplyQuantity(tx, row.kind, row.itemCode, rejected, true);
         if (
           accepted.plus(rejected).lte(0) ||
           rejected.gt(0) !== Boolean(reason)
@@ -883,25 +823,8 @@ export class PurchasingService {
     return { ...receipt, assets };
   }
 
-  private async item(tx: Tx, code: string) {
-    const item = await tx.itemDefinition.findFirst({
-      where: {
-        code,
-        active: true,
-        category: {
-          active: true,
-          group: { active: true },
-          kind: { in: ["ASSET", "CONSUMABLE"] },
-        },
-      },
-      select: { category: { select: { kind: true } } },
-    });
-    if (!item) throw new ConflictException();
-    return item.category;
-  }
-
   private async validateReferences(tx: Tx, row: SupplyRequest) {
-    if ((await this.item(tx, row.itemCode)).kind !== row.kind)
+    if ((await purchasableItem(tx, row.itemCode)).kind !== row.kind)
       throw new ConflictException();
     await checkLocations(tx, row.locationCode);
   }
@@ -914,21 +837,6 @@ export class PurchasingService {
       }))
     )
       throw new ConflictException();
-  }
-
-  private async checkQuantity(
-    tx: Tx,
-    kind: ItemKind,
-    itemCode: string,
-    value: Prisma.Decimal,
-    allowZero: boolean,
-  ) {
-    validateQuantity(
-      value,
-      kind === "ASSET" ? 0 : await getScale(tx, itemCode),
-    );
-    if ((!allowZero && value.eq(0)) || (kind === "ASSET" && value.gt(500)))
-      throw new BadRequestException();
   }
 
   private assetCount(quantity: Prisma.Decimal): number {
@@ -944,6 +852,7 @@ export class PurchasingService {
   ) {
     await lockStockItem(tx, row.itemCode);
     await this.validateReferences(tx, row);
+    await requireApprovedRequest(tx, row);
     await this.activeRequester(tx, row);
     if (
       !(await tx.vendor.findFirst({

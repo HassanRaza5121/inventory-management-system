@@ -36,6 +36,7 @@ describe("stock-aware requests and purchasing", () => {
   let executive;
   let clerk;
   let other;
+  let manager;
 
   async function person(label, roles, orgUnitCode = department) {
     const account = await database.account.create({
@@ -81,6 +82,26 @@ describe("stock-aware requests and purchasing", () => {
       ...input,
     });
   }
+  function departmentDecision(id, action, actor = manager, note) {
+    return api(
+      "post",
+      `/api/purchasing/equipment-requests/${id}/decision`,
+      actor,
+    ).send({ action, note });
+  }
+  async function approvedSupply(
+    input = {},
+    user = requester,
+    reviewer = manager,
+  ) {
+    const row = (await supply(input, user).expect(201)).body;
+    await departmentDecision(
+      row.equipmentRequestId,
+      "approve",
+      reviewer,
+    ).expect(201);
+    return row;
+  }
   function offer(id, vendorCode, unitPrice, options = {}, actor = issuer) {
     return api("post", `/api/purchasing/sourcing/${id}/quotes`, actor).send({
       vendorCode,
@@ -121,7 +142,7 @@ describe("stock-aware requests and purchasing", () => {
     });
   }
   async function issueOrder(itemCode, quantity) {
-    const supplyId = (await supply({ itemCode, quantity }).expect(201)).body.id;
+    const supplyId = (await approvedSupply({ itemCode, quantity })).id;
     const id = (await propose(supplyId)).body.id;
     await transition(id, "approve", executive).expect(201);
     await transition(id, "issue", issuer).expect(201);
@@ -157,6 +178,7 @@ describe("stock-aware requests and purchasing", () => {
     executive = await person("EXEC", ["EXECUTIVE"]);
     clerk = await person("STORE", ["STORE_ADMIN"]);
     other = await person("OTHER", ["EMPLOYEE"]);
+    manager = await person("MANAGER", ["DEPARTMENT_HEAD"]);
     await database.vendor.createMany({
       data: [vendor, alternative, thirdVendor].map((code) => ({
         code,
@@ -240,6 +262,24 @@ describe("stock-aware requests and purchasing", () => {
       `/api/purchasing/requests/${created.id}/availability`,
       other,
     ).expect(403);
+    expect(created.equipmentRequest.decision).toBe("PENDING");
+    await api(
+      "get",
+      `/api/purchasing/requests/${created.id}/availability`,
+      clerk,
+    ).expect(409);
+    await api("post", `/api/purchasing/requests/${created.id}/fulfill`, clerk)
+      .send({ requestKey: randomUUID(), quantity: "1" })
+      .expect(409);
+    await api("post", `/api/purchasing/requests/${created.id}/order`, agent)
+      .send({ vendorCode: vendor, unitPrice: "10" })
+      .expect(409);
+    await departmentDecision(
+      created.equipmentRequestId,
+      "approve",
+      executive,
+    ).expect(404);
+    await departmentDecision(created.equipmentRequestId, "approve").expect(201);
     const order = (await propose(created.id)).body;
     expect(order).toMatchObject({ quantity: "10", total: "102.5" });
     await transition(order.id, "approve", requester).expect(403);
@@ -370,7 +410,7 @@ describe("stock-aware requests and purchasing", () => {
         lotCode: "PURCHASE-CURRENT",
       })
       .expect(201);
-    const row = (await supply({ itemCode: pen }).expect(201)).body;
+    const row = await approvedSupply({ itemCode: pen });
     const availability = (
       await api(
         "get",
@@ -545,7 +585,7 @@ describe("stock-aware requests and purchasing", () => {
     ).toBe(0);
   });
   test("compares distinct normalized quotes and gates the selected sample and supplier choice", async () => {
-    const created = (await supply({ quantity: "90" }).expect(201)).body;
+    const created = await approvedSupply({ quantity: "90" });
     expect(created.minimumQuotes).toBe(3);
     await api("post", `/api/purchasing/requests/${created.id}/order`, agent)
       .send({ vendorCode: vendor, unitPrice: "10" })
@@ -631,7 +671,7 @@ describe("stock-aware requests and purchasing", () => {
 
   test("requires an independent sole-source exception and snapshots quote policy for new requests", async () => {
     const admin = await person("SOURCEADMIN", ["SUPER_ADMIN"]);
-    const row = (await supply({ quantity: "100" }).expect(201)).body;
+    const row = await approvedSupply({ quantity: "100" });
     const quote = (await offer(row.id, vendor, "10").expect(201)).body;
     await proposeQuote(row.id, quote.id).expect(409);
     const path = `/api/purchasing/sourcing/${row.id}/exception`;
@@ -707,12 +747,16 @@ describe("stock-aware requests and purchasing", () => {
       ["PROCUREMENT", "EXECUTIVE"],
       financedDepartment,
     );
-    const orderRequest = (
-      await supply(
-        { itemCode: financeItem, quantity: "3" },
-        financeRequester,
-      ).expect(201)
-    ).body;
+    const financeManager = await person(
+      "FIN-MANAGER",
+      ["DEPARTMENT_HEAD"],
+      financedDepartment,
+    );
+    const orderRequest = await approvedSupply(
+      { itemCode: financeItem, quantity: "3" },
+      financeRequester,
+      financeManager,
+    );
     const missingRate = { currency: "USD", exchangeRate: "750" };
     await offer(orderRequest.id, vendor, "10", missingRate).expect(400);
     const quotation = (
@@ -846,5 +890,262 @@ describe("stock-aware requests and purchasing", () => {
         .send({ secondApprovalFrom: "250000" })
         .expect(201);
     }
+  });
+  test("onboards a new hire with scoped approval, partial stock fulfillment and recorded acknowledgment", async () => {
+    const hr = await person("ONBOARD-HR", ["HR", "DEPARTMENT_HEAD"]);
+    const outsideDepartment = code("OUTSIDE");
+    await database.orgUnit.create({
+      data: {
+        code: outsideDepartment,
+        name: "Other synthetic department",
+        kind: "DEPARTMENT",
+      },
+    });
+    const outsider = await person(
+      "OUTSIDE-HEAD",
+      ["DEPARTMENT_HEAD"],
+      outsideDepartment,
+    );
+    const joiner = code("JOINER");
+    const elsewhere = code("OTHER-JOINER");
+    await database.employee.createMany({
+      data: [
+        {
+          employeeRef: joiner,
+          displayName: "Synthetic new hire",
+          orgUnitCode: department,
+        },
+        {
+          employeeRef: elsewhere,
+          displayName: "Other synthetic new hire",
+          orgUnitCode: outsideDepartment,
+        },
+      ],
+    });
+    await database.hrCoverage.create({
+      data: { accountId: hr.id, departmentCode: department, active: true },
+    });
+    const choices = await api(
+      "get",
+      "/api/purchasing/onboarding-recipients",
+      hr,
+    )
+      .query({ search: "new hire" })
+      .expect(200);
+    expect(choices.body).toEqual([
+      expect.objectContaining({ employeeRef: joiner }),
+    ]);
+    await api("get", "/api/purchasing/onboarding-recipients", requester).expect(
+      403,
+    );
+
+    const assetsItem = code("NEW-LAP");
+    const suppliesItem = code("NEW-PEN");
+    await database.itemDefinition.createMany({
+      data: [
+        {
+          code: assetsItem,
+          name: "Onboarding laptop",
+          baseUnit: "unit",
+          parentCode: code("ASSET"),
+        },
+        {
+          code: suppliesItem,
+          name: "Onboarding pen",
+          baseUnit: "each",
+          parentCode: code("STOCK"),
+        },
+      ],
+    });
+    const submit = (input, actor = hr) =>
+      api("post", "/api/purchasing/onboarding", actor).send(input);
+    const input = {
+      requestKey: randomUUID(),
+      employeeRef: joiner,
+      locationCode: room,
+      needBy: "2027-06-20",
+      purpose: "Equipment for new joiner",
+      lines: [
+        { itemCode: assetsItem, quantity: "1" },
+        { itemCode: suppliesItem, quantity: "2" },
+      ],
+    };
+    await submit(input, requester).expect(403);
+    await submit({ ...input, employeeRef: elsewhere }).expect(404);
+    await submit({
+      ...input,
+      lines: [input.lines[0], { ...input.lines[1], itemCode: code("MISSING") }],
+    }).expect(409);
+    expect(
+      await database.equipmentRequest.findUnique({
+        where: { id: input.requestKey },
+      }),
+    ).toBeNull();
+    await submit({ ...input, lines: [input.lines[0], input.lines[0]] }).expect(
+      400,
+    );
+    const [one, replay] = await Promise.all([
+      submit(input).expect(201),
+      submit(input).expect(201),
+    ]);
+    expect(one.body).toMatchObject({
+      id: input.requestKey,
+      decision: "PENDING",
+      employeeRef: joiner,
+    });
+    expect(replay.body.lines.map((row) => row.id)).toEqual(
+      one.body.lines.map((row) => row.id),
+    );
+    await submit({ ...input, purpose: "Different request" }).expect(409);
+    const id = one.body.id;
+    const casePath = "/api/purchasing/equipment-requests";
+    async function visible(actor) {
+      const result = await api("get", casePath, actor).expect(200);
+      return result.body.items.find((row) => row.id === id);
+    }
+    expect(await visible(outsider)).toBeUndefined();
+    expect(await visible(other)).toBeUndefined();
+    expect(await visible(manager)).toMatchObject({ canDecide: true });
+    expect(await visible(hr)).toMatchObject({
+      canDecide: false,
+      canCancel: true,
+    });
+    await departmentDecision(id, "approve", outsider).expect(404);
+    await departmentDecision(id, "approve", hr).expect(403);
+    await departmentDecision(id, "reject").expect(400);
+    const laptopLine = one.body.lines.find(
+      (row) => row.itemCode === assetsItem,
+    );
+    const supplyLine = one.body.lines.find(
+      (row) => row.itemCode === suppliesItem,
+    );
+    const fulfill = (
+      line,
+      quantity,
+      requestKey = randomUUID(),
+      actor = clerk,
+    ) =>
+      api("post", `/api/purchasing/requests/${line.id}/fulfill`, actor).send({
+        quantity,
+        requestKey,
+      });
+    await fulfill(laptopLine, "1").expect(409);
+    await offer(laptopLine.id, vendor, "10").expect(409);
+    const approvals = await Promise.all([
+      departmentDecision(id, "approve", manager, "Equipment confirmed").expect(
+        201,
+      ),
+      departmentDecision(id, "approve", manager, "Equipment confirmed").expect(
+        201,
+      ),
+    ]);
+    expect(approvals[0].body.decidedAt).toBe(approvals[1].body.decidedAt);
+    expect(
+      await database.auditEvent.count({
+        where: { entityId: id, action: "equipment_request.approved" },
+      }),
+    ).toBe(1);
+    await departmentDecision(
+      id,
+      "reject",
+      manager,
+      "Different decision",
+    ).expect(409);
+    await fulfill(laptopLine, "1", randomUUID(), hr).expect(403);
+    const registered = (
+      await api("post", "/api/assets", clerk)
+        .send({
+          requestKey: randomUUID(),
+          itemCode: assetsItem,
+          locationCode: room,
+          condition: "NEW",
+        })
+        .expect(201)
+    ).body;
+    const receiveStock = () =>
+      api("post", "/api/stock/movements", clerk)
+        .send({
+          requestKey: randomUUID(),
+          kind: "RECEIPT",
+          itemCode: suppliesItem,
+          unit: "each",
+          quantity: "1",
+          toCode: room,
+          reference: "Synthetic onboarding stock",
+        })
+        .expect(201);
+    await receiveStock();
+    const key = randomUUID();
+    const issued = await fulfill(laptopLine, "1", key).expect(201);
+    expect((await fulfill(laptopLine, "1", key).expect(201)).body.id).toBe(
+      issued.body.id,
+    );
+    const assignmentId = issued.body.assignmentIds[0];
+    const handover = await database.assetAssignment.findUniqueOrThrow({
+      where: { id: assignmentId },
+    });
+    expect(handover).toMatchObject({
+      assetId: registered.id,
+      employeeRef: joiner,
+    });
+    await fulfill(supplyLine, "1").expect(201);
+    expect(await visible(hr)).toMatchObject({ stage: "PARTIALLY_FULFILLED" });
+    const availability = await api(
+      "get",
+      `/api/purchasing/requests/${supplyLine.id}/availability`,
+      clerk,
+    ).expect(200);
+    expect(availability.body).toMatchObject({ remaining: "1", shortage: "1" });
+    await receiveStock();
+    await fulfill(supplyLine, "1").expect(201);
+    expect(await visible(hr)).toMatchObject({
+      stage: "AWAITING_ACKNOWLEDGMENT",
+    });
+
+    const account = await database.account.create({
+      data: {
+        employeeRef: joiner,
+        displayName: "Synthetic new hire",
+        tenantId,
+        objectId: randomUUID(),
+        roles: ["EMPLOYEE"],
+      },
+    });
+    const token = newToken();
+    await database.appSession.create({
+      data: {
+        tokenHash: tokenHash(token),
+        accountId: account.id,
+        expiresAt: new Date(Date.now() + 1_800_000),
+      },
+    });
+    const employee = { id: account.id, token };
+    expect(await visible(employee)).toMatchObject({
+      stage: "AWAITING_ACKNOWLEDGMENT",
+    });
+    await api(
+      "post",
+      `/api/assets/handovers/${assignmentId}/response`,
+      employee,
+    )
+      .send({ response: "ACKNOWLEDGED" })
+      .expect(201);
+    expect(await visible(hr)).toMatchObject({ stage: "FULFILLED" });
+
+    const rejected = (
+      await submit({ ...input, requestKey: randomUUID() }).expect(201)
+    ).body;
+    await departmentDecision(
+      rejected.id,
+      "reject",
+      manager,
+      "Equipment already supplied",
+    ).expect(201);
+    await fulfill(rejected.lines[0], "1").expect(409);
+    const withdrawn = (
+      await submit({ ...input, requestKey: randomUUID() }).expect(201)
+    ).body;
+    await departmentDecision(withdrawn.id, "cancel", hr).expect(201);
+    await departmentDecision(withdrawn.id, "approve").expect(409);
   });
 });
