@@ -2,6 +2,7 @@ import { calendarDay } from "../deadlines/calendar";
 import { Transform } from "class-transformer";
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -14,6 +15,7 @@ import {
 import { codePattern, namePattern, referencePattern } from "../catalog/dto";
 import {
   AssetCondition,
+  AssetReturnAccessories,
   AssetStatus,
   HandoverResponse,
 } from "../generated/prisma/client";
@@ -36,6 +38,10 @@ export class AssetQuery {
   @IsOptional()
   @IsEnum(AssetStatus)
   status?: AssetStatus;
+
+  @IsOptional()
+  @IsIn(["requested"])
+  returns?: "requested";
 }
 
 export class HandoverQuery {
@@ -109,7 +115,31 @@ export class RespondToHandover {
   reason?: string;
 }
 
+export class RequestAssetReturn {
+  @Matches(namePattern)
+  @MaxLength(300)
+  note!: string;
+}
+
 export class ReturnAsset {
+  @IsOptional()
+  @Matches(/^[A-Z0-9_.-]{1,96}$/)
+  verifiedTag?: string;
+
+  @IsOptional()
+  @Matches(/^[ -~]*\S[ -~]*$/)
+  @MaxLength(100)
+  verifiedSerial?: string;
+
+  @IsOptional()
+  @IsEnum(AssetReturnAccessories)
+  accessories?: AssetReturnAccessories;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(300)
+  accessoriesNote?: string;
+
   @Transform(normalizeCode)
   @Matches(codePattern)
   locationCode!: string;

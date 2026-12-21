@@ -12,6 +12,7 @@ import {
   dateText,
   inputClass,
   panelClass,
+  post,
   secondaryClass,
   statusLabel,
   statuses,
@@ -98,6 +99,60 @@ function Paging({
         </button>
       )}
     </div>
+  );
+}
+
+function ReturnRequest({
+  id,
+  changed,
+}: {
+  id: string;
+  changed: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(false);
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer font-semibold">
+        Request a return
+      </summary>
+      <form
+        className="mt-2 space-y-2"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setBusy(true);
+          setFailure(false);
+          try {
+            const result = await post(
+              `/api/assets/handovers/${id}/return-request`,
+              { note: String(data.get("note") ?? "").trim() },
+            );
+            if (!result.ok) throw new Error();
+            changed(
+              "Return requested. Stores will accept the asset after physical verification.",
+            );
+          } catch {
+            setFailure(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label className="block">
+          Reason for return
+          <input name="note" maxLength={300} className={inputClass} required />
+        </label>
+        {failure && (
+          <p role="alert" className="text-red-800">
+            Could not request the return. Refresh the handover before retrying.
+          </p>
+        )}
+        <button className={secondaryClass} disabled={busy}>
+          Submit return request
+        </button>
+      </form>
+    </details>
   );
 }
 
@@ -224,6 +279,22 @@ function HandoverCard({
           dueOn={record.returnDueOn}
           onSaved={() => onResponse("Expected return date updated.")}
         />
+      )}
+      {record.returnRequestedAt && (
+        <p className="mt-3 break-words text-sm">
+          Return requested {dateText(record.returnRequestedAt)} ·{" "}
+          {record.returnRequestNote}
+        </p>
+      )}
+      {record.returnAccessories && (
+        <p className="mt-3 break-words text-sm">
+          Accessories{" "}
+          {record.returnAccessories.toLowerCase().replaceAll("_", " ")}
+          {record.returnAccessoriesNote && ` · ${record.returnAccessoriesNote}`}
+        </p>
+      )}
+      {own && !closed && !record.returnRequestedAt && (
+        <ReturnRequest id={record.id} changed={onResponse} />
       )}
       {record.responseReason && (
         <p className="mt-3 break-words rounded-md bg-stone-100 p-3 text-sm">
@@ -511,7 +582,11 @@ function AssetDetails({
 }
 
 function Register({ canWrite }: { canWrite: boolean }) {
-  const [filters, setFilters] = useState({ search: "", status: "" });
+  const [filters, setFilters] = useState({
+    search: "",
+    status: "",
+    returns: false,
+  });
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<string>();
   const [registering, setRegistering] = useState(false);
@@ -522,6 +597,7 @@ function Register({ canWrite }: { canWrite: boolean }) {
   if (cursor) params.set("after", cursor);
   if (filters.search) params.set("search", filters.search);
   if (filters.status) params.set("status", filters.status);
+  if (filters.returns) params.set("returns", "requested");
   const state = useResource<Page<Asset>>(`/api/assets?${params}`, revision);
   const statusId = "asset-status-filter";
 
@@ -572,6 +648,7 @@ function Register({ canWrite }: { canWrite: boolean }) {
             setFilters({
               search: String(input.get("search") ?? "").trim(),
               status: String(input.get("status") ?? ""),
+              returns: input.has("returns"),
             });
             setCursors([]);
           }}
@@ -598,6 +675,9 @@ function Register({ canWrite }: { canWrite: boolean }) {
               ))}
             </select>
           </div>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <input name="returns" type="checkbox" /> Return requests only
+          </label>
           <button className={secondaryClass}>Search assets</button>
         </form>
         {!state && (

@@ -172,6 +172,10 @@ export function CustodyForm({
         ? await post(`/api/assets/handovers/${current.id}/return`, {
             locationCode,
             condition,
+            verifiedTag: value(form, "verifiedTag").toUpperCase(),
+            verifiedSerial: value(form, "verifiedSerial") || undefined,
+            accessories: value(form, "accessories"),
+            accessoriesNote: value(form, "accessoriesNote") || undefined,
           })
         : await post(`/api/assets/${asset.id}/issue`, {
             locationCode,
@@ -185,7 +189,9 @@ export function CustodyForm({
         );
       } else if (!result.ok) {
         setMessage(
-          "The custody action could not be recorded. Check your access and the fields.",
+          current
+            ? "Check the physical tag and serial against the record. Include notes when accessories are missing."
+            : "The custody action could not be recorded. Check your access and the fields.",
         );
       } else {
         onSave(
@@ -229,6 +235,54 @@ export function CustodyForm({
           source="location-options"
           initial={asset.physicalLocationCode}
         />
+        {current && (
+          <>
+            <label className="block text-sm">
+              Verified asset tag
+              <input
+                name="verifiedTag"
+                className={inputClass}
+                required
+                maxLength={96}
+              />
+            </label>
+            {asset.serial && (
+              <label className="block text-sm">
+                Verified serial number
+                <input
+                  name="verifiedSerial"
+                  className={inputClass}
+                  required
+                  maxLength={100}
+                />
+              </label>
+            )}
+            <label className="block text-sm">
+              Accessories
+              <select
+                name="accessories"
+                className={inputClass}
+                required
+                defaultValue=""
+              >
+                <option value="" disabled>
+                  Select status
+                </option>
+                <option value="COMPLETE">Complete</option>
+                <option value="MISSING">Missing items</option>
+                <option value="NOT_APPLICABLE">No accessories issued</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              Return notes (required for missing accessories)
+              <input
+                name="accessoriesNote"
+                className={inputClass}
+                maxLength={300}
+              />
+            </label>
+          </>
+        )}
         {!current && (
           <label className="block text-sm">
             Expected return date, optional

@@ -72,6 +72,10 @@ export interface Handover {
   delegateRef: string | null;
   evidence: { id: string; createdAt: string }[];
   returnedByName: string | null;
+  returnRequestedAt: string | null;
+  returnRequestNote: string | null;
+  returnAccessories: "COMPLETE" | "MISSING" | "NOT_APPLICABLE" | null;
+  returnAccessoriesNote: string | null;
   returnCondition: Condition | null;
   returnLocationCode: string | null;
   asset: {

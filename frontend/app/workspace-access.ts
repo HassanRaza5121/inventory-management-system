@@ -2,6 +2,7 @@ const roles = [
   "EMPLOYEE",
   "HR",
   "IT_HEAD",
+  "TECHNICIAN",
   "STORE_ADMIN",
   "DEPARTMENT_HEAD",
   "PROCUREMENT",
@@ -68,7 +69,7 @@ const workspaces: Workspace[] = [
     description: "Report equipment faults and follow repair progress.",
     label: "MT",
     group: "inventory",
-    roles: ["IT_HEAD", "EXECUTIVE"],
+    roles: ["IT_HEAD", "EXECUTIVE", "TECHNICIAN"],
     staff: true,
   },
   {

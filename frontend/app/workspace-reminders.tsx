@@ -13,6 +13,7 @@ const destinations = {
     title: "Preventive maintenance",
     href: "/maintenance#preventive",
   },
+  warranty: { title: "Equipment warranty", href: "/maintenance#warranties" },
   count: { title: "Scheduled count", href: "/counts#count-schedules" },
 };
 

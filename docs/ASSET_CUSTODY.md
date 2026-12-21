@@ -54,3 +54,9 @@ All endpoints require a session. Writes also require the configured origin.
 Each handover accepts up to three distinct PDF files, each up to 2 MiB. An exact repeat returns the existing attachment. Treat the uploaded document as user-supplied material. Signature verification, malware scanning and retention policy require a company decision before use with live signed records.
 
 Enter an optional expected return date when issuing an asset. Stores can revise it in the open handover, and the employee can see it in their own record. See [operational deadlines](OPERATIONAL_DEADLINES.md).
+
+## Return requests and physical verification
+
+Employees and accountable delegates can request a return and record a reason from **Assets and handovers**. The request stays attached to that handover. Stores can filter the register to **Return requests only**. A request leaves custody open until Stores verifies the actual asset.
+
+When accepting a requested return or a physical return during offboarding, verify the tag and the serial when the asset has one. Record the condition and whether accessories are complete, missing or inapplicable. Describe missing accessories in the return notes. Damaged equipment is held for inspection. Legacy unscheduled returns can still be accepted through the established API.

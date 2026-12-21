@@ -15,3 +15,5 @@ See the [license guide](LICENSES.md) for restricted license removal tasks and th
 Use **Clearance queue** to focus on open cases or cases waiting for IT access removal. HR can also review cleared cases in its covered departments.
 
 HR can set or revise a clearance due date within its assigned departments. Open cases and pending IT actions can appear in [workspace reminders](OPERATIONAL_DEADLINES.md).
+
+Record optional return instructions in the case and share them through the approved company channel before starting clearance. App access ends at case start. In-scope HR staff see the outstanding asset checklist and which returns have been requested. A requested return remains outstanding until Stores records physical verification or an authorized disposition clears the custody obligation.

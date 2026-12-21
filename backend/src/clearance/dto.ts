@@ -1,6 +1,13 @@
 import { DueDateInput } from "../deadlines/calendar";
-import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from "class-validator";
-import { codePattern, referencePattern } from "../catalog/dto";
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from "class-validator";
+import { codePattern, namePattern, referencePattern } from "../catalog/dto";
 
 export class ClearanceQuery {
   @IsOptional()
@@ -18,6 +25,11 @@ export class StartClearance extends DueDateInput {
 
   @IsBoolean()
   accessRequired!: boolean;
+
+  @IsOptional()
+  @Matches(namePattern)
+  @MaxLength(500)
+  returnInstructions?: string;
 }
 
 export class CoverageInput {
