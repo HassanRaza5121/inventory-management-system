@@ -36,6 +36,56 @@ function cookie(response, name) {
   return header.split(";")[0];
 }
 
+const {
+  demoPersonas,
+  matchesDemoRoles,
+  parseDemoAccounts,
+} = require("../dist/auth/demo-access");
+
+test("covers every product role with a distinct demo persona and blocks role crossover", () => {
+  const roles = [
+    "EMPLOYEE",
+    "HR",
+    "DEPARTMENT_HEAD",
+    "STORE_ADMIN",
+    "IT_HEAD",
+    "TECHNICIAN",
+    "PROCUREMENT",
+    "FINANCE_MANAGER",
+    "EXECUTIVE",
+    "SUPER_ADMIN",
+  ];
+  const dedicated = Object.entries(demoPersonas).filter(
+    ([, profile]) => !profile.walkthrough,
+  );
+  expect(dedicated.map(([, profile]) => profile.role).sort()).toEqual(
+    roles.sort(),
+  );
+  for (const [persona, profile] of dedicated) {
+    expect(matchesDemoRoles(persona, ["EMPLOYEE", profile.role])).toBe(true);
+    expect(
+      matchesDemoRoles(persona, ["EMPLOYEE", profile.role, "EXECUTIVE"]),
+    ).toBe(profile.role === "EXECUTIVE");
+  }
+  expect(
+    matchesDemoRoles("Administrator", ["SUPER_ADMIN", "STORE_ADMIN"]),
+  ).toBe(true);
+  expect(matchesDemoRoles("Finance", ["EMPLOYEE"])).toBe(false);
+
+  const roster = Object.keys(demoPersonas).map((persona, index) => ({
+    persona,
+    employeeRef: "DEMO-" + index,
+    login: "demo-role-" + index,
+    password: randomUUID(),
+  }));
+  expect(parseDemoAccounts(roster)).toHaveLength(11);
+  expect(() =>
+    parseDemoAccounts([
+      roster[0],
+      { ...roster[1], employeeRef: roster[0].employeeRef },
+    ]),
+  ).toThrow();
+});
 describe("authentication configuration", () => {
   test("demo credentials cannot be configured on the regular API database", async () => {
     const apiSettings = settings({
