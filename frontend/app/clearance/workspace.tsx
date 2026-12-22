@@ -2,6 +2,7 @@
 
 import { DueDateEditor } from "../due-date-editor";
 
+import { WorkspaceStatus } from "../workspace-status";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -192,14 +193,58 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
         </p>
       )}
       {admin && (
-        <form
-          onSubmit={(event) => submit(event, true)}
-          className={`${panelClass} space-y-3`}
-        >
-          <h2 className="text-lg font-semibold">HR department coverage</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm">
-              HR employee reference
+        <details className={panelClass}>
+          <summary className="workspace-secondary cursor-pointer">
+            Manage HR department coverage
+          </summary>
+          <form
+            onSubmit={(event) => submit(event, true)}
+            className="mt-4 space-y-3"
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm">
+                HR employee reference
+                <input
+                  name="employeeRef"
+                  className={inputClass}
+                  maxLength={64}
+                  required
+                />
+              </label>
+              <label className="text-sm">
+                Department code
+                <input
+                  name="departmentCode"
+                  className={inputClass}
+                  maxLength={32}
+                  required
+                />
+              </label>
+              <label className="text-sm">
+                Coverage
+                <select name="coverage" className={inputClass}>
+                  <option value="grant">Grant</option>
+                  <option value="revoke">Revoke</option>
+                </select>
+              </label>
+            </div>
+            <button className={buttonClass} disabled={busy}>
+              Save coverage
+            </button>
+          </form>
+        </details>
+      )}
+      {hr && (
+        <details className={panelClass}>
+          <summary className="workspace-secondary cursor-pointer">
+            Start employee clearance
+          </summary>
+          <form
+            onSubmit={(event) => submit(event, false)}
+            className="mt-4 space-y-3"
+          >
+            <label className="block text-sm">
+              Departing employee reference
               <input
                 name="employeeRef"
                 className={inputClass}
@@ -207,71 +252,32 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
                 required
               />
             </label>
-            <label className="text-sm">
-              Department code
+            <label className="block text-sm">
+              Clearance due date, optional
+              <input type="date" name="dueOn" className={inputClass} />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="accessRequired" />
+              Require IT access removal confirmation
+            </label>
+            <p className="text-sm text-stone-700">
+              Share return instructions before starting clearance. Starting the
+              case disables the employee’s sign-in and ends their active
+              sessions.
+            </p>
+            <label className="block text-sm">
+              Return instructions (optional)
               <input
-                name="departmentCode"
+                name="returnInstructions"
                 className={inputClass}
-                maxLength={32}
-                required
+                maxLength={500}
               />
             </label>
-            <label className="text-sm">
-              Coverage
-              <select name="coverage" className={inputClass}>
-                <option value="grant">Grant</option>
-                <option value="revoke">Revoke</option>
-              </select>
-            </label>
-          </div>
-          <button className={buttonClass} disabled={busy}>
-            Save coverage
-          </button>
-        </form>
-      )}
-      {hr && (
-        <form
-          onSubmit={(event) => submit(event, false)}
-          className={`${panelClass} space-y-3`}
-        >
-          <h2 className="text-lg font-semibold">Start employee clearance</h2>
-          <label className="block text-sm">
-            Departing employee reference
-            <input
-              name="employeeRef"
-              className={inputClass}
-              maxLength={64}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Clearance due date, optional
-            <input type="date" name="dueOn" className={inputClass} />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="accessRequired" />
-            Require IT access removal confirmation
-          </label>
-          <p className="text-sm text-stone-700">
-            Starting clearance disables the employee’s application sign-in and
-            revokes active sessions.
-          </p>
-          <label className="block text-sm">
-            Return instructions (optional)
-            <input
-              name="returnInstructions"
-              className={inputClass}
-              maxLength={500}
-            />
-          </label>
-          <p className="text-sm text-stone-600">
-            Share return instructions through the approved team channel before
-            starting clearance. App access ends when the case starts.
-          </p>
-          <button className={buttonClass} disabled={busy}>
-            Start clearance
-          </button>
-        </form>
+            <button className={buttonClass} disabled={busy}>
+              Start clearance
+            </button>
+          </form>
+        </details>
       )}
       {(hr || it) && (
         <section className={`${panelClass} space-y-3`}>
@@ -316,9 +322,31 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
                   key={record.id}
                   className="space-y-2 rounded-md border border-stone-200 p-4"
                 >
-                  <h3 className="font-semibold">
-                    {record.employee.displayName} · {record.employeeRef}
-                  </h3>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 wrap-anywhere">
+                      <h3 className="font-semibold text-[#193c2f]">
+                        {record.employee.displayName}
+                      </h3>
+                      <p className="font-mono text-xs text-[#52695b]">
+                        {record.employeeRef}
+                      </p>
+                    </div>
+                    <WorkspaceStatus
+                      tone={
+                        record.closedAt
+                          ? "success"
+                          : waitingForIt
+                            ? "warning"
+                            : "info"
+                      }
+                    >
+                      {record.closedAt
+                        ? "Cleared"
+                        : waitingForIt
+                          ? "Waiting for IT"
+                          : "Open"}
+                    </WorkspaceStatus>
+                  </div>
                   <p className="text-sm">
                     {record.departmentCode} ·{" "}
                     {record.closedAt

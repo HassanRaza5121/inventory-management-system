@@ -159,6 +159,9 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Role dashboards and independent Finance sign-off
 
 - **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar and see action counts from their assigned scope.
+- **Workspace usability** — Module navigation highlights the current screen. At phone and desktop widths, record details and actions stay available without horizontal page overflow.
+- **Request search** — Filter authorized equipment requests by employee name or reference, department, item code or purpose before pagination. Show the item name, decision, fulfillment and next step without opening record details.
+- **Stock entry** — An expiry date is available after entering a lot code. Clearing the lot also clears its expiry date.
 - **RPT-OPS-01** — Authorized users can view and export current stock by location, net monthly consumption, pending returns and warranty expiry.
 - **FIN-02** — When enabled by policy, Finance signs off before Executive approval. The requester, beneficiary and proposer cannot record Finance sign-off. A Finance signer cannot also give Executive approval on that order.
 

@@ -5,7 +5,7 @@ export function WorkspaceBackLink() {
     <Link
       href="/workspace"
       prefetch={false}
-      className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
+      className="inline-flex min-h-8 items-center gap-2 rounded-sm pr-2 text-sm font-medium text-[#426153] underline-offset-4 hover:underline"
     >
       <span aria-hidden="true">←</span>
       Back to workspace

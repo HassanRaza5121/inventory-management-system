@@ -204,7 +204,14 @@ export function LicenseWorkspace() {
           {message}
         </p>
       )}
-      {canWrite && <LicenseForm save={save} busy={busy} />}
+      {canWrite && (
+        <details className={panelClass}>
+          <summary className="workspace-secondary cursor-pointer">
+            Register a license
+          </summary>
+          <LicenseForm save={save} busy={busy} />
+        </details>
+      )}
       {state?.data && (
         <section className={`${panelClass} space-y-3`}>
           <h2 className="text-lg font-semibold">License register</h2>

@@ -9,6 +9,12 @@ import {
   type Account,
 } from "./workspace-access";
 
+const groups = [
+  { group: "people", label: "People and access" },
+  { group: "inventory", label: "Inventory and operations" },
+  { group: "oversight", label: "Reports and oversight" },
+] as const;
+
 export function WorkspaceNavigation({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [account, setAccount] = useState<Account>();
@@ -34,37 +40,48 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
   }, [path]);
 
   if (path === "/") return children;
-  const groups = [
-    { group: "people", label: "People and access" },
-    { group: "inventory", label: "Inventory and operations" },
-    { group: "oversight", label: "Reports and oversight" },
-  ] as const;
   const links = account ? availableWorkspaces(account) : [];
   const home = account ? workspaceHome(account).path : "/workspace";
+
   return (
-    <div className="lg:flex lg:min-h-screen">
-      {account && (
-        <aside className="border-b border-stone-200 bg-white lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
-          <div className="px-4 py-3 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-auto lg:py-5">
-            <button
-              type="button"
-              className="rounded border border-stone-300 px-3 py-2 text-sm font-semibold lg:hidden"
-              aria-expanded={open}
-              aria-controls="workspace-links"
-              onClick={() => setOpen(!open)}
-            >
-              {open ? "Close navigation" : "Open navigation"}
-            </button>
+    <div className="min-h-screen bg-[#f5f7f3] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside className="border-b border-[#dce4db] bg-[#fcfdf9] lg:border-r lg:border-b-0">
+        <div className="p-3 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 lg:mb-5">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-[#17392d]">
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#184334] text-[11px] font-bold tracking-widest text-white"
+                aria-hidden="true"
+              >
+                OI
+              </span>
+              Office Inventory
+            </div>
+            {account && (
+              <button
+                type="button"
+                className="min-h-10 rounded-lg border border-[#cbd8cd] px-3 text-sm font-semibold text-[#284e3e] lg:hidden"
+                aria-expanded={open}
+                aria-controls="workspace-links"
+                onClick={() => setOpen(!open)}
+              >
+                {open ? "Close navigation" : "Open navigation"}
+              </button>
+            )}
+          </div>
+          {account && (
             <nav
               id="workspace-links"
               aria-label="Workspace modules"
-              className={`${open ? "block" : "hidden"} lg:block space-y-4 pt-3 lg:pt-0`}
+              className={
+                (open ? "block" : "hidden") + " mt-3 space-y-5 lg:mt-0 lg:block"
+              }
             >
               <Link
                 href={home}
                 aria-current={path === home ? "page" : undefined}
                 onClick={() => setOpen(false)}
-                className="block rounded-md bg-emerald-900 px-3 py-2 text-sm font-semibold text-white"
+                className="workspace-nav-link"
               >
                 Dashboard
               </Link>
@@ -73,10 +90,10 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                 if (!items.length) return null;
                 return (
                   <div key={group}>
-                    <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-stone-600">
+                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#577163]">
                       {label}
                     </p>
-                    <ul>
+                    <ul className="space-y-0.5">
                       {items.map((link) => (
                         <li key={link.path}>
                           <Link
@@ -85,7 +102,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                               path === link.path ? "page" : undefined
                             }
                             onClick={() => setOpen(false)}
-                            className={`block rounded-md px-3 py-2 text-sm ${path === link.path ? "bg-emerald-50 font-semibold text-emerald-950" : "text-stone-800 hover:bg-stone-100"}`}
+                            className="workspace-nav-link"
                           >
                             {link.title}
                           </Link>
@@ -96,10 +113,10 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
-          </div>
-        </aside>
-      )}
-      <div className="min-w-0 flex-1">{children}</div>
+          )}
+        </div>
+      </aside>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

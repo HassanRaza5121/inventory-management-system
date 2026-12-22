@@ -31,6 +31,8 @@ export function MovementForm({
   const [itemCode, setItemCode] = useState(returning?.itemCode ?? "");
   const [settings, setSettings] = useState<ItemSettings>();
   const [hint, setHint] = useState("");
+  const [lotCode, setLotCode] = useState("");
+  const [expiresOn, setExpiresOn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submission = useRef<{ digest: string; key: string } | undefined>(
@@ -106,9 +108,21 @@ export function MovementForm({
             ? problem.message
             : "This movement conflicts with the current stock or linked records. Check the available quantity, location and issue before retrying.",
         );
-      } else if (!response.ok) {
+      } else if (response.status === 401 || response.status === 403) {
         setError(
-          "Could not post the movement. Check the reference, unit, quantity precision and your access.",
+          "Your account could not post this movement. Check your sign-in and stock permissions.",
+        );
+      } else if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        const messages = Array.isArray(problem?.message)
+          ? problem.message.filter(
+              (message: unknown): message is string =>
+                typeof message === "string",
+            )
+          : [];
+        setError(
+          messages[0] ??
+            "Could not post the movement. Check the item, unit, quantity and reference.",
         );
       } else {
         onPosted((await response.json()) as Movement);
@@ -135,7 +149,11 @@ export function MovementForm({
             value={kind}
             className={inputStyle}
             disabled={busy}
-            onChange={(event) => setKind(event.target.value as PostingKind)}
+            onChange={(event) => {
+              setKind(event.target.value as PostingKind);
+              setExpiresOn("");
+              setError("");
+            }}
           >
             {allowed.map((option) => (
               <option key={option} value={option}>
@@ -252,7 +270,16 @@ export function MovementForm({
         ) : (
           <label className="text-sm">
             Lot code (optional)
-            <input name="lotCode" className={inputStyle} maxLength={32} />
+            <input
+              name="lotCode"
+              className={inputStyle}
+              maxLength={32}
+              value={lotCode}
+              onChange={(event) => {
+                setLotCode(event.target.value);
+                if (!event.target.value.trim()) setExpiresOn("");
+              }}
+            />
             <span className="text-xs text-stone-600">
               Enter the code for tracked stock. Leave blank for untracked stock.
             </span>
@@ -265,9 +292,17 @@ export function MovementForm({
               name="expiresOn"
               type="date"
               className={inputStyle}
+              disabled={!lotCode.trim()}
+              value={expiresOn}
+              onChange={(event) => setExpiresOn(event.target.value)}
               min="2000-01-01"
               max="2099-12-31"
             />
+            {!lotCode.trim() && (
+              <span className="text-xs text-stone-600">
+                Enter a lot code to add an expiry date.
+              </span>
+            )}
           </label>
         )}
         <label className="text-sm sm:col-span-2">

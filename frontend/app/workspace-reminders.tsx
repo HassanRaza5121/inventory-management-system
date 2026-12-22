@@ -68,7 +68,7 @@ export function WorkspaceReminders() {
             key={kind + id}
             className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-sm"
           >
-            <div>
+            <div className="min-w-0 wrap-anywhere">
               <span className="mr-2 text-stone-600">
                 {destinations[kind].title}
               </span>

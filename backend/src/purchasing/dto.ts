@@ -116,6 +116,11 @@ export class OnboardingInput extends RequestDetails {
 
 export class EquipmentRequestQuery extends PurchaseQuery {
   @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
   @IsIn(["PENDING", "APPROVED", "REJECTED", "CANCELLED"])
   decision?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 }

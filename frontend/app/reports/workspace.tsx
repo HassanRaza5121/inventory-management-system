@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  buttonClass,
   inputClass,
   panelClass,
   secondaryClass,
@@ -160,14 +159,14 @@ export function ReportWorkspace() {
         </div>
       )}
       <section className={`${panelClass} space-y-4`}>
-        <nav aria-label="Report selection" className="flex flex-wrap gap-2">
+        <nav aria-label="Report selection" className="workspace-tabs">
           {dashboard.data.reports.map((report) => (
             <button
               key={report.kind}
               type="button"
               onClick={() => navigate(report.kind)}
               aria-pressed={kind === report.kind}
-              className={kind === report.kind ? buttonClass : secondaryClass}
+              className="workspace-tab"
             >
               {report.title}
             </button>

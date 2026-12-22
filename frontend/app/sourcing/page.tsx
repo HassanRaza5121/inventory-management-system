@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { WorkspaceBackLink } from "../workspace-back-link";
+import { ModulePage } from "../module-page";
 import Link from "next/link";
 import { SourcingPolicy, SourcingWorkspace } from "./workspace";
 
@@ -14,35 +14,22 @@ export default async function SourcingPage({
 }) {
   const { request } = await searchParams;
   return (
-    <>
-      <header className="border-b border-stone-200 bg-white">
-        <nav
-          className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-6 py-5 text-sm font-semibold"
-          aria-label="Supplier sourcing navigation"
+    <ModulePage
+      title={"Supplier sourcing"}
+      related={
+        <Link
+          href="/purchasing"
+          className="text-sm font-semibold text-[#315746] underline-offset-4 hover:underline"
         >
-          <WorkspaceBackLink />
-          <Link
-            href="/purchasing"
-            className="underline-offset-4 hover:underline"
-          >
-            Requests and purchasing
-          </Link>
-        </nav>
-      </header>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto max-w-5xl space-y-4 px-6 py-12"
-      >
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Supplier sourcing
-        </h1>
-        {typeof request === "string" ? (
-          <SourcingWorkspace requestId={request} />
-        ) : (
-          <SourcingPolicy />
-        )}
-      </main>
-    </>
+          Requests and purchasing
+        </Link>
+      }
+    >
+      {typeof request === "string" ? (
+        <SourcingWorkspace requestId={request} />
+      ) : (
+        <SourcingPolicy />
+      )}
+    </ModulePage>
   );
 }

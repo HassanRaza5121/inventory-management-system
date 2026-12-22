@@ -12,3 +12,80 @@
     outline-offset: 2px;
   }
 }
+
+@layer components {
+  .workspace-frame {
+    @apply mx-auto w-full max-w-[1400px] px-4 pt-6 pb-14 sm:px-7 sm:pt-9 xl:px-10;
+  }
+
+  .module-page {
+    @apply space-y-6;
+  }
+
+  .workspace-tabs {
+    @apply flex flex-wrap gap-1 rounded-xl border border-[#dbe4dc] bg-[#eaf0e8] p-1;
+  }
+
+  .workspace-tab {
+    @apply inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#37584a] transition-colors hover:bg-white/70;
+  }
+
+  .workspace-tab[aria-pressed="true"] {
+    @apply bg-white text-[#183d2e] shadow-sm;
+  }
+
+  .workspace-nav-link {
+    @apply flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm leading-5 text-[#344d40] transition-colors hover:bg-[#eff4ed] hover:text-[#183c2d];
+  }
+
+  .workspace-nav-link[aria-current="page"] {
+    @apply bg-[#e0ebe0] font-semibold text-[#16392b];
+  }
+
+  .workspace-nav-link[aria-current="page"]::before {
+    @apply h-4 w-0.5 shrink-0 rounded-full bg-[#367154];
+    content: "";
+  }
+}
+
+@layer components {
+  .workspace-primary {
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg bg-[#184b38] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#256149] disabled:opacity-50;
+  }
+
+  .workspace-secondary {
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg border border-[#becbc0] bg-white px-3 py-2 text-sm font-semibold text-[#2d4e3f] transition-colors hover:border-[#8ea697] hover:bg-[#f2f6ef] disabled:opacity-50;
+  }
+
+  .workspace-input {
+    @apply mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-[#aab9ad] bg-white px-3 py-2 text-sm text-[#233e33] placeholder:text-[#607266];
+  }
+
+  .workspace-panel {
+    @apply min-w-0 rounded-xl border border-[#dce4da] bg-white p-4 sm:p-5;
+  }
+}
+
+@layer components {
+  .module-page table thead {
+    @apply border-b border-[#dae5da] bg-[#edf3eb] text-[#3c584a];
+  }
+
+  .module-page table tbody tr:hover {
+    @apply bg-[#f6f9f4];
+  }
+
+  .module-page :where(p, dd, h2, h3) {
+    overflow-wrap: anywhere;
+  }
+}
+
+@layer components {
+  .workspace-input:disabled {
+    @apply bg-[#f0f3ee] text-[#607266];
+  }
+
+  .module-page p[role="alert"] {
+    @apply rounded-lg border border-[#efd1ca] bg-[#fdf3ee] px-3 py-2 text-sm text-[#8a3b31];
+  }
+}
