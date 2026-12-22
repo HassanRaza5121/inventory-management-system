@@ -185,3 +185,10 @@
 
 - Added a dedicated new-hire sign-in and seeded pending, approved and completed onboarding cases. The preview includes three supplier quotations and a Finance review for a field tablet, plus a loan-laptop repair assigned to the Technician.
 - Documented the role handoffs and the repeatable seed in the [demo guide](DEMO_SIGN_IN.md).
+
+## Welcome experience and user stories
+
+- Redesigned the welcome page, role picker and dashboard module cards, and added an interactive overview of the new-hire workflow.
+- Added [user stories](USER_STORIES.md) linking core staff goals to acceptance criteria and existing requirements.
+
+- Verified the role picker, onboarding preview, mobile layouts and HR sign-in in Chromium. Axe found no violations in its selected WCAG A and AA rules on the welcome and sign-in views.

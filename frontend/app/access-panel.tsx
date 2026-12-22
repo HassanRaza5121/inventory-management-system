@@ -454,22 +454,21 @@ export function AccessPanel({
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-12 pt-8 sm:px-8">
-      <section className="rounded-2xl bg-[#12362b] px-6 py-7 text-white sm:flex sm:items-start sm:justify-between sm:px-9">
+      <section className="rounded-2xl bg-linear-to-br from-[#184334] to-[#112d24] px-6 py-7 text-white sm:flex sm:items-start sm:justify-between sm:px-9 sm:py-9">
         <div>
           <p className="text-sm font-medium text-emerald-100">
             {workspaceName}
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="mt-2 font-[Georgia,serif] text-3xl tracking-[-0.04em] sm:text-5xl">
             Welcome, {account.displayName}
           </h1>
-          <h2 className="sr-only">Your account</h2>
           <p className="mt-3 text-sm text-emerald-50">
             {account.roles.map((role) => role.replaceAll("_", " ")).join(" · ")}
           </p>
         </div>
         <button
           type="button"
-          className="mt-5 rounded-lg border border-emerald-200/45 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50 sm:mt-0"
+          className="mt-5 min-h-11 shrink-0 rounded-lg border border-emerald-200/55 px-4 py-2 text-sm font-semibold hover:bg-white/10 focus-visible:outline-[#e5f2e0] disabled:opacity-50 sm:mt-0"
           disabled={busy}
           onClick={() => void signOut()}
         >
@@ -532,28 +531,41 @@ export function AccessPanel({
           <section key={key} className="mt-8">
             <h2 className="mb-3 text-lg font-semibold">{title}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {entries.map(({ path, label, title, description }) => (
-                <li
-                  key={path}
-                  className="rounded-xl border border-stone-200 bg-white p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-900"
-                      aria-hidden="true"
-                    >
-                      {label}
-                    </span>
+              {entries.map(({ path, label, title, description }) => {
+                const name = account.blindCounting
+                  ? "Continue blind count"
+                  : title;
+                return (
+                  <li key={path}>
                     <Link
                       href={path}
-                      className="font-semibold text-emerald-950 underline-offset-4 hover:underline"
+                      aria-label={name}
+                      className="group block h-full rounded-xl border border-[#dce2d9] bg-white p-4 transition-colors hover:border-[#789586] hover:bg-[#fbfcf9]"
                     >
-                      {account.blindCounting ? "Continue blind count" : title}
+                      <span className="flex items-center gap-3">
+                        <span
+                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#e8f0e5] text-xs font-bold text-[#345744]"
+                          aria-hidden="true"
+                        >
+                          {label}
+                        </span>
+                        <span className="font-semibold text-[#18372b] underline-offset-4 group-hover:underline">
+                          {name}
+                        </span>
+                        <span
+                          className="ml-auto text-[#345744]"
+                          aria-hidden="true"
+                        >
+                          →
+                        </span>
+                      </span>
+                      <span className="mt-2 block text-sm leading-6 text-stone-600">
+                        {description}
+                      </span>
                     </Link>
-                  </div>
-                  <p className="mt-2 text-sm text-stone-600">{description}</p>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );

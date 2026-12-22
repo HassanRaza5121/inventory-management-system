@@ -2,7 +2,7 @@
 
 An internal application for office equipment custody, quantity stock, purchasing, maintenance and employee clearance. See the [pilot proposal](docs/PROPOSAL.md) and [delivery status](docs/PROGRESS.md).
 
-Start with the [handover guide](docs/HANDOVER.md) for the release decision and demo journeys. The [architecture guide](docs/ARCHITECTURE.md) describes the application, data and access model. For server installation and recovery, follow the [production runbook](docs/PRODUCTION.md).
+Start with the [handover guide](docs/HANDOVER.md) for the release decision and demo journeys. The [architecture guide](docs/ARCHITECTURE.md) describes the application, data and access model. The [user stories](docs/USER_STORIES.md) link staff workflows to their acceptance criteria. For server installation and recovery, follow the [production runbook](docs/PRODUCTION.md).
 
 The [product benchmark](docs/PRODUCT_BENCHMARK.md) compares every module with established inventory systems and records improvements and remaining product decisions.
 

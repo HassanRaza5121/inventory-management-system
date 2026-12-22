@@ -4,7 +4,6 @@ import { isApiReady } from "./api-ready";
 import { AccessPanel } from "./access-panel";
 import { workspaceHome } from "./workspace-access";
 import { readWorkspaceSession, workspaceMessage } from "./workspace-session";
-import { WorkspaceShell } from "./workspace-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +31,5 @@ export default async function Home({
     signin === "failed"
       ? "Microsoft sign-in could not be completed. Try again or contact IT."
       : workspaceMessage(access);
-  return (
-    <WorkspaceShell>
-      <AccessPanel ready={await isApiReady()} initialMessage={message} />
-    </WorkspaceShell>
-  );
+  return <AccessPanel ready={await isApiReady()} initialMessage={message} />;
 }
