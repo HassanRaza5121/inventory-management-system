@@ -48,7 +48,7 @@ const steps = [
     role: "New Hire",
     action: "Acknowledge receipt",
     detail:
-      "Open your handovers and confirm receipt of the laptop. Once all items are issued and acknowledged, HR sees the request as fulfilled.",
+      "Open your handovers and confirm receipt of the laptop. HR sees the request as fulfilled once all items are issued and the laptop handover is acknowledged.",
     status: "Fulfilled",
   },
 ];
