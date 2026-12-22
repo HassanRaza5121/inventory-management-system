@@ -27,6 +27,15 @@ import {
   validateQuantity,
 } from "./stock-rules";
 
+export type ReceiptLine = {
+  itemCode: string;
+  toCode: string;
+  quantity: string;
+  unit: string;
+  reference: string;
+  reason?: string;
+} & LotInput;
+
 export const movementView = {
   id: true,
   kind: true,
@@ -156,14 +165,13 @@ export class StockLedgerService {
       kind,
       request,
       async (tx) => {
-        const item = await usableItem(tx, itemCode);
         await checkLocations(tx, fromCode, toCode);
-        const factor =
-          unit === item.baseUnit
-            ? new Prisma.Decimal(1)
-            : await this.conversion(tx, itemCode, unit);
-        const baseQuantity = multiplyExactly(entered, factor);
-        validateQuantity(baseQuantity, await getScale(tx, itemCode));
+        const { factor, baseQuantity } = await this.measure(
+          tx,
+          itemCode,
+          unit,
+          entered,
+        );
         const lotId = relatedIssueId
           ? await this.checkReturn(
               tx,
@@ -327,6 +335,76 @@ export class StockLedgerService {
       }
       throw error;
     }
+  }
+
+  async inspectReceipt(
+    tx: Prisma.TransactionClient,
+    input: ReceiptLine,
+    alreadyReceiving = new Prisma.Decimal(0),
+  ) {
+    const entered = new Prisma.Decimal(input.quantity);
+    if (entered.lte(0)) throw new BadRequestException();
+    await checkLocations(tx, input.toCode);
+    const { baseUnit, baseQuantity, factor } = await this.measure(
+      tx,
+      input.itemCode,
+      input.unit,
+      entered,
+    );
+    const { existing, date } = await this.findLot(
+      tx,
+      input.itemCode,
+      true,
+      input,
+    );
+    await this.checkPosition(tx, {
+      itemCode: input.itemCode,
+      fromCode: null,
+      toCode: input.toCode,
+      baseQuantity: baseQuantity.plus(alreadyReceiving),
+      lotId: existing?.id ?? null,
+    });
+    const expiry = existing ? existing.expiresOn : date;
+    return {
+      entered,
+      factor,
+      baseQuantity,
+      baseUnit,
+      expiresOn: expiry?.toISOString().slice(0, 10) ?? null,
+    };
+  }
+
+  async postReceipt(
+    tx: Prisma.TransactionClient,
+    actor: AccountView,
+    requestId: string,
+    input: ReceiptLine,
+    measurement: Awaited<ReturnType<StockLedgerService["inspectReceipt"]>>,
+  ): Promise<string> {
+    const lotId = await this.resolveLot(tx, input.itemCode, "RECEIPT", input);
+    const movement = await this.save(
+      tx,
+      {
+        kind: "RECEIPT",
+        itemCode: input.itemCode,
+        fromCode: null,
+        toCode: input.toCode,
+        unit: input.unit,
+        entered: measurement.entered,
+        factor: measurement.factor,
+        baseQuantity: measurement.baseQuantity,
+        reference: input.reference,
+        reason: input.reason ?? null,
+        relatedIssueId: null,
+        reversesId: null,
+        lotId,
+      },
+      actor,
+      randomUUID(),
+      tokenHash(JSON.stringify(input)),
+      requestId,
+    );
+    return movement.id;
   }
 
   async postBaseUnits(
@@ -501,6 +579,22 @@ export class StockLedgerService {
     });
   }
 
+  private async measure(
+    tx: Prisma.TransactionClient,
+    itemCode: string,
+    unit: string,
+    entered: Prisma.Decimal,
+  ) {
+    const { baseUnit } = await usableItem(tx, itemCode);
+    const factor =
+      unit === baseUnit
+        ? new Prisma.Decimal(1)
+        : await this.conversion(tx, itemCode, unit);
+    const baseQuantity = multiplyExactly(entered, factor);
+    validateQuantity(baseQuantity, await getScale(tx, itemCode));
+    return { baseUnit, baseQuantity, factor };
+  }
+
   private async conversion(
     tx: Prisma.TransactionClient,
     itemCode: string,
@@ -553,18 +647,12 @@ export class StockLedgerService {
   ): Promise<string | null> {
     const incoming =
       kind === "OPENING" || kind === "RECEIPT" || kind === "ADJUSTMENT_IN";
-    if (expiresOn && (!lotCode || !incoming))
-      throw new BadRequestException(
-        "An expiry date requires an incoming lot code",
-      );
-    if (!lotCode) return null;
-    const date = expiresOn ? dateOnly(expiresOn) : null;
-    const existing = await tx.stockLot.findUnique({
-      where: { itemCode_code: { itemCode, code: lotCode } },
+    const { existing, date } = await this.findLot(tx, itemCode, incoming, {
+      lotCode,
+      expiresOn,
     });
+    if (!lotCode) return null;
     if (existing) {
-      if (date && date.getTime() !== existing.expiresOn?.getTime())
-        throw new PublicConflict("lot_expiry_mismatch");
       if (
         kind === "ISSUE" &&
         existing.expiresOn &&
@@ -581,9 +669,33 @@ export class StockLedgerService {
     return lot.id;
   }
 
+  private async findLot(
+    tx: Prisma.TransactionClient,
+    itemCode: string,
+    incoming: boolean,
+    { lotCode, expiresOn }: LotInput,
+  ) {
+    if (expiresOn && (!lotCode || !incoming))
+      throw new BadRequestException(
+        "An expiry date requires an incoming lot code",
+      );
+    const date = expiresOn ? dateOnly(expiresOn) : null;
+    const existing = lotCode
+      ? await tx.stockLot.findUnique({
+          where: { itemCode_code: { itemCode, code: lotCode } },
+        })
+      : null;
+    if (existing && date && date.getTime() !== existing.expiresOn?.getTime())
+      throw new PublicConflict("lot_expiry_mismatch");
+    return { existing, date };
+  }
+
   private async checkPosition(
     tx: Prisma.TransactionClient,
-    draft: Draft,
+    draft: Pick<
+      Draft,
+      "itemCode" | "fromCode" | "toCode" | "baseQuantity" | "lotId"
+    >,
   ): Promise<void> {
     if (draft.fromCode) {
       const row = await tx.stockPosition.findUnique({

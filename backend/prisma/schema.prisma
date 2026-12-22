@@ -59,6 +59,7 @@ model Account {
   roles                   AppRole[]                 @default([EMPLOYEE])
   sessions                AppSession[]
   stockMovements          StockMovement[]
+  stockReceiptImports     StockReceiptImport[]
   registrations           Asset[]                   @relation("AssetRegistration")
   custodyIssues           AssetAssignment[]         @relation("CustodyIssuedBy")
   custodyResponses        AssetAssignment[]         @relation("CustodyRespondedBy")
@@ -1176,4 +1177,19 @@ model PreventiveCompletion {
 
   @@unique([planId, dueOn])
   @@map("preventive_completions")
+}
+
+model StockReceiptImport {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId     String    @map("actor_id") @db.Uuid
+  actor       Account   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  sheetHash   String    @map("sheet_hash") @db.Char(64)
+  postedHash  String?   @unique @map("posted_hash") @db.Char(64)
+  preview     Json
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  committedAt DateTime? @map("committed_at") @db.Timestamptz(3)
+  movementIds String[]  @default([]) @map("movement_ids") @db.Uuid
+
+  @@index([actorId, expiresAt])
+  @@map("stock_receipt_imports")
 }

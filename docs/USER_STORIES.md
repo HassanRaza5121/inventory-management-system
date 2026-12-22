@@ -57,6 +57,16 @@ As a Stores clerk, I want to check availability and issue approved items so inve
 
 Requirements and verification. `HR-02`, `AST-01`, `STK-01`, `STK-LOT-01`. [Equipment requests](EQUIPMENT_REQUESTS.md) and [stock ledger](STOCK_LEDGER.md).
 
+## Receive a delivery from Excel
+
+As a Stores operator, I want to review and post all lines from one delivery spreadsheet so I can update stock without typing each line separately.
+
+- I can see the quantities, base units, locations, delivery references and lot dates before I confirm.
+- Invalid rows tell me what to fix. Confirming posts the whole delivery, updates balances and records the receipts and audit trail.
+- Uploading the same delivery again gives me the original posting.
+
+Requirements and verification. `STK-IMP-01`. [Excel delivery walkthrough](STOCK_LEDGER.md#receive-a-delivery-from-excel).
+
 ### US-06 · Acknowledge my equipment
 
 As a new hire, I want to confirm receipt of my tagged equipment so my custody record reflects what I received.

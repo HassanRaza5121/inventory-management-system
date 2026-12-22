@@ -54,7 +54,11 @@ function markup(value: Cell, numeric: boolean) {
   return `<c t="inlineStr"><is><t xml:space="preserve">${xml(raw)}</t></is></c>`;
 }
 
-export function writeXlsx(columns: Column[], rows: ReportRow[]) {
+export function writeXlsx(
+  columns: Column[],
+  rows: ReportRow[],
+  sheetName = "Inventory report",
+) {
   const data = [
     "<row>" +
       columns.map(({ label }) => markup(label, false)).join("") +
@@ -83,7 +87,7 @@ export function writeXlsx(columns: Column[], rows: ReportRow[]) {
           `<Relationships xmlns="${packageRelationships}"><Relationship Id="rId1" Type="${relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
         ),
         "xl/workbook.xml": strToU8(
-          `<workbook xmlns="${namespace}" xmlns:r="${relationships}"><sheets><sheet name="Inventory report" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+          `<workbook xmlns="${namespace}" xmlns:r="${relationships}"><sheets><sheet name="${xml(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
         ),
         "xl/_rels/workbook.xml.rels": strToU8(
           `<Relationships xmlns="${packageRelationships}"><Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,

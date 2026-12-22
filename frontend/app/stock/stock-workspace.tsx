@@ -22,6 +22,7 @@ import {
 } from "./stock-client";
 import type { LotBalance } from "./stock-client";
 import { MovementForm } from "./movement-form";
+import { StockReceiptImport } from "./stock-receipt-import";
 import { StockSettings } from "./stock-settings";
 
 function useRemote<T>(path: string | undefined, revision: number) {
@@ -744,6 +745,7 @@ const tabs = {
   lots: "Lots and expiry",
   history: "Movement history",
   post: "Post movement",
+  receipts: "Upload receipts",
   settings: "Settings",
 } as const;
 type Tab = keyof typeof tabs;
@@ -772,7 +774,11 @@ export function StockWorkspace({ initialLots }: { initialLots: boolean }) {
     return <p>This account has no stock ledger access.</p>;
   const allowed = [...(store ? storeKinds : []), ...(it ? itKinds : [])];
   const available = (Object.keys(tabs) as Tab[]).filter((key) =>
-    key === "settings" ? it : key !== "post" || allowed.length > 0,
+    key === "settings"
+      ? it
+      : key === "receipts"
+        ? store
+        : key !== "post" || allowed.length > 0,
   );
   function changed() {
     setRevision((current) => current + 1);
@@ -858,6 +864,12 @@ export function StockWorkspace({ initialLots }: { initialLots: boolean }) {
           allowed={allowed}
           returning={draft}
           onPosted={posted}
+        />
+      )}
+      {tab === "receipts" && store && (
+        <StockReceiptImport
+          onPosted={changed}
+          onHistory={() => setTab("history")}
         />
       )}
       {tab === "settings" && it && (

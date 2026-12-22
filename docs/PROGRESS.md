@@ -198,3 +198,9 @@
 - Reviewed the dashboard and all 15 module routes. Unified the workspace navigation, module headers, forms and status presentation. Fixed off-screen content in maintenance and dashboard reminders on narrow layouts.
 - Added scoped request search, item names, fulfillment progress, next steps and expandable history. The stock receipt form now enables expiry only when a lot is entered.
 - Verified all 16 signed-in routes at 320, 390 and 1440 pixels in Chromium without horizontal page overflow. Ran the purchasing integration suite against a disposable PostgreSQL database.
+
+## Excel delivery receipts
+
+- Added an Excel template, row validation, a Stores review screen and transactional multi-line receipt posting.
+- Each receipt flows through the existing stock ledger and audit system. A batch audit identifies the related movements, and confirmed sheets can be safely retried.
+- Verified all 68 backend tests on disposable PostgreSQL, including rollback and concurrent retries. Chromium passed a two-line delivery with a real Excel date and confirmed the updated balances and movement history. The receipt review passed the selected WCAG A and AA checks at 390 and 1440 pixels.

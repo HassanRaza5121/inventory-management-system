@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added Excel delivery receipts for Stores with a review step, all-or-nothing posting, and duplicate upload protection.
+
 - Updated the authenticated app layout, added scoped equipment request search and clearer handoffs, and improved stock entry, asset lists and mobile workspaces.
 
 - Redesigned the welcome and sign-in experience, added an interactive onboarding walkthrough, and documented user stories with acceptance criteria.

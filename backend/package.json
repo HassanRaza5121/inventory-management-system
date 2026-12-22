@@ -20,6 +20,7 @@
     "@types/node": "24.19.5",
     "@types/pdfkit": "0.17.7",
     "@types/pg": "8.23.1",
+    "@types/yauzl": "3.4.0",
     "eslint": "10.17.0",
     "jest": "30.5.2",
     "prisma": "7.10.1",
@@ -43,7 +44,10 @@
     "openid-client": "6.9.1",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",
+    "read-excel-file": "9.3.32",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0"
   }
 }
