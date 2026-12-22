@@ -53,6 +53,7 @@ import { ReportController } from "./reports/report.controller";
 import { ReportService } from "./reports/report.service";
 import { HealthController } from "./health/health.controller";
 import { StockController } from "./stock/stock.controller";
+import { StockReceiptImportService } from "./stock/stock-receipt-import.service";
 import { StockLedgerService } from "./stock/stock-ledger.service";
 import { StockReadService } from "./stock/stock-read.service";
 import { StockSettingsService } from "./stock/stock-settings.service";
@@ -96,6 +97,7 @@ import { ErrorFilter, RequestWithId } from "./http/error.filter";
     AssetCustodyService,
     HandoverEvidenceService,
     StockLedgerService,
+    StockReceiptImportService,
     StockReadService,
     StockSettingsService,
     PurchasingService,

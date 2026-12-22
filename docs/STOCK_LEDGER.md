@@ -2,12 +2,12 @@
 
 Open **Stock ledger** from the signed-in workspace. Stocks use only active consumable item definitions and active rooms, areas or bins. Individually tagged equipment remains in the asset register.
 
-| Role        | Phase 6 access                                                                                                                                  |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Store Admin | Receive, issue, transfer, record usable returns and return stock to a supplier. Read the ledger, balances and reorder alerts.                   |
-| IT Head     | Set base-unit precision, conversions and reorder policy. Post opening balances, authorized adjustments and reversals. Read and reconcile stock. |
-| Executive   | Read the ledger and stock balances.                                                                                                             |
-| Other roles | Stock remains closed unless the account also has a designated role.                                                                             |
+| Role        | Phase 6 access                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Store Admin | Receive individually or from Excel, issue, transfer, record usable returns and return stock to a supplier. Read the ledger, balances and reorder alerts. |
+| IT Head     | Set base-unit precision, conversions and reorder policy. Post opening balances, authorized adjustments and reversals. Read and reconcile stock.          |
+| Executive   | Read the ledger and stock balances.                                                                                                                      |
+| Other roles | Stock remains closed unless the account also has a designated role.                                                                                      |
 
 Writes require a live session and the configured browser origin. No stock movement places a purchase order or approves spending.
 
@@ -35,6 +35,17 @@ Repeated submission of an identical request with the same request key returns th
 
 An item or location with stock on hand must be emptied before archiving. Archived records and their ledger history remain visible. Restore inactive references before a correction that must post against them.
 
+## Receive a delivery from Excel
+
+1. Sign in as **Stores** and open **Stock ledger → Upload receipts**. Download the Excel template.
+2. Fill in **Item code**, **Location code**, **Quantity**, **Unit** and **Delivery reference** for each line. Add **Lot code**, **Expiry date** and **Notes** if needed. Use an Excel date or `YYYY-MM-DD` for expiry. Enter the lot code whenever you supply an expiry date. Use unique delivery references from your delivery paperwork.
+3. Upload one `.xlsx` worksheet with up to 100 lines and 512 KB. Keep the template column headings and paste values into the sheet. Select **Review spreadsheet**. Fix any flagged rows in Excel and upload the corrected sheet.
+4. Verify the quantities, destinations and lot dates, then select **Post receipt lines**. If the review expires after 15 minutes or the reviewed stock settings change, review the sheet again.
+
+Posting writes a stock receipt for each line and updates balances and lot totals in one transaction. **Movement history** shows the delivery references. Authorized audit reviewers can filter by `stock.receipt_batch_posted` to find the batch and its movement IDs. Reuploading the same delivery lines returns the existing posting, even if the rows are reordered. Combine any rows with the same delivery reference, item, location and lot before uploading.
+
+For a trial delivery, enter `NOTEBOOK` and `USB-C-1M` at `STORE`. Use `unit` for both, enter quantities of 10 and 5, and give both lines the same new delivery reference. Check the two receipts in Movement history and the increases in Balances. Use the purchase order’s receiving workflow when a delivery must update an open purchase order.
+
 ## Reorder alerts
 
 For an active item and location, an alert appears when **on hand is at or below the reorder point**, including equality. The page shows the point, target, expected inbound quantity, planning reference and suggested quantity.
@@ -52,6 +63,7 @@ Configure pens with base unit `each` and `box = 12`. Receive two boxes into Stor
 - `GET /api/stock/positions` lists balances. Use `itemCode`, `locationCode`, `search`, `low=true` or the returned `after` cursor. `GET /api/stock/positions/<id>/reconciliation` also checks the ledger total.
 - `GET /api/stock/movements` lists posted movements with `itemCode`, `locationCode`, `kind` and `after` filters. `GET /api/stock/movements/<id>` retrieves one movement.
 - `POST /api/stock/movements` posts with `requestKey`, `kind`, `itemCode`, `unit`, `quantity` and `reference`. Include `fromCode` or `toCode` as required. Use `relatedIssueId` for usable returns. Include a reason for supplier returns and adjustments.
+- `GET /api/stock/receipts/import/template` downloads the receipt workbook. `POST /api/stock/receipts/import/preview` reads the multipart `file` and returns row errors or a review ID. `POST /api/stock/receipts/import/<id>/commit` posts that review.
 - `POST /api/stock/movements/<id>/reverse` requires a new `requestKey`, a reference and a reason.
 - `GET /api/stock/items/<code>` lists precision and conversions. IT can update precision with `PUT /api/stock/items/<code>/scale` and set conversions with `PUT /api/stock/items/<code>/conversions`.
 - IT can update reorder quantities and the inbound reference using `PUT /api/stock/items/<code>/locations/<locationCode>/reorder`. Quantities are decimal strings throughout the API.

@@ -1,6 +1,10 @@
 import { ConflictException } from "@nestjs/common";
 
 const messages = {
+  receipt_preview_expired:
+    "This review expired. Review the Excel file again before posting.",
+  receipt_review_changed:
+    "Inventory changed since this review. Review the Excel file again before posting.",
   lot_expired: "Expired lots cannot be issued.",
   lot_missing: "Stock lot does not exist.",
   lot_expiry_mismatch: "The lot already has a different expiry setting.",

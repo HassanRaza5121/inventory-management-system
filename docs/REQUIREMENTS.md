@@ -169,3 +169,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 - **LBL-QR-01** — User may choose QR or Code 128 in either label layout. Both formats resolve the same record under the existing authorization rules.
 - **OPS-REL-01** — Verify readiness through trusted HTTPS and capture a read-only evidence manifest for an isolated backup/restore comparison. Record office acceptance separately from synthetic evidence.
+
+## Bulk delivery evidence
+
+- **STK-IMP-01** — A Stores operator can review and post one Excel delivery. A batch adds every valid line to stock and records movement and audit history in one transaction. `backend/test/stock-ledger.test.cjs` verifies role access, invalid rows, conversion changes, rollback and duplicate uploads. See the [receiving walkthrough](STOCK_LEDGER.md#receive-a-delivery-from-excel).

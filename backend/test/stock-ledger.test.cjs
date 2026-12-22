@@ -4,11 +4,14 @@ const {
   afterAll,
   describe,
   expect,
+  jest: testJest,
   test,
 } = require("@jest/globals");
 const request = require("supertest");
 const { createApp } = require("../dist/app");
 const { readEnvironment } = require("../dist/config/environment");
+const { writeXlsx } = require("../dist/reports/report-export");
+const { StockLedgerService } = require("../dist/stock/stock-ledger.service");
 const { DatabaseService } = require("../dist/database/database.service");
 const { newToken, tokenHash } = require("../dist/auth/tokens");
 
@@ -149,6 +152,9 @@ describe("consumable stock ledger", () => {
           "ARCHIVE",
           "REORDER",
           "LOTS",
+          "BULK-A",
+          "BULK-B",
+          "BULK-ROLLBACK",
         ].map((name) => ({
           code: code(name),
           name: `Synthetic ${name.toLowerCase()}`,
@@ -203,6 +209,186 @@ describe("consumable stock ledger", () => {
     });
   });
   afterAll(async () => app?.close());
+
+  const importPath = "/api/stock/receipts/import";
+  const receiptColumns = [
+    { key: "item", label: "Item code" },
+    { key: "location", label: "Location code" },
+    { key: "qty", label: "Quantity", number: true },
+    { key: "unit", label: "Unit" },
+    { key: "reference", label: "Delivery reference" },
+    { key: "lot", label: "Lot code" },
+    { key: "expiry", label: "Expiry date" },
+    { key: "notes", label: "Notes" },
+  ];
+
+  function spreadsheet(rows, actor = store, source = origin) {
+    return api("post", `${importPath}/preview`, actor, source).attach(
+      "file",
+      writeXlsx(receiptColumns, rows),
+      "delivery.xlsx",
+    );
+  }
+
+  test("reviews Excel delivery lines, posts a whole batch and prevents duplicate receipts", async () => {
+    const firstItem = code("BULK-A");
+    const secondItem = code("BULK-B");
+    const reference = `DELIVERY-${suffix}`;
+    await database.stockUnitConversion.create({
+      data: { itemCode: firstItem, unit: "box", factor: "12" },
+    });
+    const expiresOn = addDays(officeToday(), 60).toISOString().slice(0, 10);
+    const lines = [
+      { item: firstItem, location: depot, qty: "2", unit: "box", reference },
+      {
+        item: secondItem,
+        location: office,
+        qty: "10",
+        unit: "each",
+        reference,
+        lot: "NEW-LOT",
+        expiry: expiresOn,
+        notes: "Synthetic replenishment",
+      },
+    ];
+
+    await api("get", `${importPath}/template`)
+      .expect(200)
+      .expect("Content-Type", /spreadsheetml/);
+    await api("get", `${importPath}/template`, it).expect(403);
+    await spreadsheet(lines, employee).expect(403);
+    await spreadsheet(lines, store, "https://other.example").expect(403);
+    const invalid = await spreadsheet([
+      lines[0],
+      { ...lines[1], location: archived },
+    ]).expect(201);
+    expect(invalid.body.issues).toEqual([expect.objectContaining({ row: 3 })]);
+    await expect(
+      database.stockMovement.count({ where: { reference } }),
+    ).resolves.toBe(0);
+    await expect(
+      database.stockLot.count({ where: { itemCode: secondItem } }),
+    ).resolves.toBe(0);
+
+    const reviewed = await spreadsheet(lines).expect(201);
+    const secondReview = await spreadsheet(
+      [...lines].reverse(),
+      secondStore,
+    ).expect(201);
+    expect(reviewed.body.lines).toEqual([
+      expect.objectContaining({ row: 2, baseQuantity: "24", baseUnit: "each" }),
+      expect.objectContaining({
+        row: 3,
+        baseQuantity: "10",
+        effectiveExpiry: expiresOn,
+      }),
+    ]);
+    await expect(
+      database.stockMovement.count({ where: { reference } }),
+    ).resolves.toBe(0);
+    const endpoint = (id) => `${importPath}/${id}/commit`;
+    await api("post", endpoint(reviewed.body.id), secondStore).expect(404);
+    await api("post", endpoint(reviewed.body.id), employee).expect(403);
+
+    const results = await Promise.all([
+      api("post", endpoint(reviewed.body.id)).expect(201),
+      api("post", endpoint(secondReview.body.id), secondStore).expect(201),
+    ]);
+    expect(results.filter(({ body }) => !body.replayed)).toHaveLength(1);
+    const batch = results.find(({ body }) => !body.replayed).body;
+    expect(results.every(({ body }) => body.id === batch.id)).toBe(true);
+    const retry = await api("post", endpoint(reviewed.body.id)).expect(201);
+    expect(retry.body).toEqual({ ...batch, replayed: true });
+    const uploadedAgain = await spreadsheet(lines).expect(201);
+    expect(uploadedAgain.body.posted).toEqual({ ...batch, replayed: true });
+
+    expect((await position(firstItem)).onHand.toString()).toBe("24");
+    expect((await position(secondItem, office)).onHand.toString()).toBe("10");
+    const history = await api(
+      "get",
+      `/api/stock/movements?kind=RECEIPT&itemCode=${firstItem}`,
+    ).expect(200);
+    expect(history.body.items).toEqual([
+      expect.objectContaining({
+        unit: "box",
+        entered: "2",
+        baseQuantity: "24",
+        reference,
+      }),
+    ]);
+    const events = await database.auditEvent.findMany({
+      where: { entityId: { in: [batch.id, ...batch.movementIds] } },
+    });
+    expect(events.map((event) => event.action).sort()).toEqual([
+      "stock.receipt",
+      "stock.receipt",
+      "stock.receipt_batch_posted",
+    ]);
+    expect(new Set(events.map((event) => event.requestId)).size).toBe(1);
+  });
+
+  test("requires a fresh review when unit conversion changes and rolls back a late posting failure", async () => {
+    const firstItem = code("BULK-ROLLBACK");
+    const secondItem = code("BULK-B");
+    const reference = `DELIVERY-ROLLBACK-${suffix}`;
+    const rows = [
+      { item: firstItem, location: depot, qty: "1", unit: "box", reference },
+      {
+        item: secondItem,
+        location: office,
+        qty: "3",
+        unit: "each",
+        reference,
+        lot: "ROLLBACK-LOT",
+      },
+    ];
+    await post("RECEIPT", firstItem, { toCode: depot }).expect(201);
+    await database.stockUnitConversion.create({
+      data: { itemCode: firstItem, unit: "box", factor: "12" },
+    });
+    const initial = await spreadsheet(rows).expect(201);
+    await database.stockUnitConversion.update({
+      where: { itemCode_unit: { itemCode: firstItem, unit: "box" } },
+      data: { factor: "10" },
+    });
+    const commit = (id) => api("post", `${importPath}/${id}/commit`);
+    const conflict = await commit(initial.body.id).expect(409);
+    expect(conflict.body.code).toBe("receipt_review_changed");
+    await expect(
+      database.stockMovement.count({ where: { reference } }),
+    ).resolves.toBe(0);
+
+    const fresh = await spreadsheet(rows).expect(201);
+    const before = (await position(firstItem)).onHand.toString();
+    const ledger = app.get(StockLedgerService);
+    const realPost = ledger.postReceipt.bind(ledger);
+    const failSecond = testJest
+      .spyOn(ledger, "postReceipt")
+      .mockImplementation(async (...args) => {
+        const id = await realPost(...args);
+        if (args[3].itemCode === secondItem)
+          throw new Error("Simulated late posting failure");
+        return id;
+      });
+    try {
+      await commit(fresh.body.id).expect(500);
+    } finally {
+      failSecond.mockRestore();
+    }
+    expect((await position(firstItem)).onHand.toString()).toBe(before);
+    await expect(
+      database.stockMovement.count({ where: { reference } }),
+    ).resolves.toBe(0);
+    await expect(
+      database.stockLot.count({
+        where: { itemCode: secondItem, code: "ROLLBACK-LOT" },
+      }),
+    ).resolves.toBe(0);
+    await expect(
+      database.auditEvent.count({ where: { entityId: fresh.body.id } }),
+    ).resolves.toBe(0);
+    await commit(fresh.body.id).expect(201);
+  });
 
   test("keeps stock lots isolated and traces expiry, transfers, returns and reversals", async () => {
     const item = code("LOTS");
