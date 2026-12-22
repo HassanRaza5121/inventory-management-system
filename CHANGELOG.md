@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Redesigned the welcome and sign-in experience, added an interactive onboarding walkthrough, and documented user stories with acceptance criteria.
+
 - Added a private Client Services demo covering HR onboarding, department approval, stock issue, new-hire acknowledgment, purchasing sign-off and an assigned repair.
 
 - Added dedicated private demo sign-ins for every product role.

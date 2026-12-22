@@ -1,6 +1,6 @@
 # Requirements and acceptance evidence
 
-These identifiers trace the agreed pilot and retained backlog. Scenarios below use synthetic records and describe expected outcomes. Add screen and API references, database constraints, automated test and UAT evidence as each requirement lands.
+These identifiers trace the agreed pilot and retained backlog. Scenarios below use synthetic records and describe expected outcomes. Add screen and API references, database constraints, automated test and UAT evidence as each requirement lands. Use the [user stories](USER_STORIES.md) for role goals, acceptance criteria and links to pilot exercises.
 
 | ID     | Outcome and rule                                                                             | Acceptance scenario                                                                                                                  | Priority | Owner                     | Phase  |
 | ------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------- | ------ |
