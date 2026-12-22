@@ -1010,6 +1010,23 @@ describe("stock-aware requests and purchasing", () => {
       canDecide: false,
       canCancel: true,
     });
+    const filtered = (actor, search, decision = "PENDING") =>
+      api("get", casePath, actor).query({ search, decision }).expect(200);
+    expect((await filtered(manager, joiner.toLowerCase())).body.items).toEqual([
+      expect.objectContaining({
+        id,
+        lines: expect.arrayContaining([
+          expect.objectContaining({
+            itemCode: assetsItem,
+            itemName: "Onboarding laptop",
+          }),
+        ]),
+      }),
+    ]);
+    expect((await filtered(outsider, joiner)).body.items).toEqual([]);
+    expect(
+      (await filtered(manager, input.purpose, "APPROVED")).body.items,
+    ).not.toEqual(expect.arrayContaining([expect.objectContaining({ id })]));
     await departmentDecision(id, "approve", outsider).expect(404);
     await departmentDecision(id, "approve", hr).expect(403);
     await departmentDecision(id, "reject").expect(400);

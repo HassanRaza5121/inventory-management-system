@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { WorkspaceStatus } from "../workspace-status";
 import {
   buttonStyle,
   inputStyle,
@@ -83,6 +84,10 @@ function Requests({
     Boolean(defaults && actor.employeeRef),
   );
   const [checking, setChecking] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (equipmentRequestId) heading.current?.focus();
+  }, [equipmentRequestId]);
   const params = new URLSearchParams();
   if (cursor) params.set("after", cursor);
   if (equipmentRequestId) params.set("equipmentRequestId", equipmentRequestId);
@@ -106,7 +111,12 @@ function Requests({
       id="stock-fulfillment"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="requests-heading" className="text-lg font-semibold">
+        <h2
+          ref={heading}
+          id="requests-heading"
+          tabIndex={-1}
+          className="text-lg font-semibold"
+        >
           {equipmentRequestId
             ? "Stock fulfillment"
             : staff
@@ -120,8 +130,9 @@ function Requests({
         )}
         {!equipmentRequestId && actor.employeeRef && (
           <button
-            className={secondaryStyle}
+            className={creating ? secondaryStyle : buttonStyle}
             type="button"
+            aria-expanded={creating}
             onClick={() => setCreating(!creating)}
           >
             {creating ? "Close request form" : "New request"}
@@ -373,24 +384,44 @@ function Orders({
             key={row.id}
             className="space-y-2 rounded-md border border-stone-200 p-4"
           >
-            <h3 className="font-semibold">
-              {row.request.itemCode} · {row.vendorCode}
-            </h3>
-            <p className="text-sm">
-              {row.state.toLowerCase()} · Ordered {row.quantity} · Accepted{" "}
-              {row.accepted} · {row.state === "CANCELLED" ? "Cancelled" : "Due"}{" "}
-              {row.outstanding}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="font-semibold text-[#193c2f] wrap-anywhere">
+                {row.request.itemCode} · {row.vendorCode}
+              </h3>
+              <WorkspaceStatus
+                tone={
+                  row.state === "APPROVED" ||
+                  (row.state === "ISSUED" && Number(row.outstanding) === 0)
+                    ? "success"
+                    : row.state === "REJECTED"
+                      ? "danger"
+                      : row.state === "PENDING"
+                        ? "warning"
+                        : row.state === "ISSUED"
+                          ? "info"
+                          : "neutral"
+                }
+              >
+                {row.state === "ISSUED"
+                  ? Number(row.outstanding) === 0
+                    ? "Fully received"
+                    : Number(row.accepted) > 0
+                      ? "Partially received"
+                      : "Awaiting delivery"
+                  : row.state === "PENDING" &&
+                      row.financeSignoffRequired &&
+                      !row.financeApprovedAt
+                    ? "Awaiting Finance sign-off"
+                    : row.state.slice(0, 1) + row.state.slice(1).toLowerCase()}
+              </WorkspaceStatus>
+            </div>
+            <p className="text-sm leading-6 text-[#40574b]">
+              <span className="font-semibold">
+                {row.accepted} of {row.quantity} accepted
+              </span>{" "}
+              · {row.state === "CANCELLED" ? "Cancelled" : "Due"}{" "}
+              {row.outstanding} · Destination {row.request.locationCode}
             </p>
-            <p className="text-sm">Destination {row.request.locationCode}</p>
-            {row.state === "ISSUED" && (
-              <p className="text-sm font-medium">
-                {Number(row.outstanding) === 0
-                  ? "Fully received"
-                  : Number(row.accepted) > 0
-                    ? "Partially received"
-                    : "Awaiting delivery"}
-              </p>
-            )}
             {row.promisedOn && (
               <p className="text-sm">
                 Promised{" "}
@@ -800,11 +831,11 @@ export function PurchasingWorkspace({
   return (
     <>
       {canSeeOrders && (
-        <nav aria-label="Purchasing sections" className="flex flex-wrap gap-2">
+        <nav aria-label="Purchasing sections" className="workspace-tabs">
           <button
             type="button"
             aria-pressed={tab === "requests"}
-            className={tab === "requests" ? buttonStyle : secondaryStyle}
+            className="workspace-tab"
             onClick={() => {
               setTab("requests");
               setMessage("");
@@ -815,7 +846,7 @@ export function PurchasingWorkspace({
           <button
             type="button"
             aria-pressed={tab === "orders"}
-            className={tab === "orders" ? buttonStyle : secondaryStyle}
+            className="workspace-tab"
             onClick={() => {
               setTab("orders");
               setMessage("");
@@ -839,7 +870,13 @@ export function PurchasingWorkspace({
             actor={actor}
             revision={revision}
             changed={changed}
-            showLines={setEquipmentRequestId}
+            showLines={(id) => {
+              if (equipmentRequestId === id) {
+                document.getElementById("requests-heading")?.focus();
+              } else {
+                setEquipmentRequestId(id);
+              }
+            }}
           />
           <Requests
             actor={actor}

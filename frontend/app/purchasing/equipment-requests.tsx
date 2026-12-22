@@ -1,7 +1,14 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { inputStyle, panelStyle, secondaryStyle } from "../stock/stock-client";
+import Link from "next/link";
+import {
+  buttonStyle,
+  inputStyle,
+  panelStyle,
+  secondaryStyle,
+} from "../stock/stock-client";
+import { WorkspaceStatus } from "../workspace-status";
 import {
   Action,
   Field,
@@ -28,7 +35,7 @@ interface EquipmentRequest {
   onboarding: boolean;
   canDecide: boolean;
   canCancel: boolean;
-  lines: Pick<
+  lines: (Pick<
     RequestRow,
     | "id"
     | "itemCode"
@@ -37,7 +44,7 @@ interface EquipmentRequest {
     | "locationCode"
     | "needBy"
     | "purpose"
-  >[];
+  > & { itemName: string })[];
 }
 
 function OnboardingForm({ changed }: { changed: (next: string) => void }) {
@@ -146,6 +153,124 @@ function OnboardingForm({ changed }: { changed: (next: string) => void }) {
   );
 }
 
+const stageTone = {
+  PENDING: "warning",
+  APPROVED: "info",
+  REJECTED: "danger",
+  CANCELLED: "neutral",
+  PARTIALLY_FULFILLED: "info",
+  AWAITING_ACKNOWLEDGMENT: "warning",
+  FULFILLED: "success",
+} as const;
+
+const nextSteps: Partial<Record<EquipmentRequest["stage"], string>> = {
+  PENDING: "Department Manager reviews the request.",
+  APPROVED: "Stores checks stock and issues available items.",
+  PARTIALLY_FULFILLED: "Stores follows up on the remaining items.",
+  AWAITING_ACKNOWLEDGMENT: "The employee acknowledges the equipment handover.",
+};
+
+const dateLabel = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function RequestSummary({ row }: { row: EquipmentRequest }) {
+  const stage = row.stage;
+  const nextStep = nextSteps[stage];
+  const [first] = row.lines;
+  const issued = row.lines.filter(
+    (line) => line.quantity === line.fulfilled,
+  ).length;
+  const due = row.lines.map((line) => line.needBy).sort()[0];
+  const names = row.lines.slice(0, 3).map((line) => line.itemName);
+  const more = row.lines.length - names.length;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <h3 className="text-base font-semibold text-[#193c2f] wrap-anywhere">
+          {row.onboarding ? "Onboarding" : "Equipment request"} ·{" "}
+          {row.employee.displayName}
+        </h3>
+        <WorkspaceStatus tone={stageTone[stage]}>
+          {requestStages[stage]}
+        </WorkspaceStatus>
+      </div>
+      <div className="mt-2 space-y-1 text-sm leading-6 text-[#3d5448]">
+        {first && (
+          <p className="wrap-anywhere">
+            {names.join(" · ")}
+            {more > 0 ? ` · +${more} more` : ""}
+          </p>
+        )}
+        {first && (
+          <p className="text-[#52675b] wrap-anywhere">{first.purpose}</p>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-[#40574b]">
+        {due && (
+          <p>
+            <span className="font-semibold">Due</span>{" "}
+            <time dateTime={due.slice(0, 10)}>
+              {dateLabel.format(new Date(due))}
+            </time>
+          </p>
+        )}
+        {first && (
+          <p>
+            <span className="font-semibold">Fulfillment</span>{" "}
+            {row.lines.length === 1
+              ? `${first.fulfilled} of ${first.quantity} issued`
+              : `${issued} of ${row.lines.length} lines fully issued`}
+          </p>
+        )}
+      </div>
+      {nextStep && (
+        <p className="mt-3 rounded-lg bg-[#f2f5ef] px-3 py-2 text-sm leading-5 text-[#385345]">
+          <span className="font-semibold">Next step</span>
+          {" · "}
+          {nextStep}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RequestDetails({ row }: { row: EquipmentRequest }) {
+  return (
+    <details className="mt-3 border-t border-[#e3e9e1] pt-2">
+      <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-semibold text-[#315946] underline-offset-4 hover:underline">
+        View details
+      </summary>
+      <div className="mt-2 space-y-2 text-sm leading-6 text-[#40574b] wrap-anywhere">
+        <p>
+          {row.employeeRef} · {row.departmentCode} · Submitted by{" "}
+          {row.submittedBy.displayName}
+        </p>
+        <ul className="space-y-1">
+          {row.lines.map((line) => (
+            <li key={line.id}>
+              <span className="font-semibold">{line.itemCode}</span> ·{" "}
+              {line.fulfilled} of {line.quantity} issued · {line.locationCode} ·
+              Due {dateLabel.format(new Date(line.needBy))}
+            </li>
+          ))}
+        </ul>
+        {row.decidedBy && (
+          <p>
+            {requestStages[row.decision]} by {row.decidedBy.displayName}
+            {row.decidedAt && ` · ${dateLabel.format(new Date(row.decidedAt))}`}
+            {row.decisionNote && ` · ${row.decisionNote}`}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function EquipmentRequests({
   actor,
   revision,
@@ -158,6 +283,8 @@ export function EquipmentRequests({
   showLines: (id: string) => void;
 }) {
   const [cursor, setCursor] = useState<string>();
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
   const [decision, setDecision] = useState<EquipmentDecision | "">(
     actor.roles.includes("DEPARTMENT_HEAD") ? "PENDING" : "",
   );
@@ -169,24 +296,30 @@ export function EquipmentRequests({
   const params = new URLSearchParams();
   if (cursor) params.set("after", cursor);
   if (decision) params.set("decision", decision);
+  if (search) params.set("search", search);
   const result = useRead<Page<EquipmentRequest>>(
     `/api/purchasing/equipment-requests?${params}`,
     revision,
   );
+  const isStores = actor.roles.includes("STORE_ADMIN");
+
   return (
     <section
-      className={`${panelStyle} space-y-4`}
+      className={panelStyle + " space-y-4"}
       aria-labelledby="equipment-requests-heading"
       id="equipment-requests"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="equipment-requests-heading" className="text-lg font-semibold">
+        <h2
+          id="equipment-requests-heading"
+          className="text-xl font-semibold tracking-tight"
+        >
           Equipment requests and approvals
         </h2>
         {actor.roles.includes("HR") && (
           <button
             type="button"
-            className={secondaryStyle}
+            className={onboarding ? secondaryStyle : buttonStyle}
             aria-expanded={onboarding}
             onClick={() => setOnboarding(!onboarding)}
           >
@@ -199,149 +332,188 @@ export function EquipmentRequests({
           changed={(message) => {
             setOnboarding(false);
             setDecision("");
+            setSearch("");
+            setDraft("");
             setCursor(undefined);
             changed(message);
           }}
         />
       )}
-      <label className="block max-w-xs text-sm">
-        Department decision
-        <select
-          className={inputStyle}
-          value={decision}
-          onChange={(event) => {
-            setCursor(undefined);
-            setDecision(event.target.value as EquipmentDecision | "");
-          }}
-        >
-          <option value="">All requests</option>
-          <option value="PENDING">{requestStages.PENDING}</option>
-          <option value="APPROVED">{requestStages.APPROVED}</option>
-          <option value="REJECTED">{requestStages.REJECTED}</option>
-          <option value="CANCELLED">{requestStages.CANCELLED}</option>
-        </select>
-      </label>
+      <form
+        className="flex flex-wrap items-end gap-3 rounded-xl bg-[#f3f6f0] p-3"
+        role="search"
+        aria-label="Find equipment requests"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSearch(draft.trim());
+          setCursor(undefined);
+        }}
+      >
+        <label className="block min-w-0 flex-[1_1_12rem] text-sm font-medium">
+          Search requests
+          <input
+            type="search"
+            className={inputStyle}
+            placeholder="Employee, item code or purpose"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            maxLength={100}
+          />
+        </label>
+        <label className="block min-w-0 flex-[1_1_12rem] text-sm font-medium sm:max-w-56">
+          Department decision
+          <select
+            className={inputStyle}
+            value={decision}
+            onChange={(event) => {
+              setCursor(undefined);
+              setDecision(event.target.value as EquipmentDecision | "");
+            }}
+          >
+            <option value="">All requests</option>
+            <option value="PENDING">{requestStages.PENDING}</option>
+            <option value="APPROVED">{requestStages.APPROVED}</option>
+            <option value="REJECTED">{requestStages.REJECTED}</option>
+            <option value="CANCELLED">{requestStages.CANCELLED}</option>
+          </select>
+        </label>
+        <button className={secondaryStyle}>Search</button>
+        {(search || decision) && (
+          <button
+            type="button"
+            className={secondaryStyle}
+            onClick={() => {
+              setSearch("");
+              setDraft("");
+              setDecision("");
+              setCursor(undefined);
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </form>
       {!result && <p role="status">Loading equipment requests…</p>}
       {result?.error && <p role="alert">{result.error}</p>}
       {result?.data?.items.length === 0 && (
-        <p className="text-sm text-stone-600">
-          No equipment requests match this view.
+        <p
+          role="status"
+          className="rounded-lg border border-dashed border-[#c9d5c9] p-5 text-sm text-[#40574b]"
+        >
+          No requests match these filters.
         </p>
       )}
       <ul className="space-y-3">
-        {result?.data?.items.map((row) => (
-          <li
-            className="space-y-3 rounded-lg border border-stone-200 p-4"
-            key={row.id}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-semibold">
-                {row.onboarding ? "Onboarding" : "Equipment request"} ·{" "}
-                {row.employee.displayName}
-              </h3>
-              <span className="text-sm font-medium text-emerald-950">
-                {requestStages[row.stage]}
-              </span>
-            </div>
-            <p className="text-sm text-stone-700">
-              {row.employeeRef} · {row.departmentCode} · Submitted by{" "}
-              {row.submittedBy.displayName}
-            </p>
-            <p className="text-sm break-words">{row.lines[0]?.purpose}</p>
-            <ul className="space-y-1 text-sm">
-              {row.lines.map((line) => (
-                <li key={line.id}>
-                  {line.itemCode} · {line.fulfilled} of {line.quantity} issued ·{" "}
-                  {line.locationCode} · Needed by {line.needBy.slice(0, 10)}
-                </li>
-              ))}
-            </ul>
-            {actor.roles.includes("STORE_ADMIN") &&
-              row.decision === "APPROVED" &&
-              row.lines.some((line) => line.quantity !== line.fulfilled) && (
-                <a
-                  className="text-sm font-semibold underline underline-offset-4"
-                  href="#stock-fulfillment"
-                  onClick={() => showLines(row.id)}
-                >
-                  View stock fulfillment
-                </a>
+        {result?.data?.items.map((row) => {
+          const canFulfill =
+            isStores &&
+            row.decision === "APPROVED" &&
+            row.lines.some((line) => line.quantity !== line.fulfilled);
+          const canAcknowledge =
+            row.stage === "AWAITING_ACKNOWLEDGMENT" &&
+            row.employeeRef === actor.employeeRef;
+          return (
+            <li
+              key={row.id}
+              className="min-w-0 rounded-xl border border-[#dce5da] p-4"
+            >
+              <RequestSummary row={row} />
+              {(canFulfill ||
+                canAcknowledge ||
+                row.canDecide ||
+                row.canCancel) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {canFulfill && (
+                    <a
+                      className={buttonStyle}
+                      href="#stock-fulfillment"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        showLines(row.id);
+                      }}
+                    >
+                      View stock fulfillment
+                    </a>
+                  )}
+                  {canAcknowledge && (
+                    <Link className={buttonStyle} href="/assets">
+                      View my handovers
+                    </Link>
+                  )}
+                  {row.canDecide && (
+                    <>
+                      <button
+                        type="button"
+                        className={buttonStyle}
+                        onClick={() =>
+                          setAction({ id: row.id, type: "approve" })
+                        }
+                      >
+                        Approve request
+                      </button>
+                      <button
+                        type="button"
+                        className={secondaryStyle}
+                        onClick={() =>
+                          setAction({ id: row.id, type: "reject" })
+                        }
+                      >
+                        Reject request
+                      </button>
+                    </>
+                  )}
+                  {row.canCancel && (
+                    <button
+                      type="button"
+                      className={secondaryStyle}
+                      onClick={() => setAction({ id: row.id, type: "cancel" })}
+                    >
+                      Withdraw request
+                    </button>
+                  )}
+                </div>
               )}
-            {row.decidedBy && (
-              <p className="text-sm break-words text-stone-700">
-                {requestStages[row.decision]} by {row.decidedBy.displayName} ·{" "}
-                {row.decidedAt?.slice(0, 10)}
-                {row.decisionNote && ` · ${row.decisionNote}`}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {row.canDecide && (
-                <>
-                  <button
-                    type="button"
-                    className={secondaryStyle}
-                    onClick={() => setAction({ id: row.id, type: "approve" })}
-                  >
-                    Approve request
-                  </button>
-                  <button
-                    type="button"
-                    className={secondaryStyle}
-                    onClick={() => setAction({ id: row.id, type: "reject" })}
-                  >
-                    Reject request
-                  </button>
-                </>
-              )}
-              {row.canCancel && (
-                <button
-                  type="button"
-                  className={secondaryStyle}
-                  onClick={() => setAction({ id: row.id, type: "cancel" })}
-                >
-                  Withdraw request
-                </button>
-              )}
-            </div>
-            {action?.id === row.id && (
-              <Action
-                key={action.type}
-                path={`/api/purchasing/equipment-requests/${row.id}/decision`}
-                label={
-                  action.type === "approve"
-                    ? "Confirm approval"
-                    : action.type === "reject"
-                      ? "Confirm rejection"
-                      : "Confirm withdrawal"
-                }
-                shape={(data) => ({ ...data, action: action.type })}
-                changed={() => {
-                  setAction(undefined);
-                  setCursor(undefined);
-                  changed("Request decision recorded.");
-                }}
-              >
-                <Field
-                  name="note"
+              {action?.id === row.id && (
+                <Action
+                  key={action.type}
+                  path={`/api/purchasing/equipment-requests/${row.id}/decision`}
                   label={
-                    action.type === "reject"
-                      ? "Reason for rejection"
-                      : "Decision note (optional)"
+                    action.type === "approve"
+                      ? "Confirm approval"
+                      : action.type === "reject"
+                        ? "Confirm rejection"
+                        : "Confirm withdrawal"
                   }
-                  optional={action.type !== "reject"}
-                  length={300}
-                />
-                <button
-                  type="button"
-                  className={secondaryStyle}
-                  onClick={() => setAction(undefined)}
+                  shape={(data) => ({ ...data, action: action.type })}
+                  changed={() => {
+                    setAction(undefined);
+                    setCursor(undefined);
+                    changed("Request decision recorded.");
+                  }}
                 >
-                  Back
-                </button>
-              </Action>
-            )}
-          </li>
-        ))}
+                  <Field
+                    name="note"
+                    label={
+                      action.type === "reject"
+                        ? "Reason for rejection"
+                        : "Decision note (optional)"
+                    }
+                    optional={action.type !== "reject"}
+                    length={300}
+                  />
+                  <button
+                    type="button"
+                    className={secondaryStyle}
+                    onClick={() => setAction(undefined)}
+                  >
+                    Back
+                  </button>
+                </Action>
+              )}
+              <RequestDetails row={row} />
+            </li>
+          );
+        })}
       </ul>
       <div className="flex flex-wrap gap-2">
         {cursor && (

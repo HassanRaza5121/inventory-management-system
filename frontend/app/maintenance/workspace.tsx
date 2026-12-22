@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceStatus } from "../workspace-status";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -251,52 +252,57 @@ export function MaintenanceWorkspace({
           {failure}
         </p>
       )}
-      {(it || executive) && (
-        <PreventiveSchedules manage={it} initialTag={tag} />
-      )}
       {roles && ((reportOwn && assetId) || it) && (
-        <form
-          onSubmit={(event) => void report(event)}
-          className={`${panelClass} space-y-3`}
+        <details
+          className={panelClass}
+          open={Boolean(reportOwn && assetId) || Boolean(tag)}
         >
-          <h2 className="text-lg font-semibold">
-            Report an incident{tag && ` for ${tag}`}
-          </h2>
-          {!assetId && (
+          <summary className="workspace-secondary cursor-pointer">
+            Report an incident
+          </summary>
+          <form
+            onSubmit={(event) => void report(event)}
+            className="mt-4 space-y-3"
+          >
+            <h2 className="text-lg font-semibold">
+              Report an incident{tag && ` for ${tag}`}
+            </h2>
+            {!assetId && (
+              <label className="block text-sm">
+                Asset tag
+                <input
+                  name="tag"
+                  className={inputClass}
+                  required
+                  maxLength={96}
+                />
+              </label>
+            )}
+            {it && (
+              <label className="block text-sm">
+                Incident type
+                <select name="kind" className={inputClass}>
+                  <option value="FAULT">Fault</option>
+                  <option value="MISSING">Missing asset</option>
+                </select>
+              </label>
+            )}
             <label className="block text-sm">
-              Asset tag
-              <input
-                name="tag"
+              Description
+              <textarea
+                name="description"
                 className={inputClass}
                 required
-                maxLength={96}
+                maxLength={600}
               />
             </label>
-          )}
-          {it && (
-            <label className="block text-sm">
-              Incident type
-              <select name="kind" className={inputClass}>
-                <option value="FAULT">Fault</option>
-                <option value="MISSING">Missing asset</option>
-              </select>
-            </label>
-          )}
-          <label className="block text-sm">
-            Description
-            <textarea
-              name="description"
-              className={inputClass}
-              required
-              maxLength={600}
-            />
-          </label>
-          <button className={buttonClass} disabled={busy}>
-            Record incident
-          </button>
-        </form>
+            <button className={buttonClass} disabled={busy}>
+              Record incident
+            </button>
+          </form>
+        </details>
       )}
-      {roles && !reportOwn && !it && (
+      {roles && !reportOwn && !it && !executive && !technician && (
         <p className="text-sm">
           To report a fault, select the asset in{" "}
           <Link className="underline" href="/assets">
@@ -305,7 +311,6 @@ export function MaintenanceWorkspace({
           .
         </p>
       )}
-      {(it || executive || technician) && <Warranties manage={it} />}
       <section className={`${panelClass} space-y-3`}>
         <h2 className="text-lg font-semibold">Maintenance records</h2>
         <label className="block w-fit text-sm font-medium">
@@ -371,6 +376,10 @@ export function MaintenanceWorkspace({
           </button>
         )}
       </section>
+      {(it || executive) && (
+        <PreventiveSchedules manage={it} initialTag={tag} />
+      )}
+      {(it || executive || technician) && <Warranties manage={it} />}
     </div>
   );
 }
@@ -444,10 +453,25 @@ function IncidentCard({
   return (
     <li className="space-y-3 rounded-md border border-stone-200 p-4">
       <div className="flex flex-wrap justify-between gap-2">
-        <h3 className="font-semibold">
-          {incident.asset.tag} · {incident.asset.item.name}
-        </h3>
-        <p className="text-sm text-emerald-900">{statuses[incident.state]}</p>
+        <div className="min-w-0 wrap-anywhere">
+          <h3 className="font-semibold text-[#193c2f]">
+            {incident.asset.item.name}
+          </h3>
+          <p className="font-mono text-xs text-[#52695b]">
+            {incident.asset.tag}
+          </p>
+        </div>
+        <WorkspaceStatus
+          tone={
+            incident.closedAt
+              ? "success"
+              : incident.state === "MISSING"
+                ? "danger"
+                : "info"
+          }
+        >
+          {statuses[incident.state]}
+        </WorkspaceStatus>
       </div>
       <p className="break-words text-sm">{incident.description}</p>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">

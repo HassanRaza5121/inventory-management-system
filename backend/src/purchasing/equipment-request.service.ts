@@ -190,7 +190,30 @@ export class EquipmentRequestService {
                 : []),
             ],
           };
-      const where = { ...scope, decision: query.decision };
+      const term = query.search?.trim();
+      const contains = { contains: term, mode: "insensitive" as const };
+      const where: Prisma.EquipmentRequestWhereInput = {
+        ...scope,
+        decision: query.decision,
+        ...(term
+          ? {
+              AND: {
+                OR: [
+                  { employeeRef: contains },
+                  { employee: { displayName: contains } },
+                  { departmentCode: contains },
+                  {
+                    lines: {
+                      some: {
+                        OR: [{ purpose: contains }, { itemCode: contains }],
+                      },
+                    },
+                  },
+                ],
+              },
+            }
+          : {}),
+      };
       if (
         query.after &&
         !(await tx.equipmentRequest.findFirst({
@@ -208,10 +231,28 @@ export class EquipmentRequestService {
       });
       const result = page(rows, (row) => row.id);
       const waiting = await this.awaitingAcknowledgment(tx, result.items);
+      const itemCodes = [
+        ...new Set(
+          result.items.flatMap((row) => row.lines.map((line) => line.itemCode)),
+        ),
+      ];
+      const definitions = itemCodes.length
+        ? await tx.itemDefinition.findMany({
+            where: { code: { in: itemCodes } },
+            select: { code: true, name: true },
+          })
+        : [];
+      const itemNames = new Map(
+        definitions.map(({ code, name }) => [code, name]),
+      );
       return {
         ...result,
         items: result.items.map((row) => ({
           ...row,
+          lines: row.lines.map((line) => ({
+            ...line,
+            itemName: itemNames.get(line.itemCode) ?? line.itemCode,
+          })),
           stage: this.stage(row, waiting.has(row.id)),
           canDecide:
             row.decision === "PENDING" &&

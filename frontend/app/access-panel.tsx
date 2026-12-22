@@ -453,7 +453,7 @@ export function AccessPanel({
   ].filter((link) => link !== false);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-12 pt-8 sm:px-8">
+    <div className="workspace-frame">
       <section className="rounded-2xl bg-linear-to-br from-[#184334] to-[#112d24] px-6 py-7 text-white sm:flex sm:items-start sm:justify-between sm:px-9 sm:py-9">
         <div>
           <p className="text-sm font-medium text-emerald-100">

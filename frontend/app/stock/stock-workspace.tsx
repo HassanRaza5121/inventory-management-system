@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceStatus } from "../workspace-status";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -211,7 +212,7 @@ function Balances({
                       <br />
                       {row.locationCode}
                     </td>
-                    <td className="whitespace-nowrap p-2 font-semibold">
+                    <td className="whitespace-nowrap p-2 font-semibold tabular-nums">
                       {row.onHand} {row.item.baseUnit}
                     </td>
                     <td className="p-2">
@@ -221,30 +222,31 @@ function Balances({
                         "No policy"
                       ) : (
                         <>
-                          <div
-                            className={
-                              row.low
-                                ? "font-semibold text-amber-900"
-                                : "font-medium"
-                            }
+                          <WorkspaceStatus
+                            tone={row.low ? "warning" : "success"}
                           >
                             {row.low ? "Low stock" : "Above reorder point"}
-                          </div>
-                          <div>
-                            Point {row.reorderPoint} · Target {row.target}
-                          </div>
-                          <div>
-                            Expected inbound {row.inbound}
-                            {row.inboundReference
-                              ? ` · ${row.inboundReference}`
-                              : ""}
-                          </div>
+                          </WorkspaceStatus>
                           {row.low && (
-                            <div className="font-semibold">
+                            <p className="mt-1 font-semibold">
                               Suggested order {row.suggestedOrder}{" "}
                               {row.item.baseUnit}
-                            </div>
+                            </p>
                           )}
+                          <details className="mt-1">
+                            <summary className="w-fit cursor-pointer text-sm font-medium text-[#3a5b4c]">
+                              Reorder details
+                            </summary>
+                            <p className="mt-1">
+                              Point {row.reorderPoint} · Target {row.target}
+                            </p>
+                            <p className="wrap-anywhere">
+                              Expected inbound {row.inbound}
+                              {row.inboundReference
+                                ? ` · ${row.inboundReference}`
+                                : ""}
+                            </p>
+                          </details>
                         </>
                       )}
                     </td>
@@ -785,23 +787,40 @@ export function StockWorkspace({ initialLots }: { initialLots: boolean }) {
 
   return (
     <>
-      <nav aria-label="Stock sections" className="mb-5 flex flex-wrap gap-2">
-        {available.map((option) => (
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <nav aria-label="Stock sections" className="workspace-tabs">
+          {available
+            .filter((option) => option !== "post" || tab === "post")
+            .map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={tab === option}
+                className="workspace-tab"
+                onClick={() => {
+                  setDraft(undefined);
+                  setSelected(undefined);
+                  setTab(option);
+                }}
+              >
+                {option === "post" ? "New movement" : tabs[option]}
+              </button>
+            ))}
+        </nav>
+        {tab !== "post" && available.includes("post") && (
           <button
-            key={option}
             type="button"
-            aria-pressed={tab === option}
-            className={tab === option ? buttonStyle : secondaryStyle}
+            className={buttonStyle}
             onClick={() => {
               setDraft(undefined);
               setSelected(undefined);
-              setTab(option);
+              setTab("post");
             }}
           >
-            {tabs[option]}
+            Post movement
           </button>
-        ))}
-      </nav>
+        )}
+      </div>
       {message && (
         <p
           role="status"

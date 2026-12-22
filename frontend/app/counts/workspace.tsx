@@ -248,16 +248,20 @@ export function CountWorkspace() {
         </p>
       )}
       {rounds?.data?.canOpen && (
-        <form
-          className={`${panelClass} space-y-3`}
-          onSubmit={(event) => void open(event)}
-        >
-          <h2 className="text-lg font-semibold">Open a blind count</h2>
-          <CountScopeFields />
-          <button className={buttonClass} disabled={busy}>
-            Open count
-          </button>
-        </form>
+        <details className={panelClass}>
+          <summary className="workspace-secondary cursor-pointer">
+            Open a blind count
+          </summary>
+          <form
+            className="mt-4 space-y-3"
+            onSubmit={(event) => void open(event)}
+          >
+            <CountScopeFields />
+            <button className={buttonClass} disabled={busy}>
+              Open count
+            </button>
+          </form>
+        </details>
       )}
       <section id="count-schedules" className={`${panelClass} space-y-3`}>
         <h2 className="text-lg font-semibold">Scheduled counts</h2>

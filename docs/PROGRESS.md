@@ -192,3 +192,9 @@
 - Added [user stories](USER_STORIES.md) linking core staff goals to acceptance criteria and existing requirements.
 
 - Verified the role picker, onboarding preview, mobile layouts and HR sign-in in Chromium. Axe found no violations in its selected WCAG A and AA rules on the welcome and sign-in views.
+
+## In-app workspace usability
+
+- Reviewed the dashboard and all 15 module routes. Unified the workspace navigation, module headers, forms and status presentation. Fixed off-screen content in maintenance and dashboard reminders on narrow layouts.
+- Added scoped request search, item names, fulfillment progress, next steps and expandable history. The stock receipt form now enables expiry only when a lot is entered.
+- Verified all 16 signed-in routes at 320, 390 and 1440 pixels in Chromium without horizontal page overflow. Ran the purchasing integration suite against a disposable PostgreSQL database.

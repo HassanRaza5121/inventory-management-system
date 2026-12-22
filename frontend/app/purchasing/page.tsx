@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { WorkspaceBackLink } from "../workspace-back-link";
+import { ModulePage } from "../module-page";
 import { PurchasingWorkspace } from "./purchasing-workspace";
 
 export const metadata: Metadata = {
@@ -21,15 +21,7 @@ export default async function PurchasingPage({
       ? { item, location }
       : undefined;
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="mx-auto max-w-5xl space-y-5 px-6 py-10"
-    >
-      <WorkspaceBackLink />
-      <h1 className="text-3xl font-semibold tracking-tight">
-        Requests and purchasing
-      </h1>
+    <ModulePage title={"Requests and purchasing"}>
       <PurchasingWorkspace
         defaults={defaults}
         initialOrderView={
@@ -38,6 +30,6 @@ export default async function PurchasingPage({
             : ""
         }
       />
-    </main>
+    </ModulePage>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceStatus } from "../workspace-status";
 import { DueDateEditor } from "../due-date-editor";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -701,22 +702,23 @@ function Register({ canWrite }: { canWrite: boolean }) {
               <caption className="sr-only">Registered assets</caption>
               <thead className="bg-stone-100">
                 <tr>
-                  {["Tag", "Item", "Physical location", "Status"].map(
-                    (label) => (
-                      <th key={label} scope="col" className="p-2">
-                        {label}
-                      </th>
-                    ),
-                  )}
+                  {["Equipment", "Physical location", "Status"].map((label) => (
+                    <th key={label} scope="col" className="p-2">
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {state.data.items.map((asset) => (
                   <tr key={asset.id} className="border-b border-stone-200">
                     <td className="p-2">
+                      <p className="font-semibold text-[#193c2f]">
+                        {asset.item.name}
+                      </p>
                       <button
                         type="button"
-                        className="font-semibold text-emerald-950 underline underline-offset-4"
+                        className="rounded-sm text-left font-mono text-xs text-[#365c4a] underline underline-offset-4 wrap-anywhere"
                         onClick={() => {
                           setSelected(asset.id);
                           setMessage("");
@@ -725,9 +727,25 @@ function Register({ canWrite }: { canWrite: boolean }) {
                         {asset.tag}
                       </button>
                     </td>
-                    <td className="p-2">{asset.item.name}</td>
                     <td className="p-2">{asset.physicalLocation.name}</td>
-                    <td className="p-2">{statusLabel(asset.status)}</td>
+                    <td className="p-2">
+                      <WorkspaceStatus
+                        tone={
+                          asset.status === "IN_STOCK"
+                            ? "success"
+                            : asset.status === "ASSIGNED"
+                              ? "info"
+                              : asset.status === "UNDER_MAINTENANCE"
+                                ? "warning"
+                                : asset.status === "MISSING" ||
+                                    asset.status === "LOST"
+                                  ? "danger"
+                                  : "neutral"
+                        }
+                      >
+                        {statusLabel(asset.status)}
+                      </WorkspaceStatus>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -781,11 +799,11 @@ export function AssetWorkspace() {
   return (
     <>
       {canReview && hasEmployee && (
-        <nav className="mb-5 flex gap-2" aria-label="Asset sections">
+        <nav className="workspace-tabs" aria-label="Asset sections">
           <button
             type="button"
             aria-pressed={active === "register"}
-            className={active === "register" ? buttonClass : secondaryClass}
+            className="workspace-tab"
             onClick={() => setTab("register")}
           >
             Asset register
@@ -793,7 +811,7 @@ export function AssetWorkspace() {
           <button
             type="button"
             aria-pressed={active === "mine"}
-            className={active === "mine" ? buttonClass : secondaryClass}
+            className="workspace-tab"
             onClick={() => setTab("mine")}
           >
             My handovers

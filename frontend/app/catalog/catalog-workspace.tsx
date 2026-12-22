@@ -616,14 +616,14 @@ export function CatalogWorkspace() {
 
   return (
     <>
-      <nav aria-label="Catalog sections" className="flex flex-wrap gap-2">
+      <nav aria-label="Catalog sections" className="workspace-tabs">
         {allowed.map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setSelected(item)}
             aria-pressed={item === resource}
-            className={item === resource ? actionClass : secondaryClass}
+            className="workspace-tab"
           >
             {resources[item].title}
           </button>

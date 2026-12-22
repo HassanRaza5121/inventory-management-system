@@ -1,10 +1,7 @@
-export const buttonStyle =
-  "rounded-md bg-emerald-900 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-50";
-export const secondaryStyle =
-  "rounded-md border border-stone-400 bg-white px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-50";
-export const inputStyle =
-  "mt-1 block w-full rounded-md border border-stone-400 bg-white px-3 py-2 text-sm";
-export const panelStyle = "rounded-xl border border-stone-200 bg-white p-5";
+export const buttonStyle = "workspace-primary";
+export const secondaryStyle = "workspace-secondary";
+export const inputStyle = "workspace-input";
+export const panelStyle = "workspace-panel";
 export const kinds = {
   OPENING: "Opening balance",
   RECEIPT: "Receipt",
