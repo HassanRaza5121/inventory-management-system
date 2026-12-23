@@ -124,7 +124,13 @@
   .workspace-app
   .workspace-sidebar
   .workspace-nav-heading {
-  color: var(--workspace-muted);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.workspace-nav-group, .workspace-nav-children) {
+  border-color: var(--workspace-outline);
 }
 
 [data-workspace-theme="dark"]
@@ -219,4 +225,19 @@
 
 [data-workspace-theme="dark"] .workspace-app :is(.text-\[\#8b3c32\]) {
   color: var(--color-red-900);
+}
+
+[data-workspace-theme="dark"] .workspace-app .workspace-insight-lead {
+  border-color: var(--workspace-outline);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  .workspace-insight-lead
+  .workspace-icon-tile {
+  background-color: var(--workspace-surface);
+}
+
+[data-workspace-theme="dark"] .workspace-app .workspace-insight-lead:hover {
+  border-color: var(--workspace-accent);
 }

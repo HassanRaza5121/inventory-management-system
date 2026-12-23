@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
+const reviewApi = process.env.INVENTORY_REVIEW_API_ORIGIN;
+const reviewHost = "review.localhost";
+
 const config: NextConfig = {
+  ...(reviewApi ? { allowedDevOrigins: [reviewHost] } : {}),
   poweredByHeader: false,
   async headers() {
     return [
@@ -21,7 +25,7 @@ const config: NextConfig = {
     const origin = new URL(
       process.env.INVENTORY_API_ORIGIN ?? "http://127.0.0.1:3001",
     ).origin;
-    return [
+    const routes = [
       {
         source: "/api/reminders",
         destination: `${origin}/api/reminders`,
@@ -84,6 +88,20 @@ const config: NextConfig = {
         destination: `${origin}/api/admin/accounts/:path*`,
       },
     ];
+    if (!reviewApi) return routes;
+    const reviewOrigin = new URL(reviewApi).origin;
+    return {
+      beforeFiles: [],
+      afterFiles: [
+        ...routes.map(({ source, destination }) => ({
+          source,
+          destination: reviewOrigin + destination.slice(origin.length),
+          has: [{ type: "host" as const, value: "review\\.localhost" }],
+        })),
+        ...routes,
+      ],
+      fallback: [],
+    };
   },
 };
 

@@ -6,7 +6,10 @@ import type { FormEvent } from "react";
 
 import {
   availableWorkspaces,
-  workspaceHome,
+  workspaceDisplayName,
+  workspacePath,
+  workspaceRoleLabel,
+  workspaceTitle,
   roles,
   type Account,
   type Role,
@@ -16,6 +19,7 @@ export type { Account } from "./workspace-access";
 
 import { WorkspaceMetrics } from "./workspace-metrics";
 import { WorkspaceReminders } from "./workspace-reminders";
+import { WorkspaceIcon } from "./workspace-icon";
 
 interface Methods {
   entra: boolean;
@@ -329,10 +333,14 @@ export function AccessPanel({
   ready,
   account,
   initialMessage,
+  signInPage = false,
+  initialProfile,
 }: {
   ready: boolean;
   account?: Account;
   initialMessage: string;
+  signInPage?: boolean;
+  initialProfile?: string;
 }) {
   const [methods, setMethods] = useState<Methods>();
   const [loaded, setLoaded] = useState(false);
@@ -378,10 +386,7 @@ export function AccessPanel({
         setMessage("Sign-in failed. Check your username and password.");
         return;
       }
-      const identity = await fetch("/api/auth/session", { cache: "no-store" });
-      if (!identity.ok) throw new Error();
-      const signedIn = (await identity.json()) as Account;
-      window.location.replace(workspaceHome(signedIn).path);
+      window.location.replace(workspacePath);
     } catch {
       setMessage("Could not sign in. Try again.");
     } finally {
@@ -395,7 +400,7 @@ export function AccessPanel({
     try {
       const response = await request("/api/auth/logout", "POST");
       if (!response.ok) throw new Error();
-      window.location.replace("/?access=signedout");
+      window.location.replace("/sign-in?access=signedout");
     } catch {
       setMessage("Could not sign out. Try again.");
     } finally {
@@ -412,17 +417,19 @@ export function AccessPanel({
         busy={busy}
         message={message}
         onSignIn={signIn}
+        open={signInPage}
+        initialProfile={initialProfile}
       />
     );
   }
 
   const workspaces = availableWorkspaces(account);
   const sections = [
-    { key: "people", title: "People and access" },
-    { key: "inventory", title: "Inventory and requests" },
-    { key: "oversight", title: "Reports and oversight" },
-  ];
-  const workspaceName = workspaceHome(account).title;
+    { key: "people", title: "People and access", icon: "people" },
+    { key: "inventory", title: "Inventory and requests", icon: "inventory" },
+    { key: "oversight", title: "Reports and oversight", icon: "reports" },
+  ] as const;
+  const workspaceName = workspaceTitle(account);
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const matching = workspaces.filter(({ title, description }) =>
     words.every((word) =>
@@ -460,10 +467,10 @@ export function AccessPanel({
             {workspaceName}
           </p>
           <h1 className="mt-1 font-[Georgia,serif] text-3xl tracking-[-0.04em] sm:text-4xl">
-            Welcome, {account.displayName}
+            Welcome, {workspaceDisplayName(account)}
           </h1>
           <p className="mt-2 text-sm text-emerald-50">
-            {account.roles.map((role) => role.replaceAll("_", " ")).join(" · ")}
+            {account.roles.map(workspaceRoleLabel).join(" · ")}
           </p>
         </div>
         <button
@@ -488,7 +495,7 @@ export function AccessPanel({
       )}
       {!account.blindCounting && (
         <div className="workspace-overview mt-5 grid items-start gap-4">
-          <WorkspaceMetrics />
+          <WorkspaceMetrics account={account} />
           <WorkspaceReminders />
         </div>
       )}
@@ -528,14 +535,26 @@ export function AccessPanel({
           )}
         </div>
       )}
-      {sections.map(({ key, title }) => {
+      {sections.map(({ key, title, icon }) => {
         const entries = matching.filter((workspace) => workspace.group === key);
         if (!entries.length) return null;
         return (
-          <section key={key} className="mt-8">
-            <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+          <section
+            key={key}
+            className="mt-8 border-t border-stone-200 pt-4"
+            aria-labelledby={`dashboard-group-${key}`}
+          >
+            <h2
+              id={`dashboard-group-${key}`}
+              className="workspace-section-heading mb-3"
+            >
+              <span className="workspace-icon-tile">
+                <WorkspaceIcon name={icon} />
+              </span>
+              {title}
+            </h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {entries.map(({ path, label, title, description }) => {
+              {entries.map(({ path, icon, title, description }) => {
                 const name = account.blindCounting
                   ? "Continue blind count"
                   : title;
@@ -546,11 +565,8 @@ export function AccessPanel({
                       className="group block h-full rounded-xl border border-[#dce2d9] bg-white p-4 transition-colors hover:border-[#789586] hover:bg-[#fbfcf9]"
                     >
                       <span className="flex items-center gap-3">
-                        <span
-                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#e8f0e5] text-xs font-bold text-[#345744]"
-                          aria-hidden="true"
-                        >
-                          {label}
+                        <span className="workspace-icon-tile">
+                          <WorkspaceIcon name={icon} />
                         </span>
                         <span className="font-semibold text-[#18372b] underline-offset-4 group-hover:underline">
                           {name}
@@ -559,7 +575,7 @@ export function AccessPanel({
                           className="ml-auto text-[#345744]"
                           aria-hidden="true"
                         >
-                          →
+                          <WorkspaceIcon name="arrow" />
                         </span>
                       </span>
                       <span className="mt-2 block text-sm leading-6 text-stone-600">

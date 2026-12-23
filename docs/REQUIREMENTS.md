@@ -158,7 +158,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 
 ## Role dashboards and independent Finance sign-off
 
-- **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar, see action counts and notifications from their assigned scope, and can choose Light, Dark or System in the workspace.
+- **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar, see role-focused insights, action counts and notifications from their assigned scope, and can choose Light, Dark or System in the workspace.
 - **Workspace usability** — Module navigation highlights the current screen. At phone and desktop widths, record details and actions stay available without horizontal page overflow.
 - **Request search** — Filter authorized equipment requests by employee name or reference, department, item code or purpose before pagination. Show the item name, decision, fulfillment and next step without opening record details.
 - **Stock entry** — An expiry date is available after entering a lot code. Clearing the lot also clears its expiry date.

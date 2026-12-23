@@ -20,6 +20,7 @@ export interface AuthSettings {
 export function readAuthSettings(
   env: NodeJS.ProcessEnv,
   host: string,
+  allowDemoReviewOrigin = false,
 ): AuthSettings {
   const emergency = env.AUTH_EMERGENCY_ENABLED ?? "false";
   const insecure = env.AUTH_ALLOW_LOOPBACK_HTTP ?? "false";
@@ -70,11 +71,14 @@ export function readAuthSettings(
     );
   }
   if (insecure === "true") {
+    const isLocalHost =
+      ["localhost", "127.0.0.1"].includes(url.hostname) ||
+      (allowDemoReviewOrigin && url.hostname === "review.localhost");
     if (
       env.NODE_ENV !== "development" ||
       host !== "127.0.0.1" ||
       url.protocol !== "http:" ||
-      !["localhost", "127.0.0.1"].includes(url.hostname) ||
+      !isLocalHost ||
       entra
     ) {
       throw new Error(AUTH_SETTINGS_ERROR);

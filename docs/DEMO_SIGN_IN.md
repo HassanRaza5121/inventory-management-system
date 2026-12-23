@@ -2,29 +2,35 @@
 
 Open the private preview and select **Sign in**. Choose a role to see its synthetic username and password and fill the form. Sign in to view that account's workspace. Use **Back to workspace** from module pages and **Sign out** before switching roles.
 
-| Account             | Walkthrough                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| Administrator       | Full product walkthrough with multiple roles.                                               |
-| Employee            | View personal equipment, acknowledge handovers, submit supply requests or request a return. |
-| New Hire            | Follow Maya Tariq’s Client Services request and acknowledge her laptop.                     |
-| HR                  | Submit equipment onboarding and manage clearance for covered departments.                   |
-| Department Manager  | Review and decide equipment requests for Client Services.                                   |
-| Design Manager      | Review and decide requests for Design and Communications, including Demo Employee.          |
-| Stores              | Manage stock, receive orders, fulfill approved requests, verify returns and print labels.   |
-| IT Head             | Review equipment, assign repair work, record warranties and propose purchases.              |
-| Technician          | Work on assigned repairs and update warranty records in that scope.                         |
-| Procurement         | Compare supplier quotations, issue approved orders and track deliveries.                    |
-| Finance             | Review budgets, spending and orders awaiting Finance sign-off.                              |
-| Executive           | Give independent approvals and review reports and audit records.                            |
-| Super Administrator | Provision accounts, assign roles and configure policies.                                    |
+| Account                              | Walkthrough                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Administrator                        | Full product walkthrough with multiple roles.                                               |
+| Employee                             | View personal equipment, acknowledge handovers, submit supply requests or request a return. |
+| New Hire                             | Follow Maya Tariq’s Client Services request and acknowledge her laptop.                     |
+| HR                                   | Submit equipment onboarding and manage clearance for covered departments.                   |
+| Department Manager (Client Services) | Review and decide equipment requests for Client Services.                                   |
+| Department Manager (Design)          | Review and decide requests for Design and Communications, including the Employee profile.   |
+| Stores                               | Manage stock, receive orders, fulfill approved requests, verify returns and print labels.   |
+| IT Head                              | Review equipment, assign repair work, record warranties and propose purchases.              |
+| Technician                           | Work on assigned repairs and update warranty records in that scope.                         |
+| Procurement                          | Compare supplier quotations, issue approved orders and track deliveries.                    |
+| Finance                              | Review budgets, spending and orders awaiting Finance sign-off.                              |
+| Executive                            | Give independent approvals and review reports and audit records.                            |
+| Super Administrator                  | Provision accounts, assign roles and configure policies.                                    |
 
 Use the dedicated role profiles to demonstrate permission boundaries. The Administrator combines several roles for a guided walkthrough. Actions that require independent actors still need separate accounts. Start with the [handover guide](HANDOVER.md) for example journeys.
 
+## Work in two Chrome tabs on Windows
+
+Update the checkout, open Docker Desktop and start the app from Ubuntu with `bash deploy/windows-inventory-demo.sh`. Open [the first sign-in](http://localhost:3000/sign-in) and [the second sign-in](http://review.localhost:3000/sign-in) in separate tabs. Choose **Employee** in the first tab and **Department Manager** with **Design and Communications** in the second tab. The other Department Manager profile covers Client Services.
+
+The tabs share the same inventory records. Each address has its own browser sign-in cookie, so signing in or out on one address does not switch the account on the other. Requests, fulfillment lines and purchase orders refresh every five seconds while the page is visible, and refresh when you return to the tab. For a hosted preview with one address, use separate Chrome profiles or a regular window plus an Incognito window for the two roles.
+
 ## Use the guided scenarios
 
-Open **Demo scenarios** from the signed-in toolbar. The guide shows the account for each step, the application screen and the result to verify. It includes an Employee supply request, HR onboarding, IT sample evaluation, shortage purchasing, Excel receiving, returns, repairs, expiry tracking, preventive maintenance, blind counts, clearance and audit review.
+Open **Walkthroughs** from the signed-in toolbar. The guide shows the account for each step, the application screen and the result to verify. It includes an Employee supply request, HR onboarding, IT sample evaluation, shortage purchasing, Excel receiving, returns, repairs, expiry tracking, preventive maintenance, blind counts, clearance and audit review.
 
-For the employee example, use **Design workshop notebooks** and sign in as **Design Manager** to approve it. The regular **Department Manager** profile is assigned to Client Services and handles Maya’s request. IT evaluates a required supplier sample and proposes purchases for shortages. Finance and Executive perform the separate purchase approvals where required.
+For the employee example, use **Design workshop notebooks** and sign in as **Department Manager** under **Design and Communications** to approve it. The **Client Services** Department Manager handles Maya’s request. IT evaluates a required supplier sample and proposes purchases for shortages. Finance and Executive perform the separate purchase approvals where required.
 
 ## Walk through Client Services onboarding
 

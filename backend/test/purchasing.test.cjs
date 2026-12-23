@@ -1199,6 +1199,22 @@ describe("stock-aware requests and purchasing", () => {
           action: true,
         }),
       );
+      const executiveTile = async (actor) => {
+        const { body } = await api(
+          "get",
+          "/api/reports/workspace",
+          actor,
+        ).expect(200);
+        return body.tiles.find(
+          ({ label }) => label === "Orders awaiting Executive approval",
+        );
+      };
+      const waiting = await executiveTile(executive);
+      expect(waiting).toMatchObject({
+        focus: ["EXECUTIVE"],
+        href: "/purchasing?queue=approval",
+      });
+      expect(await executiveTile(other)).toBeUndefined();
       const accepted = (
         await transition(
           order.id,
@@ -1211,6 +1227,9 @@ describe("stock-aware requests and purchasing", () => {
         state: "PENDING",
         financeApprovedBy: finance.id,
         financeApprovalNote: "Budget reviewed",
+      });
+      expect(await executiveTile(executive)).toMatchObject({
+        count: waiting.count + 1,
       });
       await transition(order.id, "finance-approve", finance).expect(409);
       await transition(order.id, "approve", finance).expect(403);

@@ -18,7 +18,7 @@ type Notice = {
   reminder?: Reminder;
 };
 
-const refreshMilliseconds = 60_000;
+const refreshMilliseconds = 15_000;
 
 async function load<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { cache: "no-store", signal });

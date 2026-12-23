@@ -37,12 +37,18 @@ export const requestStages = {
   FULFILLED: "Fulfilled",
 } as const;
 
+export const queueRefreshMilliseconds = 5_000;
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
 }
 
-export function useRead<T>(path: string | undefined, revision: number) {
+export function useRead<T>(
+  path: string | undefined,
+  revision: number,
+  refreshEvery?: number,
+) {
   const [state, setState] = useState<{
     path: string;
     revision: number;
@@ -52,23 +58,64 @@ export function useRead<T>(path: string | undefined, revision: number) {
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    void fetch(path, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
+    let pending = false;
+    async function refresh(background = false) {
+      if (
+        !path ||
+        pending ||
+        (background && document.visibilityState !== "visible")
+      )
+        return;
+      pending = true;
+      let status: number | undefined;
+      try {
+        const response = await fetch(path, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        status = response.status;
         if (!response.ok) throw new Error();
         const data = (await response.json()) as T;
         if (!controller.signal.aborted) setState({ path, revision, data });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setState({
-            path,
-            revision,
-            error:
-              "Could not load these records. Check your sign-in and access.",
+      } catch {
+        if (!controller.signal.aborted) {
+          setState((previous) => {
+            if (
+              background &&
+              status !== 401 &&
+              status !== 403 &&
+              previous?.path === path &&
+              previous.revision === revision &&
+              previous.data
+            )
+              return previous;
+            return {
+              path,
+              revision,
+              error:
+                "Could not load these records. Check your sign-in and access.",
+            };
           });
-      });
-    return () => controller.abort();
-  }, [path, revision]);
+        }
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    if (!refreshEvery) return () => controller.abort();
+    function updateVisible() {
+      void refresh(true);
+    }
+    const interval = window.setInterval(updateVisible, refreshEvery);
+    window.addEventListener("focus", updateVisible);
+    document.addEventListener("visibilitychange", updateVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", updateVisible);
+      document.removeEventListener("visibilitychange", updateVisible);
+    };
+  }, [path, revision, refreshEvery]);
   return state?.path === path && state?.revision === revision
     ? state
     : undefined;

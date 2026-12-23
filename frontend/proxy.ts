@@ -1,26 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { availableWorkspaces, workspaceHome } from "./app/workspace-access";
+import { availableWorkspaces } from "./app/workspace-access";
 import { readWorkspaceSession } from "./app/workspace-session";
 
 export async function proxy(request: NextRequest) {
   const home = request.nextUrl.clone();
   const rootPath = "/" + request.nextUrl.pathname.split("/")[1];
-  home.pathname = "/";
+  home.pathname = "/sign-in";
   home.search = "";
 
   const { account, error } = await readWorkspaceSession(
     request.headers.get("cookie") ?? "",
   );
-  if (account && rootPath === "/workspace") {
-    home.pathname = workspaceHome(account).path;
-    return NextResponse.redirect(home);
-  }
   if (
     account &&
     availableWorkspaces(account).some(({ path }) => path === rootPath)
   ) {
     return NextResponse.next();
   }
+  if (account) home.pathname = "/workspace";
   home.searchParams.set(
     "access",
     account ? "restricted" : (error ?? "unavailable"),
@@ -45,6 +42,5 @@ export const config = {
     "/reports/:path*",
     "/sourcing/:path*",
     "/stock/:path*",
-    "/workspace",
   ],
 };

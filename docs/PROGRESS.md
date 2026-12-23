@@ -211,3 +211,10 @@
 - Added Light, Dark and System themes across signed-in workspaces in both standard and demo deployments.
 - Refreshed the sidebar and dashboard and added twelve demo walkthroughs with role handoffs, screen links and expected results. The demo seed includes a Design Manager login and an employee supply request alongside the Client Services cases.
 - Verified 68 backend tests. Chromium exercised theme persistence, System mode, keyboard dismissal and read status on the standard workspace. The demo guide passed the selected accessibility checks, and the Employee, Design Manager and Stores completed a three-notebook request against isolated PostgreSQL.
+
+## Workspace routing and parallel role sign-ins
+
+- Added canonical sign-in and workspace routes and kept existing dashboard links working. Clarified sidebar group and child navigation in all workspaces.
+- The Windows demo launcher serves a second loopback hostname backed by the same isolated database, with independent host-only sign-ins. Request and order queues refresh while visible.
+- Added section and module icons and role-focused dashboard metrics. Procurement sees stock still due and overdue deliveries, and Executive sees the queue ready for spending review after any required Finance sign-off.
+- Verified in one Chromium session that two tabs kept different role sign-ins, requests and approvals refreshed without a page reload, and signing out stayed local to its host. Checked dashboard insights for all ten roles and the selected accessibility rules in light and dark mode.

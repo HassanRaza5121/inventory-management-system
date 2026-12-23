@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   LandingExperience,
@@ -89,6 +90,15 @@ function PasswordForm({
   );
 }
 
+function accountDepartment(persona: string) {
+  if (persona === "Design Manager") return "Design and Communications";
+  if (persona === "Department Manager") return "Client Services";
+}
+
+function accountLabel(persona: string) {
+  return accountDepartment(persona) ? "Department Manager" : persona;
+}
+
 export function SignInScreen({
   ready,
   loaded,
@@ -96,24 +106,25 @@ export function SignInScreen({
   busy,
   message,
   onSignIn,
+  open,
+  initialProfile,
 }: {
   ready: boolean;
   loaded: boolean;
   methods?: { entra: boolean; emergency: boolean; demo?: DemoCredential[] };
   busy: boolean;
   message: string;
+  open: boolean;
+  initialProfile?: string;
   onSignIn: (method: "demo" | "emergency", input: object) => Promise<void>;
 }) {
-  const [persona, setPersona] = useState<string>();
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const [persona, setPersona] = useState(initialProfile);
   const signInHeading = useRef<HTMLHeadingElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
 
   useEffect(() => {
     if (open) signInHeading.current?.focus();
-    else if (wasOpen.current) startButton.current?.focus();
-    wasOpen.current = open;
   }, [open]);
 
   const demo =
@@ -121,8 +132,9 @@ export function SignInScreen({
     methods?.demo?.[0];
 
   function start(role?: string) {
-    if (role) setPersona(role);
-    setOpen(true);
+    router.push(
+      role ? "/sign-in?" + new URLSearchParams({ profile: role }) : "/sign-in",
+    );
   }
 
   const notice = (
@@ -150,7 +162,7 @@ export function SignInScreen({
 
   return (
     <div className="min-h-screen bg-[#fbfaf5] text-[#142c23]">
-      <LandingHeader open={open} onChange={() => setOpen(!open)} />
+      <LandingHeader open={open} />
       <main id="main-content" tabIndex={-1}>
         {!open ? (
           <LandingExperience
@@ -172,14 +184,14 @@ export function SignInScreen({
               </h1>
               <p className="mt-2 text-sm leading-6 text-[#46584f] sm:text-base">
                 {demo
-                  ? "Choose a demo account to open its workspace."
+                  ? "Choose an account to open its workspace."
                   : "Use your work account to continue."}
               </p>
               {demo && (
                 <div
                   className="mt-5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3"
                   role="group"
-                  aria-label="Demo accounts"
+                  aria-label="Available accounts"
                 >
                   {methods?.demo?.map(({ persona: option }) => (
                     <button
@@ -195,7 +207,12 @@ export function SignInScreen({
                       }
                       onClick={() => setPersona(option)}
                     >
-                      {option}
+                      {accountLabel(option)}
+                      {accountDepartment(option) && (
+                        <span className="mt-0.5 block text-[11px] font-normal">
+                          {accountDepartment(option)}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -204,10 +221,12 @@ export function SignInScreen({
 
             <div className="min-w-0 self-start rounded-2xl border border-[#dce2d9] bg-white p-5 shadow-[0_24px_55px_-46px_#14352b] sm:p-8">
               <h2 className="text-xl font-semibold tracking-tight">
-                {demo ? demo.persona : "Workspace access"}
+                {demo ? accountLabel(demo.persona) : "Workspace access"}
               </h2>
               {demo && (
                 <p className="mt-2 text-sm leading-6 text-[#46584f]">
+                  {accountDepartment(demo.persona) &&
+                    accountDepartment(demo.persona) + " · "}
                   {demo.description}
                 </p>
               )}
@@ -215,7 +234,7 @@ export function SignInScreen({
               {demo && (
                 <>
                   <div className="my-5 rounded-lg border border-[#d5e4d6] bg-[#eff4ec] px-3 py-2 text-xs leading-6 text-[#254736] sm:px-4">
-                    <span className="font-semibold">Demo credentials</span>
+                    <span className="font-semibold">Account credentials</span>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3">
                       <dt>Username</dt>
                       <dd className="break-all font-mono">{demo.login}</dd>
