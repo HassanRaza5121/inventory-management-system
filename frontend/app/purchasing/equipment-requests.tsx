@@ -192,7 +192,7 @@ function RequestSummary({ row }: { row: EquipmentRequest }) {
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <h3 className="text-base font-semibold text-[#193c2f] wrap-anywhere">
+        <h3 className="text-base font-semibold text-office-ink wrap-anywhere">
           {row.onboarding ? "Onboarding" : "Equipment request"} ·{" "}
           {row.employee.displayName}
         </h3>
@@ -200,7 +200,7 @@ function RequestSummary({ row }: { row: EquipmentRequest }) {
           {requestStages[stage]}
         </WorkspaceStatus>
       </div>
-      <div className="mt-2 space-y-1 text-sm leading-6 text-[#3d5448]">
+      <div className="mt-2 space-y-1 text-sm leading-6 text-office-muted">
         {first && (
           <p className="wrap-anywhere">
             {names.join(" · ")}
@@ -208,10 +208,10 @@ function RequestSummary({ row }: { row: EquipmentRequest }) {
           </p>
         )}
         {first && (
-          <p className="text-[#52675b] wrap-anywhere">{first.purpose}</p>
+          <p className="text-office-muted wrap-anywhere">{first.purpose}</p>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-[#40574b]">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-office-muted">
         {due && (
           <p>
             <span className="font-semibold">Due</span>{" "}
@@ -230,7 +230,7 @@ function RequestSummary({ row }: { row: EquipmentRequest }) {
         )}
       </div>
       {nextStep && (
-        <p className="mt-3 rounded-lg bg-[#f2f5ef] px-3 py-2 text-sm leading-5 text-[#385345]">
+        <p className="mt-3 rounded-lg bg-office-subtle px-3 py-2 text-sm leading-5 text-office-muted">
           <span className="font-semibold">Next step</span>
           {" · "}
           {nextStep}
@@ -242,11 +242,11 @@ function RequestSummary({ row }: { row: EquipmentRequest }) {
 
 function RequestDetails({ row }: { row: EquipmentRequest }) {
   return (
-    <details className="mt-3 border-t border-[#e3e9e1] pt-2">
-      <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-semibold text-[#315946] underline-offset-4 hover:underline">
+    <details className="mt-3 border-t border-office-border pt-2">
+      <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-semibold text-office-muted underline-offset-4 hover:underline">
         View details
       </summary>
-      <div className="mt-2 space-y-2 text-sm leading-6 text-[#40574b] wrap-anywhere">
+      <div className="mt-2 space-y-2 text-sm leading-6 text-office-muted wrap-anywhere">
         <p>
           {row.employeeRef} · {row.departmentCode} · Submitted by{" "}
           {row.submittedBy.displayName}
@@ -342,7 +342,7 @@ export function EquipmentRequests({
         />
       )}
       <form
-        className="flex flex-wrap items-end gap-3 rounded-xl bg-[#f3f6f0] p-3"
+        className="flex flex-wrap items-end gap-3 rounded-xl bg-office-subtle p-3"
         role="search"
         aria-label="Find equipment requests"
         onSubmit={(event) => {
@@ -400,7 +400,7 @@ export function EquipmentRequests({
       {result?.data?.items.length === 0 && (
         <p
           role="status"
-          className="rounded-lg border border-dashed border-[#c9d5c9] p-5 text-sm text-[#40574b]"
+          className="rounded-lg border border-dashed border-office-border p-5 text-sm text-office-muted"
         >
           No requests match these filters.
         </p>
@@ -417,7 +417,7 @@ export function EquipmentRequests({
           return (
             <li
               key={row.id}
-              className="min-w-0 rounded-xl border border-[#dce5da] p-4"
+              className="min-w-0 rounded-xl border border-office-border p-4"
             >
               <RequestSummary row={row} />
               {(canFulfill ||

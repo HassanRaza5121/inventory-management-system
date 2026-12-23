@@ -218,3 +218,8 @@
 - The Windows demo launcher serves a second loopback hostname backed by the same isolated database, with independent host-only sign-ins. Request and order queues refresh while visible.
 - Added section and module icons and role-focused dashboard metrics. Procurement sees stock still due and overdue deliveries, and Executive sees the queue ready for spending review after any required Finance sign-off.
 - Verified in one Chromium session that two tabs kept different role sign-ins, requests and approvals refreshed without a page reload, and signing out stayed local to its host. Checked dashboard insights for all ten roles and the selected accessibility rules in light and dark mode.
+
+## Midnight navy and electric blue theme
+
+- Applied shared color tokens to the welcome page, sign-in, workspace navigation, dashboard and module controls. Kept status labels and colors distinct across light and dark workspaces.
+- Verified the welcome, sign-in, HR dashboard and purchasing screens in Chromium. The selected accessibility checks passed, including mobile purchasing in both themes.

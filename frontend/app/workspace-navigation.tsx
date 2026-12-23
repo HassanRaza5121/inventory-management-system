@@ -50,8 +50,8 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
   const accountName = account ? workspaceDisplayName(account) : "";
 
   return (
-    <div className="workspace-app min-h-screen bg-[#f5f7f3] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="workspace-sidebar border-b border-[#dce4db] bg-[#fcfdf9] lg:border-r lg:border-b-0">
+    <div className="workspace-app min-h-screen bg-office-canvas lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside className="workspace-sidebar border-b lg:border-r lg:border-b-0">
         <div className="p-3 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 lg:mb-5">
             <div className="flex items-center gap-2.5 text-sm font-semibold">
@@ -143,7 +143,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
               href={home}
             >
               <span
-                className="grid size-8 place-items-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-950"
+                className="grid size-8 place-items-center rounded-full bg-office-tint text-xs font-bold text-office-accent"
                 aria-hidden="true"
               >
                 {accountName

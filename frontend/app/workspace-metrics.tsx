@@ -114,12 +114,12 @@ export function WorkspaceMetrics({ account }: { account: Account }) {
             <li key={label}>
               <Link href={href} className="workspace-insight-link">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-xl font-semibold tabular-nums text-emerald-950">
+                  <span className="text-xl font-semibold tabular-nums text-office-accent">
                     {count.toLocaleString()}
                   </span>
                   <WorkspaceIcon
                     name={modules.get(href.split(/[?#]/, 1)[0]) ?? "reports"}
-                    className="shrink-0 text-emerald-900"
+                    className="shrink-0 text-office-accent"
                   />
                 </span>
                 <span className="mt-1 block text-sm text-stone-700">

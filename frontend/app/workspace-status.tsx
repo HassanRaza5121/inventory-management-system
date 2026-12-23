@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 const tones = {
-  neutral: "bg-[#e9ede8] text-[#3d5145]",
-  success: "bg-[#e2f1e5] text-[#205638]",
-  warning: "bg-[#faedcf] text-[#724d11]",
-  info: "bg-[#e4edf8] text-[#2a4c73]",
-  danger: "bg-[#f9e8e5] text-[#8b3c32]",
+  neutral: "bg-office-subtle text-office-muted",
+  success: "bg-emerald-50 text-emerald-900",
+  warning: "bg-amber-50 text-amber-900",
+  info: "bg-office-tint text-office-accent",
+  danger: "bg-red-50 text-red-900",
 };
 
 export function WorkspaceStatus({

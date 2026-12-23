@@ -32,7 +32,7 @@ interface AccountPage {
 }
 
 const button =
-  "rounded-md bg-emerald-900 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-50";
+  "rounded-md bg-office-action px-4 py-2 text-sm font-semibold text-white hover:bg-office-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-office-focus disabled:opacity-50";
 const field =
   "block w-full rounded-md border border-stone-400 bg-white px-3 py-2 text-sm";
 
@@ -461,21 +461,21 @@ export function AccessPanel({
 
   return (
     <div className="workspace-frame">
-      <section className="workspace-hero rounded-2xl bg-linear-to-br from-[#235c47] to-[#15382d] px-5 py-5 text-white sm:flex sm:items-center sm:justify-between sm:px-7 sm:py-6">
+      <section className="workspace-hero rounded-2xl bg-linear-to-br from-office-hero to-office-nav px-5 py-5 text-white sm:flex sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
-          <p className="text-sm font-medium text-emerald-100">
+          <p className="text-sm font-medium text-office-nav-muted">
             {workspaceName}
           </p>
           <h1 className="mt-1 font-[Georgia,serif] text-3xl tracking-[-0.04em] sm:text-4xl">
             Welcome, {workspaceDisplayName(account)}
           </h1>
-          <p className="mt-2 text-sm text-emerald-50">
+          <p className="mt-2 text-sm text-office-nav-text">
             {account.roles.map(workspaceRoleLabel).join(" · ")}
           </p>
         </div>
         <button
           type="button"
-          className="mt-5 min-h-11 shrink-0 rounded-lg border border-emerald-200/55 px-4 py-2 text-sm font-semibold hover:bg-white/10 focus-visible:outline-[#e5f2e0] disabled:opacity-50 sm:mt-0"
+          className="mt-5 min-h-11 shrink-0 rounded-lg border border-office-nav-muted/65 px-4 py-2 text-sm font-semibold hover:bg-white/10 focus-visible:outline-office-tint disabled:opacity-50 sm:mt-0"
           disabled={busy}
           onClick={() => void signOut()}
         >
@@ -501,10 +501,10 @@ export function AccessPanel({
       )}
       {quickLinks.length > 0 && (
         <section
-          className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3"
+          className="mt-6 rounded-xl border border-office-border bg-office-tint px-4 py-3"
           aria-label="Work queues"
         >
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-emerald-950">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-office-accent">
             {quickLinks.map(({ path, label }) => (
               <li key={path}>
                 <Link className="underline underline-offset-4" href={path}>
@@ -562,17 +562,17 @@ export function AccessPanel({
                   <li key={path}>
                     <Link
                       href={path}
-                      className="group block h-full rounded-xl border border-[#dce2d9] bg-white p-4 transition-colors hover:border-[#789586] hover:bg-[#fbfcf9]"
+                      className="group block h-full rounded-xl border border-office-border bg-white p-4 transition-colors hover:border-office-control hover:bg-office-subtle"
                     >
                       <span className="flex items-center gap-3">
                         <span className="workspace-icon-tile">
                           <WorkspaceIcon name={icon} />
                         </span>
-                        <span className="font-semibold text-[#18372b] underline-offset-4 group-hover:underline">
+                        <span className="font-semibold text-office-ink underline-offset-4 group-hover:underline">
                           {name}
                         </span>
                         <span
-                          className="ml-auto text-[#345744]"
+                          className="ml-auto text-office-muted"
                           aria-hidden="true"
                         >
                           <WorkspaceIcon name="arrow" />

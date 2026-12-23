@@ -235,7 +235,7 @@ function Balances({
                             </p>
                           )}
                           <details className="mt-1">
-                            <summary className="w-fit cursor-pointer text-sm font-medium text-[#3a5b4c]">
+                            <summary className="w-fit cursor-pointer text-sm font-medium text-office-muted">
                               Reorder details
                             </summary>
                             <p className="mt-1">

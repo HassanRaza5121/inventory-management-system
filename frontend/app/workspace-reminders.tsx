@@ -62,7 +62,7 @@ export function WorkspaceReminders() {
               </span>
               <Link
                 href={destinations[kind].href}
-                className="font-semibold text-emerald-950 underline underline-offset-4"
+                className="font-semibold text-office-accent underline underline-offset-4"
               >
                 {label}
               </Link>
