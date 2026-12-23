@@ -186,7 +186,7 @@ export function WorkspaceNotifications({
         </svg>
         <span>Notifications</span>
         {unread > 0 && (
-          <span className="min-w-6 rounded-full bg-emerald-50 px-1.5 text-xs text-emerald-950">
+          <span className="min-w-6 rounded-full bg-office-tint px-1.5 text-xs text-office-accent">
             {unread}
             <span className="sr-only"> unread</span>
           </span>

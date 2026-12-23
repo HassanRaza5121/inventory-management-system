@@ -324,10 +324,10 @@ export function ClearanceWorkspace({ initialView }: { initialView: string }) {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 wrap-anywhere">
-                      <h3 className="font-semibold text-[#193c2f]">
+                      <h3 className="font-semibold text-office-ink">
                         {record.employee.displayName}
                       </h3>
-                      <p className="font-mono text-xs text-[#52695b]">
+                      <p className="font-mono text-xs text-office-muted">
                         {record.employeeRef}
                       </p>
                     </div>

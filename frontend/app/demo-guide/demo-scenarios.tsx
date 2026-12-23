@@ -52,7 +52,7 @@ export function DemoScenarios() {
               >
                 <span
                   aria-hidden="true"
-                  className="grid size-8 place-items-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-950"
+                  className="grid size-8 place-items-center rounded-full bg-office-tint text-sm font-semibold text-office-accent"
                 >
                   {index + 1}
                 </span>
@@ -61,7 +61,7 @@ export function DemoScenarios() {
                   <p className="mt-1 text-sm">{action}</p>
                   <Link
                     href={href}
-                    className="mt-2 inline-flex text-sm font-medium text-emerald-950 underline underline-offset-4"
+                    className="mt-2 inline-flex text-sm font-medium text-office-accent underline underline-offset-4"
                   >
                     {module}
                   </Link>

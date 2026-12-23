@@ -1,14 +1,53 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-office-canvas: var(--office-canvas);
+  --color-office-surface: var(--office-surface);
+  --color-office-subtle: var(--office-subtle);
+  --color-office-border: var(--office-border);
+  --color-office-control: var(--office-control);
+  --color-office-ink: var(--office-ink);
+  --color-office-muted: var(--office-muted);
+  --color-office-action: var(--office-action);
+  --color-office-action-hover: var(--office-action-hover);
+  --color-office-tint: var(--office-tint);
+  --color-office-accent: var(--office-accent);
+  --color-office-focus: var(--office-focus);
+  --color-office-nav: var(--office-nav);
+  --color-office-nav-hover: var(--office-nav-hover);
+  --color-office-nav-line: var(--office-nav-line);
+  --color-office-nav-text: var(--office-nav-text);
+  --color-office-nav-muted: var(--office-nav-muted);
+  --color-office-hero: var(--office-hero);
+}
+
 :root {
   color-scheme: light;
-  background: #f5f5f2;
-  color: #152923;
+  --office-canvas: #f5f7fa;
+  --office-surface: #ffffff;
+  --office-subtle: #edf2f9;
+  --office-border: #d6dfeb;
+  --office-control: #8494ac;
+  --office-ink: #0f172a;
+  --office-muted: #526178;
+  --office-action: #2563eb;
+  --office-action-hover: #1d4ed8;
+  --office-tint: #dbeafe;
+  --office-accent: #1e40af;
+  --office-focus: #2563eb;
+  --office-nav: #101828;
+  --office-nav-hover: #1e293b;
+  --office-nav-line: #475569;
+  --office-nav-text: #f1f5f9;
+  --office-nav-muted: #cbd5e1;
+  --office-hero: #182f5b;
+  background: var(--office-canvas);
+  color: var(--office-ink);
 }
 
 @layer base {
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #065f46;
+    outline: 2px solid var(--office-focus);
     outline-offset: 2px;
   }
 }
@@ -23,56 +62,56 @@
   }
 
   .workspace-tabs {
-    @apply flex flex-wrap gap-1 rounded-xl border border-[#dbe4dc] bg-[#eaf0e8] p-1;
+    @apply flex flex-wrap gap-1 rounded-xl border border-office-border bg-office-subtle p-1;
   }
 
   .workspace-tab {
-    @apply inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#37584a] transition-colors hover:bg-white/70;
+    @apply inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-left text-sm font-semibold text-office-muted transition-colors hover:bg-office-surface/70;
   }
 
   .workspace-tab[aria-pressed="true"] {
-    @apply bg-white text-[#183d2e] shadow-sm;
+    @apply bg-office-surface text-office-ink shadow-sm;
   }
 
   .workspace-nav-link {
-    @apply flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm leading-5 text-[#344d40] transition-colors hover:bg-[#eff4ed] hover:text-[#183c2d];
+    @apply flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm leading-5 text-office-muted transition-colors hover:bg-office-subtle;
   }
 
   .workspace-nav-link[aria-current="page"] {
-    @apply bg-[#e0ebe0] font-semibold text-[#16392b];
+    @apply bg-office-tint font-semibold text-office-accent;
   }
 
   .workspace-nav-link[aria-current="page"]::before {
-    @apply h-4 w-0.5 shrink-0 rounded-full bg-[#367154];
+    @apply h-4 w-0.5 shrink-0 rounded-full bg-office-action;
     content: "";
   }
 }
 
 @layer components {
   .workspace-primary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-lg bg-[#184b38] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#256149] disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg bg-office-action px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-office-action-hover disabled:opacity-50;
   }
 
   .workspace-secondary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-lg border border-[#becbc0] bg-white px-3 py-2 text-sm font-semibold text-[#2d4e3f] transition-colors hover:border-[#8ea697] hover:bg-[#f2f6ef] disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg border border-office-border bg-office-surface px-3 py-2 text-sm font-semibold text-office-muted transition-colors hover:border-office-control hover:bg-office-subtle disabled:opacity-50;
   }
 
   .workspace-input {
-    @apply mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-[#aab9ad] bg-white px-3 py-2 text-sm text-[#233e33] placeholder:text-[#607266];
+    @apply mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-office-control bg-office-surface px-3 py-2 text-sm text-office-ink placeholder:text-office-muted;
   }
 
   .workspace-panel {
-    @apply min-w-0 rounded-xl border border-[#dce4da] bg-white p-4 sm:p-5;
+    @apply min-w-0 rounded-xl border border-office-border bg-office-surface p-4 sm:p-5;
   }
 }
 
 @layer components {
   .module-page table thead {
-    @apply border-b border-[#dae5da] bg-[#edf3eb] text-[#3c584a];
+    @apply border-b border-office-border bg-office-subtle text-office-muted;
   }
 
   .module-page table tbody tr:hover {
-    @apply bg-[#f6f9f4];
+    @apply bg-office-canvas;
   }
 
   .module-page :where(p, dd, h2, h3) {
@@ -82,7 +121,7 @@
 
 @layer components {
   .workspace-input:disabled {
-    @apply bg-[#f0f3ee] text-[#607266];
+    @apply bg-office-subtle text-office-muted;
   }
 
   .module-page p[role="alert"] {
@@ -91,56 +130,55 @@
 }
 
 .workspace-sidebar {
-  background-color: #205641;
-  border-color: #316551;
-  color: #f0fbf5;
+  background-color: var(--office-nav);
+  border-color: var(--office-nav-line);
+  color: var(--office-nav-text);
 }
 
 .workspace-sidebar .workspace-brand-mark {
-  background-color: #d3f0df;
-  color: #164132;
+  background-color: var(--office-action);
+  color: white;
 }
 
 .workspace-sidebar .workspace-nav-heading {
-  color: #f0fbf5;
+  color: var(--office-nav-muted);
 }
 
 .workspace-nav-group {
-  border-top: 1px solid #487662;
+  border-top: 1px solid var(--office-nav-line);
   padding-top: 0.85rem;
 }
 
 .workspace-nav-children {
   margin: 0.4rem 0 0 0.75rem;
   padding-left: 0.55rem;
-  border-left: 1px solid #689582;
+  border-left: 1px solid var(--office-nav-line);
 }
 
 .workspace-sidebar .workspace-nav-toggle {
-  border-color: #96c4ae;
+  border-color: var(--office-nav-muted);
   color: inherit;
 }
 
 .workspace-sidebar .workspace-nav-link {
-  color: #effaf4;
+  color: var(--office-nav-text);
 }
 
 .workspace-sidebar .workspace-nav-link:hover {
-  background-color: #326b53;
-  color: #fff;
+  background-color: var(--office-nav-hover);
 }
 
 .workspace-sidebar .workspace-nav-link[aria-current="page"] {
-  background-color: #dbefe2;
-  color: #173a2c;
+  background-color: var(--office-tint);
+  color: var(--office-accent);
 }
 
 .workspace-sidebar .workspace-nav-link[aria-current="page"]::before {
-  background-color: #2c6c51;
+  background-color: currentColor;
 }
 
 .workspace-sidebar :focus-visible {
-  outline-color: #f2f9d7;
+  outline-color: var(--office-nav-text);
 }
 
 @media (width >= 80rem) {
@@ -159,18 +197,18 @@
   }
 
   .workspace-icon-tile {
-    @apply grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-950;
+    @apply grid size-9 shrink-0 place-items-center rounded-lg bg-office-tint text-office-accent;
   }
 
   .workspace-insight-lead {
-    @apply flex items-center gap-3 rounded-xl border border-[#cbded0] bg-emerald-50 p-4 text-emerald-950 transition-colors hover:border-emerald-600;
+    @apply flex items-center gap-3 rounded-xl border border-office-border bg-office-tint p-4 text-office-accent transition-colors hover:border-office-action;
   }
 
   .workspace-insight-lead .workspace-icon-tile {
-    @apply bg-white;
+    @apply bg-office-surface;
   }
 
   .workspace-insight-link {
-    @apply block h-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 transition-colors hover:border-emerald-600;
+    @apply block h-full rounded-xl border border-office-border bg-office-subtle px-4 py-3 transition-colors hover:border-office-action;
   }
 }

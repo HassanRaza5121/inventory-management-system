@@ -454,10 +454,10 @@ function IncidentCard({
     <li className="space-y-3 rounded-md border border-stone-200 p-4">
       <div className="flex flex-wrap justify-between gap-2">
         <div className="min-w-0 wrap-anywhere">
-          <h3 className="font-semibold text-[#193c2f]">
+          <h3 className="font-semibold text-office-ink">
             {incident.asset.item.name}
           </h3>
-          <p className="font-mono text-xs text-[#52695b]">
+          <p className="font-mono text-xs text-office-muted">
             {incident.asset.tag}
           </p>
         </div>

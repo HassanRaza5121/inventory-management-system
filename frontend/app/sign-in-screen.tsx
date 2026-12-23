@@ -71,7 +71,7 @@ function PasswordForm({
           />
           <button
             type="button"
-            className="absolute inset-y-0 right-3 px-1 text-xs font-semibold text-emerald-900"
+            className="absolute inset-y-0 right-3 px-1 text-xs font-semibold text-office-accent"
             aria-pressed={showPassword}
             onClick={() => setShowPassword(!showPassword)}
           >
@@ -142,7 +142,7 @@ export function SignInScreen({
       {message && (
         <p
           role="status"
-          className="mt-4 rounded-lg border border-[#dce3da] bg-[#edf2ea] px-3 py-2 text-sm text-[#284d3e]"
+          className="mt-4 rounded-lg border border-office-border bg-office-subtle px-3 py-2 text-sm text-office-accent"
         >
           {message}
         </p>
@@ -153,7 +153,7 @@ export function SignInScreen({
         </p>
       )}
       {!loaded && (
-        <p role="status" className="mt-4 text-sm text-[#46584f]">
+        <p role="status" className="mt-4 text-sm text-office-muted">
           Checking sign-in options…
         </p>
       )}
@@ -161,7 +161,7 @@ export function SignInScreen({
   );
 
   return (
-    <div className="min-h-screen bg-[#fbfaf5] text-[#142c23]">
+    <div className="min-h-screen bg-office-canvas text-office-ink">
       <LandingHeader open={open} />
       <main id="main-content" tabIndex={-1}>
         {!open ? (
@@ -174,7 +174,7 @@ export function SignInScreen({
           </LandingExperience>
         ) : (
           <section className="mx-auto grid max-w-[1120px] gap-4 px-4 py-6 sm:px-8 sm:py-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-7">
-            <div className="self-start rounded-2xl border border-[#dce2d9] bg-[#ecf0e7] p-5 sm:p-7 md:p-8">
+            <div className="self-start rounded-2xl border border-office-border bg-office-subtle p-5 sm:p-7 md:p-8">
               <h1
                 ref={signInHeading}
                 tabIndex={-1}
@@ -182,7 +182,7 @@ export function SignInScreen({
               >
                 Sign in
               </h1>
-              <p className="mt-2 text-sm leading-6 text-[#46584f] sm:text-base">
+              <p className="mt-2 text-sm leading-6 text-office-muted sm:text-base">
                 {demo
                   ? "Choose an account to open its workspace."
                   : "Use your work account to continue."}
@@ -202,8 +202,8 @@ export function SignInScreen({
                       className={
                         "min-h-11 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:opacity-60 " +
                         (option === demo.persona
-                          ? "border-[#184334] bg-[#184334] text-white"
-                          : "border-[#c7d4c8] bg-[#fafbf7] text-[#274537] hover:bg-white")
+                          ? "border-office-action bg-office-action text-white"
+                          : "border-office-control bg-office-surface text-office-muted hover:bg-white")
                       }
                       onClick={() => setPersona(option)}
                     >
@@ -219,12 +219,12 @@ export function SignInScreen({
               )}
             </div>
 
-            <div className="min-w-0 self-start rounded-2xl border border-[#dce2d9] bg-white p-5 shadow-[0_24px_55px_-46px_#14352b] sm:p-8">
+            <div className="min-w-0 self-start rounded-2xl border border-office-border bg-white p-5 shadow-[0_24px_55px_-46px_#101828] sm:p-8">
               <h2 className="text-xl font-semibold tracking-tight">
                 {demo ? accountLabel(demo.persona) : "Workspace access"}
               </h2>
               {demo && (
-                <p className="mt-2 text-sm leading-6 text-[#46584f]">
+                <p className="mt-2 text-sm leading-6 text-office-muted">
                   {accountDepartment(demo.persona) &&
                     accountDepartment(demo.persona) + " · "}
                   {demo.description}
@@ -233,7 +233,7 @@ export function SignInScreen({
               {notice}
               {demo && (
                 <>
-                  <div className="my-5 rounded-lg border border-[#d5e4d6] bg-[#eff4ec] px-3 py-2 text-xs leading-6 text-[#254736] sm:px-4">
+                  <div className="my-5 rounded-lg border border-office-border bg-office-subtle px-3 py-2 text-xs leading-6 text-office-muted sm:px-4">
                     <span className="font-semibold">Account credentials</span>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3">
                       <dt>Username</dt>
@@ -257,7 +257,7 @@ export function SignInScreen({
               )}
               {methods?.emergency && (
                 <details className="mt-5">
-                  <summary className="cursor-pointer text-sm font-medium text-emerald-950">
+                  <summary className="cursor-pointer text-sm font-medium text-office-accent">
                     Emergency access
                   </summary>
                   <div className="mt-3">
@@ -269,7 +269,7 @@ export function SignInScreen({
                 </details>
               )}
               {methods && !methods.entra && !methods.emergency && !demo && (
-                <p className="mt-3 text-sm text-[#46584f]">
+                <p className="mt-3 text-sm text-office-muted">
                   Sign-in is awaiting configuration by IT.
                 </p>
               )}

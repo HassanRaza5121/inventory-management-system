@@ -713,12 +713,12 @@ function Register({ canWrite }: { canWrite: boolean }) {
                 {state.data.items.map((asset) => (
                   <tr key={asset.id} className="border-b border-stone-200">
                     <td className="p-2">
-                      <p className="font-semibold text-[#193c2f]">
+                      <p className="font-semibold text-office-ink">
                         {asset.item.name}
                       </p>
                       <button
                         type="button"
-                        className="rounded-sm text-left font-mono text-xs text-[#365c4a] underline underline-offset-4 wrap-anywhere"
+                        className="rounded-sm text-left font-mono text-xs text-office-muted underline underline-offset-4 wrap-anywhere"
                         onClick={() => {
                           setSelected(asset.id);
                           setMessage("");

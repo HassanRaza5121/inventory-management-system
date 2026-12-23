@@ -21,7 +21,7 @@ export default async function FinancePage({
       related={
         <Link
           href="/purchasing"
-          className="text-sm font-semibold text-[#315746] underline-offset-4 hover:underline"
+          className="text-sm font-semibold text-office-muted underline-offset-4 hover:underline"
         >
           Requests and purchasing
         </Link>

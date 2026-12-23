@@ -388,7 +388,7 @@ function Orders({
             className="space-y-2 rounded-md border border-stone-200 p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h3 className="font-semibold text-[#193c2f] wrap-anywhere">
+              <h3 className="font-semibold text-office-ink wrap-anywhere">
                 {row.request.itemCode} · {row.vendorCode}
               </h3>
               <WorkspaceStatus
@@ -418,7 +418,7 @@ function Orders({
                     : row.state.slice(0, 1) + row.state.slice(1).toLowerCase()}
               </WorkspaceStatus>
             </div>
-            <p className="text-sm leading-6 text-[#40574b]">
+            <p className="text-sm leading-6 text-office-muted">
               <span className="font-semibold">
                 {row.accepted} of {row.quantity} accepted
               </span>{" "}
