@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { addDays, officeToday } from "../dist/deadlines/calendar.js";
 
 const base = new URL(process.env.INVENTORY_DEMO_URL ?? "http://localhost:3000");
@@ -8,11 +9,13 @@ if (
   throw new Error("Run this seed against the local private demo");
 
 const origin = new URL(process.env.AUTH_PUBLIC_ORIGIN ?? base.origin).origin;
-const cookieName = "__Host-inventory-session=";
+const cookieName = origin.startsWith("https:")
+  ? "__Host-inventory-session="
+  : "inventory-dev-session=";
 const today = officeToday();
 const date = (days) => addDays(today, days).toISOString().slice(0, 10);
 
-async function request(path, cookie, body) {
+async function request(path, cookie, body, retrySignIn = true) {
   const response = await fetch(new URL("/api/" + path, base), {
     method: body ? "POST" : "GET",
     redirect: "error",
@@ -22,6 +25,14 @@ async function request(path, cookie, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (path === "auth/demo" && response.status === 429 && retrySignIn) {
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    if (Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 60) {
+      console.log("Waiting for the demo sign-in window to reset.");
+      await delay((retryAfter + 1) * 1000);
+      return request(path, cookie, body, false);
+    }
+  }
   if (!response.ok)
     throw new Error(path.split("?")[0] + " returned HTTP " + response.status);
   return response;
@@ -34,7 +45,7 @@ const roles = [
   "Department Manager",
   "Stores",
   "IT Head",
-  "Procurement",
+  "Employee",
 ];
 if (
   !Array.isArray(demo) ||
@@ -75,7 +86,6 @@ async function find(role, path, match) {
 const admin = "Super Administrator";
 const manager = "Department Manager";
 const it = "IT Head";
-const procurement = "Procurement";
 const store = "Stores";
 const list = "purchasing/equipment-requests";
 
@@ -120,6 +130,24 @@ async function approve(row, note) {
     note,
   });
 }
+
+const employeeDemoPurpose = "DEMO: Design workshop notebooks";
+const employeeRequest = await find(
+  "Employee",
+  list + "?search=" + encodeURIComponent(employeeDemoPurpose),
+  (row) =>
+    !row.onboarding &&
+    row.lines.some((line) => line.purpose === employeeDemoPurpose),
+);
+if (!employeeRequest)
+  await api("Employee", "purchasing/requests", {
+    requestKey: "679b32d1-a71e-4923-b22f-5e1b227731a5",
+    itemCode: "NOTEBOOK",
+    quantity: "3",
+    locationCode: "STORE",
+    needBy: date(7),
+    purpose: employeeDemoPurpose,
+  });
 
 const maya = await submit(
   "679b32d1-a71e-4923-b22f-5e1b227731a1",
@@ -193,7 +221,7 @@ if (shortage.decision === "APPROVED") {
   );
   if (!priorOrder && Number(tablet.fulfilled) < Number(tablet.quantity)) {
     const quotePath = "purchasing/sourcing/" + tablet.id + "/quotes";
-    const sourcing = await api(procurement, "purchasing/sourcing/" + tablet.id);
+    const sourcing = await api(it, "purchasing/sourcing/" + tablet.id);
     const quotes = [];
     for (const [vendorCode, unitPrice, deliveryDays] of [
       ["NORTH", "62800.00", 5],
@@ -205,7 +233,7 @@ if (shortage.decision === "APPROVED") {
       );
       quotes.push(
         existing ??
-          (await api(procurement, quotePath, {
+          (await api(it, quotePath, {
             vendorCode,
             unitPrice,
             currency: "PKR",
@@ -269,7 +297,7 @@ if (!repair.closedAt && !repair.technician) {
 }
 
 console.log(
-  "Client Services demo cases verified for Maya, Naveed, Laila and Nida.",
+  "Demo cases verified for Employee supply requests and Client Services onboarding, purchasing and repairs.",
 );
 console.log(
   `Maya approval status: ${maya.decision}. Naveed approval status: ${ready.decision}.`,

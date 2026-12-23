@@ -89,3 +89,45 @@
     @apply rounded-lg border border-[#efd1ca] bg-[#fdf3ee] px-3 py-2 text-sm text-[#8a3b31];
   }
 }
+
+.workspace-sidebar {
+  background-color: #205641;
+  border-color: #316551;
+  color: #f0fbf5;
+}
+
+.workspace-sidebar .workspace-brand-mark {
+  background-color: #d3f0df;
+  color: #164132;
+}
+
+.workspace-sidebar .workspace-nav-heading {
+  color: #cee9da;
+}
+
+.workspace-sidebar .workspace-nav-toggle {
+  border-color: #96c4ae;
+  color: inherit;
+}
+
+.workspace-sidebar .workspace-nav-link {
+  color: #effaf4;
+}
+
+.workspace-sidebar .workspace-nav-link:hover {
+  background-color: #326b53;
+  color: #fff;
+}
+
+.workspace-sidebar .workspace-nav-link[aria-current="page"] {
+  background-color: #dbefe2;
+  color: #173a2c;
+}
+
+.workspace-sidebar .workspace-nav-link[aria-current="page"]::before {
+  background-color: #2c6c51;
+}
+
+.workspace-sidebar :focus-visible {
+  outline-color: #f2f9d7;
+}

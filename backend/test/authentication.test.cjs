@@ -78,7 +78,13 @@ test("covers every product role with a distinct demo persona and blocks role cro
     login: "demo-role-" + index,
     password: randomUUID(),
   }));
-  expect(parseDemoAccounts(roster)).toHaveLength(12);
+  expect(parseDemoAccounts(roster)).toHaveLength(13);
+  expect(
+    matchesDemoRoles("Design Manager", ["EMPLOYEE", "DEPARTMENT_HEAD"]),
+  ).toBe(true);
+  expect(matchesDemoRoles("Design Manager", ["EMPLOYEE", "STORE_ADMIN"])).toBe(
+    false,
+  );
   expect(matchesDemoRoles("New Hire", ["EMPLOYEE"])).toBe(true);
   expect(matchesDemoRoles("New Hire", ["EMPLOYEE", "STORE_ADMIN"])).toBe(false);
   expect(() =>

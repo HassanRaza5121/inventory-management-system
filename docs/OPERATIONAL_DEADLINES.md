@@ -10,6 +10,12 @@ Dates use the office calendar in Asia/Karachi. **Due soon and overdue** appears 
 | Software renewal          | IT updates the existing renewal record. The current license scope controls visibility.                                        | The renewal date moves outside the reminder window.                                                    |
 | Scheduled inventory count | IT or Executive creates the schedule, assigns an eligible Stores counter and starts a due occurrence.                         | The occurrence starts or the schedule is cancelled.                                                    |
 
+## Workspace notifications
+
+Open **Notifications** in the signed-in toolbar to see the reminders and actionable queues available to your account. The unread count tracks the entries in this menu. Open an entry to mark it as read and go to its workspace, or select **Mark all as read**. Read status is stored per account in the current browser. The menu refreshes while the workspace is open and when you return to the tab. An active blind count restricts the counter to their count work.
+
+Use the **Theme** selector to choose Light, Dark or System. The workspace uses the same setting across modules. The browser remembers the choice independently of the signed-in account. The welcome and sign-in screens retain their own colors.
+
 ## Track supplier deliveries
 
 Open **Requests and purchasing → Orders**. Select **Update supplier delivery** on an approved or issued order to record the promised date and the reference from your supplier or carrier. The order shows whether it is awaiting delivery, partially received or fully received. **Overdue deliveries** filters issued orders with a past promised date and a remaining quantity. Receipt posting continues to determine accepted quantities and inventory balances. Tracking references are recorded manually.

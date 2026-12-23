@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-type Tile = { label: string; count: number; href: string };
+import type { WorkspaceTile as Tile } from "./workspace-alerts";
 
 export function WorkspaceMetrics() {
   const [tiles, setTiles] = useState<Tile[]>();
@@ -24,7 +24,10 @@ export function WorkspaceMetrics() {
   }, []);
   if (!tiles?.length) return null;
   return (
-    <section className="mt-6" aria-labelledby="workspace-metrics-heading">
+    <section
+      className="workspace-panel"
+      aria-labelledby="workspace-metrics-heading"
+    >
       <h2 id="workspace-metrics-heading" className="mb-2 text-lg font-semibold">
         Workspace at a glance
       </h2>
@@ -33,7 +36,7 @@ export function WorkspaceMetrics() {
           <li key={label}>
             <Link
               href={href}
-              className="block h-full rounded-xl border border-stone-200 bg-white p-4 hover:border-emerald-600"
+              className="block h-full rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 hover:border-emerald-600"
             >
               <span className="block text-2xl font-semibold tabular-nums text-emerald-950">
                 {count.toLocaleString()}

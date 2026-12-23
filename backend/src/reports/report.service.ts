@@ -132,10 +132,16 @@ export class ReportService {
     return this.db.$transaction(
       async (tx) => {
         const actor = await checkActor(tx, request);
-        const tiles: { label: string; count: number; href: string }[] = [];
+        const tiles: {
+          label: string;
+          count: number;
+          href: string;
+          action?: true;
+        }[] = [];
         if (actor.employeeRef) {
           tiles.push({
             label: "My open handovers",
+            action: true,
             count: await tx.assetAssignment.count({
               where: { ...openCustody, ...ownHandover(actor.employeeRef) },
             }),
@@ -143,6 +149,7 @@ export class ReportService {
           });
           tiles.push({
             label: "My requests awaiting approval",
+            action: true,
             count: await tx.equipmentRequest.count({
               where: { employeeRef: actor.employeeRef, decision: "PENDING" },
             }),
@@ -158,6 +165,7 @@ export class ReportService {
           if (department)
             tiles.push({
               label: "Department requests awaiting my review",
+              action: true,
               count: await tx.equipmentRequest.count({
                 where: {
                   departmentCode: department,
@@ -182,6 +190,7 @@ export class ReportService {
           ).map(({ departmentCode }) => departmentCode);
           tiles.push({
             label: "Pending onboarding requests",
+            action: true,
             count: await tx.equipmentRequest.count({
               where: {
                 onboarding: true,
@@ -193,6 +202,7 @@ export class ReportService {
           });
           tiles.push({
             label: "Open employee clearances",
+            action: true,
             count: await tx.clearanceCase.count({
               where: { closedAt: null, departmentCode: { in: covered } },
             }),
@@ -219,6 +229,7 @@ export class ReportService {
           });
           tiles.push({
             label: "Low-stock positions",
+            action: true,
             count: await tx.stockPosition.count({
               where: {
                 ...activeStock,
@@ -229,6 +240,7 @@ export class ReportService {
           });
           tiles.push({
             label: "Open return requests",
+            action: true,
             count: await tx.assetAssignment.count({
               where: { ...openCustody, returnRequestedAt: { not: null } },
             }),
@@ -243,6 +255,7 @@ export class ReportService {
             label: actor.roles.includes("IT_HEAD")
               ? "Open repairs"
               : "My assigned repairs",
+            action: true,
             count: await tx.assetIncident.count({
               where: {
                 closedAt: null,
@@ -257,6 +270,7 @@ export class ReportService {
         if (actor.roles.includes("FINANCE_MANAGER")) {
           tiles.push({
             label: "Orders awaiting Finance",
+            action: true,
             count: await tx.purchaseOrder.count({
               where: {
                 financeSignoffRequired: true,

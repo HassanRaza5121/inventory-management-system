@@ -1193,7 +1193,11 @@ describe("stock-aware requests and purchasing", () => {
         await api("get", "/api/reports/workspace", finance).expect(200)
       ).body;
       expect(dashboard.tiles).toContainEqual(
-        expect.objectContaining({ label: "Orders awaiting Finance", count: 1 }),
+        expect.objectContaining({
+          label: "Orders awaiting Finance",
+          count: 1,
+          action: true,
+        }),
       );
       const accepted = (
         await transition(

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { WorkspaceNotifications } from "./workspace-notifications";
+import { WorkspaceTheme } from "./workspace-theme";
 import {
   availableWorkspaces,
   workspaceHome,
@@ -44,13 +46,13 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
   const home = account ? workspaceHome(account).path : "/workspace";
 
   return (
-    <div className="min-h-screen bg-[#f5f7f3] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="border-b border-[#dce4db] bg-[#fcfdf9] lg:border-r lg:border-b-0">
+    <div className="workspace-app min-h-screen bg-[#f5f7f3] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside className="workspace-sidebar border-b border-[#dce4db] bg-[#fcfdf9] lg:border-r lg:border-b-0">
         <div className="p-3 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 lg:mb-5">
-            <div className="flex items-center gap-2.5 text-sm font-semibold text-[#17392d]">
+            <div className="flex items-center gap-2.5 text-sm font-semibold">
               <span
-                className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#184334] text-[11px] font-bold tracking-widest text-white"
+                className="grid size-8 shrink-0 place-items-center workspace-brand-mark rounded-lg text-[11px] font-bold tracking-widest"
                 aria-hidden="true"
               >
                 OI
@@ -60,7 +62,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
             {account && (
               <button
                 type="button"
-                className="min-h-10 rounded-lg border border-[#cbd8cd] px-3 text-sm font-semibold text-[#284e3e] lg:hidden"
+                className="workspace-nav-toggle min-h-10 rounded-lg border px-3 text-sm font-semibold lg:hidden"
                 aria-expanded={open}
                 aria-controls="workspace-links"
                 onClick={() => setOpen(!open)}
@@ -90,7 +92,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                 if (!items.length) return null;
                 return (
                   <div key={group}>
-                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#577163]">
+                    <p className="mb-1 px-3 workspace-nav-heading text-[11px] font-semibold uppercase tracking-[0.09em]">
                       {label}
                     </p>
                     <ul className="space-y-0.5">
@@ -116,7 +118,47 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
           )}
         </div>
       </aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        {account && (
+          <header className="workspace-toolbar flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-stone-200 bg-white px-4 py-2.5 sm:px-7">
+            <Link
+              className="flex items-center gap-2 rounded-md text-sm font-semibold hover:underline"
+              href={home}
+            >
+              <span
+                className="grid size-8 place-items-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-950"
+                aria-hidden="true"
+              >
+                {account.displayName
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join("")
+                  .toUpperCase()}
+              </span>
+              {account.displayName}
+              <span className="sr-only">, dashboard</span>
+            </Link>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              {account.demoEnabled && !account.blindCounting && (
+                <Link className="workspace-secondary" href="/demo-guide">
+                  Demo scenarios
+                </Link>
+              )}
+              <WorkspaceTheme />
+              {!account.blindCounting && (
+                <WorkspaceNotifications
+                  key={account.id}
+                  accountId={account.id}
+                  path={path}
+                />
+              )}
+            </div>
+          </header>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

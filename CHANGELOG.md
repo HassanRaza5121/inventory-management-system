@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Added a refreshed workspace, a Design Manager demo account, and an in-app guide with twelve role-based scenarios.
+
+- Added a signed-in notification menu for reminders and work queues, plus Light, Dark and System workspace themes.
+
 - Added Excel delivery receipts for Stores with a review step, all-or-nothing posting, and duplicate upload protection.
 
 - Updated the authenticated app layout, added scoped equipment request search and clearer handoffs, and improved stock entry, asset lists and mobile workspaces.

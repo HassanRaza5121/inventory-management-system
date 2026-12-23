@@ -1,0 +1,222 @@
+/* Scoped to signed-in workspaces. The welcome and sign-in keep their own palette. */
+[data-workspace-theme="dark"] .workspace-app {
+  color-scheme: dark;
+  --workspace-background: #101b18;
+  --workspace-surface: #172823;
+  --workspace-raised: #20362e;
+  --workspace-hover: #29443a;
+  --workspace-outline: #466358;
+  --workspace-ink: #e8f4ed;
+  --workspace-muted: #b5cbbf;
+  --workspace-accent: #a0dec0;
+  --color-stone-50: var(--workspace-raised);
+  --color-stone-100: var(--workspace-raised);
+  --color-stone-200: var(--workspace-outline);
+  --color-stone-300: #658577;
+  --color-stone-400: #7b9b8d;
+  --color-stone-600: var(--workspace-muted);
+  --color-stone-700: var(--workspace-muted);
+  --color-stone-800: var(--workspace-ink);
+  --color-stone-900: var(--workspace-ink);
+  --color-emerald-50: #24463a;
+  --color-emerald-100: var(--workspace-outline);
+  --color-emerald-200: #639a83;
+  --color-emerald-600: #73b99a;
+  --color-emerald-900: #b8edcf;
+  --color-emerald-950: #caeedc;
+  --color-red-50: #442e2c;
+  --color-red-800: #ffc1b7;
+  --color-red-900: #ffd0c7;
+  --color-amber-50: #493821;
+  --color-amber-900: #ffe0a8;
+  --color-amber-950: #ffe7be;
+  background: var(--workspace-background);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.workspace-sidebar, .workspace-toolbar, .workspace-panel, .bg-white) {
+  background-color: var(--workspace-surface);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .workspace-panel,
+    .workspace-sidebar,
+    .workspace-input,
+    .workspace-secondary
+  ) {
+  border-color: var(--workspace-outline);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .workspace-tabs,
+    .workspace-input:disabled,
+    .workspace-tab[aria-pressed="true"],
+    .workspace-nav-link[aria-current="page"],
+    .module-page table thead
+  ) {
+  border-color: var(--workspace-outline);
+  background-color: var(--workspace-raised);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.workspace-input, .workspace-secondary) {
+  background-color: var(--workspace-surface);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"] .workspace-app .workspace-input::placeholder {
+  color: var(--workspace-muted);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.workspace-tab, .workspace-nav-link) {
+  color: var(--workspace-muted);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .workspace-tab:hover,
+    .workspace-nav-link:hover,
+    .workspace-secondary:hover,
+    .module-page table tbody tr:hover
+  ) {
+  background-color: var(--workspace-hover);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  .workspace-nav-link[aria-current="page"]::before {
+  background: var(--workspace-accent);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.workspace-primary, .bg-emerald-900) {
+  background-color: #28604b;
+}
+
+[data-workspace-theme="dark"] .workspace-app .workspace-primary:hover {
+  background-color: #357253;
+}
+
+[data-workspace-theme="dark"] .workspace-app :focus-visible {
+  outline-color: var(--workspace-accent);
+}
+
+[data-workspace-theme="dark"] .workspace-app .module-page p[role="alert"] {
+  border-color: #7b554e;
+  background-color: var(--color-red-50);
+  color: var(--color-red-900);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  .workspace-sidebar
+  .workspace-nav-heading {
+  color: var(--workspace-muted);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  .workspace-sidebar
+  .workspace-nav-link[aria-current="page"] {
+  background-color: var(--workspace-raised);
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"] .workspace-app .workspace-hero {
+  --color-emerald-50: #e7f6ef;
+  --color-emerald-100: #d0f2e2;
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(.text-\[\#193c2f\], .text-\[\#18372b\], .text-\[\#16382c\]) {
+  color: var(--workspace-ink);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .text-\[\#52695b\],
+    .text-\[\#345744\],
+    .text-\[\#365c4a\],
+    .text-\[\#315746\],
+    .text-\[\#3a5b4c\],
+    .text-\[\#426153\],
+    .text-\[\#40574b\],
+    .text-\[\#3d5448\],
+    .text-\[\#52675b\],
+    .text-\[\#385345\],
+    .text-\[\#315946\],
+    .text-\[\#3d5145\]
+  ) {
+  color: var(--workspace-muted);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .border-\[\#dce2d9\],
+    .border-\[\#dce3da\],
+    .border-\[\#e3e9e1\],
+    .border-\[\#c9d5c9\],
+    .border-\[\#dce5da\]
+  ) {
+  border-color: var(--workspace-outline);
+}
+
+[data-workspace-theme="dark"]
+  .workspace-app
+  :is(
+    .bg-\[\#e8f0e5\],
+    .bg-\[\#f2f5ef\],
+    .bg-\[\#f3f6f0\],
+    .bg-\[\#e9ede8\],
+    .hover\:bg-\[\#fbfcf9\]:hover
+  ) {
+  background-color: var(--workspace-raised);
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.bg-\[\#e2f1e5\]) {
+  background-color: #24463a;
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.bg-\[\#faedcf\]) {
+  background-color: #493821;
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.bg-\[\#e4edf8\]) {
+  background-color: #253d57;
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.bg-\[\#f9e8e5\]) {
+  background-color: #442e2c;
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.text-\[\#205638\]) {
+  color: var(--color-emerald-950);
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.text-\[\#724d11\]) {
+  color: var(--color-amber-950);
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.text-\[\#2a4c73\]) {
+  color: #c5e2ff;
+}
+
+[data-workspace-theme="dark"] .workspace-app :is(.text-\[\#8b3c32\]) {
+  color: var(--color-red-900);
+}

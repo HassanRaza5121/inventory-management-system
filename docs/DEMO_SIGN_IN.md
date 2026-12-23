@@ -8,7 +8,8 @@ Open the private preview and select **Sign in**. Choose a role to see its synthe
 | Employee            | View personal equipment, acknowledge handovers, submit supply requests or request a return. |
 | New Hire            | Follow Maya Tariq’s Client Services request and acknowledge her laptop.                     |
 | HR                  | Submit equipment onboarding and manage clearance for covered departments.                   |
-| Department Manager  | Review and decide equipment requests in their department.                                   |
+| Department Manager  | Review and decide equipment requests for Client Services.                                   |
+| Design Manager      | Review and decide requests for Design and Communications, including Demo Employee.          |
 | Stores              | Manage stock, receive orders, fulfill approved requests, verify returns and print labels.   |
 | IT Head             | Review equipment, assign repair work, record warranties and propose purchases.              |
 | Technician          | Work on assigned repairs and update warranty records in that scope.                         |
@@ -18,6 +19,12 @@ Open the private preview and select **Sign in**. Choose a role to see its synthe
 | Super Administrator | Provision accounts, assign roles and configure policies.                                    |
 
 Use the dedicated role profiles to demonstrate permission boundaries. The Administrator combines several roles for a guided walkthrough. Actions that require independent actors still need separate accounts. Start with the [handover guide](HANDOVER.md) for example journeys.
+
+## Use the guided scenarios
+
+Open **Demo scenarios** from the signed-in toolbar. The guide shows the account for each step, the application screen and the result to verify. It includes an Employee supply request, HR onboarding, IT sample evaluation, shortage purchasing, Excel receiving, returns, repairs, expiry tracking, preventive maintenance, blind counts, clearance and audit review.
+
+For the employee example, use **Design workshop notebooks** and sign in as **Design Manager** to approve it. The regular **Department Manager** profile is assigned to Client Services and handles Maya’s request. IT evaluates a required supplier sample and proposes purchases for shortages. Finance and Executive perform the separate purchase approvals where required.
 
 ## Walk through Client Services onboarding
 

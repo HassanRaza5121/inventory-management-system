@@ -16,6 +16,7 @@ export type Role = (typeof roles)[number];
 
 export interface Account {
   blindCounting?: boolean;
+  demoEnabled?: boolean;
   id: string;
   displayName: string;
   employeeRef: string | null;
