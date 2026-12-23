@@ -10,6 +10,22 @@ Start with the [handover guide](docs/HANDOVER.md) for the release decision and d
 
 The [product benchmark](docs/PRODUCT_BENCHMARK.md) compares every module with established inventory systems and records improvements and remaining product decisions.
 
+## Product screenshots
+
+Screenshots are from the running TallyDock demo and use synthetic data.
+
+### Welcome page
+
+![TallyDock welcome page with the workspace sign-in and onboarding walkthrough](docs/screenshots/tallydock-welcome.png)
+
+### HR workspace
+
+![TallyDock HR dashboard in dark mode with onboarding requests, clearance reminders, and role navigation](docs/screenshots/tallydock-hr-workspace.png)
+
+### Stores stock ledger
+
+![TallyDock stock ledger showing on-hand quantities, low-stock alerts, and suggested reorder quantities](docs/screenshots/tallydock-stock-ledger.png)
+
 ## Local development
 
 Windows users can follow the [WSL 2 setup guide](docs/WINDOWS_LOCAL.md).
