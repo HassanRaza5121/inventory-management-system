@@ -111,6 +111,25 @@ describe("authentication configuration", () => {
     ).rejects.toThrow("isolated loopback preview database");
   });
 
+  test("only the isolated demo entry point can configure the loopback review origin", () => {
+    const env = {
+      DATABASE_URL: "postgresql://inventory@127.0.0.1:5432/inventory_preview",
+      NODE_ENV: "development",
+      AUTH_ALLOW_LOOPBACK_HTTP: "true",
+      AUTH_PUBLIC_ORIGIN: "http://review.localhost:3000",
+    };
+    expect(() => readEnvironment(env)).toThrow("HTTPS public origin");
+    expect(
+      readEnvironment(env, { allowDemoReviewOrigin: true }).auth.origin,
+    ).toBe("http://review.localhost:3000");
+    expect(() =>
+      readEnvironment(
+        { ...env, AUTH_PUBLIC_ORIGIN: "http://another.localhost:3000" },
+        { allowDemoReviewOrigin: true },
+      ),
+    ).toThrow("HTTPS public origin");
+  });
+
   test("rejects partial Entra setup and HTTP authentication outside development loopback", () => {
     expect(() => settings({ ENTRA_CLIENT_SECRET: "" })).toThrow("valid Entra");
     expect(() =>

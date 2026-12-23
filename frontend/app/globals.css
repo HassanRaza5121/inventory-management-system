@@ -102,7 +102,18 @@
 }
 
 .workspace-sidebar .workspace-nav-heading {
-  color: #cee9da;
+  color: #f0fbf5;
+}
+
+.workspace-nav-group {
+  border-top: 1px solid #487662;
+  padding-top: 0.85rem;
+}
+
+.workspace-nav-children {
+  margin: 0.4rem 0 0 0.75rem;
+  padding-left: 0.55rem;
+  border-left: 1px solid #689582;
 }
 
 .workspace-sidebar .workspace-nav-toggle {
@@ -139,5 +150,27 @@
 
   .workspace-overview:has(.workspace-reminder-panel) .workspace-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@layer components {
+  .workspace-section-heading {
+    @apply flex items-center gap-2.5 text-lg font-semibold;
+  }
+
+  .workspace-icon-tile {
+    @apply grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-950;
+  }
+
+  .workspace-insight-lead {
+    @apply flex items-center gap-3 rounded-xl border border-[#cbded0] bg-emerald-50 p-4 text-emerald-950 transition-colors hover:border-emerald-600;
+  }
+
+  .workspace-insight-lead .workspace-icon-tile {
+    @apply bg-white;
+  }
+
+  .workspace-insight-link {
+    @apply block h-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 transition-colors hover:border-emerald-600;
   }
 }

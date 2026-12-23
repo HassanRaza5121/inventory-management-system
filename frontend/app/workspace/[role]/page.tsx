@@ -1,40 +1,32 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { AccessPanel } from "../../access-panel";
-import { workspaceHome } from "../../workspace-access";
-import {
-  readWorkspaceSession,
-  workspaceMessage,
-} from "../../workspace-session";
-import { WorkspaceShell } from "../../workspace-shell";
+import { notFound, redirect } from "next/navigation";
+import { workspacePath } from "../../workspace-access";
 
-export const dynamic = "force-dynamic";
+const legacyRoles = new Set([
+  "administrator",
+  "department",
+  "employee",
+  "executive",
+  "finance",
+  "hr",
+  "inventory",
+  "it",
+  "procurement",
+  "stores",
+  "technician",
+]);
 
-export default async function WorkspacePage({
+export default async function LegacyWorkspacePage({
   params,
   searchParams,
 }: {
   params: Promise<{ role: string }>;
-  searchParams: Promise<{ access?: string | string[] }>;
+  searchParams: Promise<{ access?: string }>;
 }) {
-  const [{ role }, { access }, requestHeaders] = await Promise.all([
-    params,
-    searchParams,
-    headers(),
-  ]);
-  const { account, error } = await readWorkspaceSession(
-    requestHeaders.get("cookie") ?? "",
-  );
-  if (!account) redirect("/?access=" + error);
-  const workspace = workspaceHome(account).path;
-  if (workspace !== "/workspace/" + role) redirect(workspace);
-  return (
-    <WorkspaceShell>
-      <AccessPanel
-        ready
-        account={account}
-        initialMessage={workspaceMessage(access)}
-      />
-    </WorkspaceShell>
+  const [{ role }, { access }] = await Promise.all([params, searchParams]);
+  if (!legacyRoles.has(role)) notFound();
+  redirect(
+    typeof access === "string"
+      ? workspacePath + "?" + new URLSearchParams({ access })
+      : workspacePath,
   );
 }

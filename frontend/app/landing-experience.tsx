@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, type ReactNode, type RefObject } from "react";
 
 const features = [
@@ -59,13 +60,7 @@ const headingFont = "font-[Georgia,serif] font-normal tracking-[-0.057em]";
 export const primaryAction =
   "inline-flex min-h-12 items-center justify-center gap-4 rounded-lg bg-[#184334] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#255c49] disabled:opacity-50";
 
-export function LandingHeader({
-  open,
-  onChange,
-}: {
-  open: boolean;
-  onChange: () => void;
-}) {
+export function LandingHeader({ open }: { open: boolean }) {
   return (
     <header className="border-b border-[#dedfd5] bg-[#fbfaf5]">
       <div
@@ -101,13 +96,12 @@ export function LandingHeader({
             </a>
           </nav>
         )}
-        <button
-          type="button"
-          onClick={onChange}
-          className="min-h-10 shrink-0 rounded-lg border border-[#c8d2c4] bg-white px-3 text-sm font-semibold text-[#184334] transition-colors hover:bg-[#e8eee4] sm:px-4"
+        <Link
+          href={open ? "/" : "/sign-in"}
+          className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-[#c8d2c4] bg-white px-3 text-sm font-semibold text-[#184334] transition-colors hover:bg-[#e8eee4] sm:px-4"
         >
           {open ? "Back to welcome" : "Sign in"}
-        </button>
+        </Link>
       </div>
     </header>
   );

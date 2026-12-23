@@ -14,6 +14,7 @@ import {
   Field,
   RequestItem,
   requestStages,
+  queueRefreshMilliseconds,
   useRead,
   type EquipmentDecision,
   type Page,
@@ -300,6 +301,7 @@ export function EquipmentRequests({
   const result = useRead<Page<EquipmentRequest>>(
     `/api/purchasing/equipment-requests?${params}`,
     revision,
+    queueRefreshMilliseconds,
   );
   const isStores = actor.roles.includes("STORE_ADMIN");
 

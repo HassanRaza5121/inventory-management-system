@@ -25,9 +25,13 @@ export default async function PurchasingPage({
       <PurchasingWorkspace
         defaults={defaults}
         initialOrderView={
-          queue === "receiving" || queue === "overdue" || queue === "finance"
-            ? queue
-            : ""
+          queue === "approval"
+            ? "PENDING"
+            : queue === "receiving" ||
+                queue === "overdue" ||
+                queue === "finance"
+              ? queue
+              : ""
         }
       />
     </ModulePage>

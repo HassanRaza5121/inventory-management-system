@@ -8,6 +8,10 @@ Use Windows 11 or a Windows 10 build that supports WSL 2. Run the project comman
 2. Install and start Docker Desktop for Windows. In **Settings → Resources → WSL Integration**, enable Ubuntu. Verify `docker compose version` in Ubuntu. [Docker Desktop WSL guide](https://docs.docker.com/desktop/features/wsl/)
 3. In Ubuntu, install Git and OpenSSL with `sudo apt update && sudo apt install git openssl`. Install Node.js 24 using a version manager such as nvm, then run `nvm install 24` and `nvm use 24`. Check `node -v` and `npm -v`. The project expects Node.js 24 and npm 11. [Node.js installation guide](https://nodejs.org/en/download)
 
+## Run the guided demonstration
+
+For synthetic data and two simultaneous role sign-ins, use `bash deploy/windows-inventory-demo.sh` from your updated WSL checkout. See the [two-tab walkthrough](DEMO_SIGN_IN.md#work-in-two-chrome-tabs-on-windows).
+
 ## First run
 
 Keep the checkout inside Ubuntu, for example under `~/projects`. From Ubuntu:

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Added role-focused dashboard insights and icons for workspace groups and modules.
+
+- Added independent sign-ins for two local demo tabs, automatic request and order refresh, and clearer navigation group hierarchy.
+- Standardized the sign-in and workspace URLs. Role workspaces use clean account names and department managers are distinguished by their departments in the account picker.
+
 - Added a refreshed workspace, a Design Manager demo account, and an in-app guide with twelve role-based scenarios.
 
 - Added a signed-in notification menu for reminders and work queues, plus Light, Dark and System workspace themes.

@@ -10,7 +10,10 @@ export interface ApiSettings {
   auth: AuthSettings;
 }
 
-export function readEnvironment(env: NodeJS.ProcessEnv): ApiSettings {
+export function readEnvironment(
+  env: NodeJS.ProcessEnv,
+  { allowDemoReviewOrigin = false } = {},
+): ApiSettings {
   const databaseUrl = env.DATABASE_URL;
   let validDatabaseUrl = false;
   if (databaseUrl) {
@@ -60,6 +63,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv): ApiSettings {
     host,
     port,
     docsEnabled: docs === "true",
-    auth: readAuthSettings(env, host),
+    auth: readAuthSettings(env, host, allowDemoReviewOrigin),
   };
 }

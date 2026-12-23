@@ -3,27 +3,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceNotifications } from "./workspace-notifications";
 import { WorkspaceTheme } from "./workspace-theme";
 import {
   availableWorkspaces,
-  workspaceHome,
+  workspaceDisplayName,
+  workspacePath,
   type Account,
 } from "./workspace-access";
 
 const groups = [
-  { group: "people", label: "People and access" },
-  { group: "inventory", label: "Inventory and operations" },
-  { group: "oversight", label: "Reports and oversight" },
+  { group: "people", label: "People and access", icon: "people" },
+  { group: "inventory", label: "Inventory and operations", icon: "inventory" },
+  { group: "oversight", label: "Reports and oversight", icon: "reports" },
 ] as const;
 
 export function WorkspaceNavigation({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const publicPage = path === "/" || path === "/sign-in";
   const [account, setAccount] = useState<Account>();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (path === "/") return;
+    if (publicPage) return;
     const controller = new AbortController();
     void fetch("/api/auth/session", {
       cache: "no-store",
@@ -39,11 +42,12 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) setAccount(undefined);
       });
     return () => controller.abort();
-  }, [path]);
+  }, [path, publicPage]);
 
-  if (path === "/") return children;
+  if (publicPage) return children;
   const links = account ? availableWorkspaces(account) : [];
-  const home = account ? workspaceHome(account).path : "/workspace";
+  const home = workspacePath;
+  const accountName = account ? workspaceDisplayName(account) : "";
 
   return (
     <div className="workspace-app min-h-screen bg-[#f5f7f3] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
@@ -85,17 +89,26 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                 onClick={() => setOpen(false)}
                 className="workspace-nav-link"
               >
+                <WorkspaceIcon name="dashboard" className="size-4 shrink-0" />
                 Dashboard
               </Link>
-              {groups.map(({ group, label }) => {
+              {groups.map(({ group, label, icon }) => {
                 const items = links.filter((link) => link.group === group);
                 if (!items.length) return null;
                 return (
-                  <div key={group}>
-                    <p className="mb-1 px-3 workspace-nav-heading text-[11px] font-semibold uppercase tracking-[0.09em]">
+                  <section
+                    key={group}
+                    aria-labelledby={`workspace-nav-${group}`}
+                    className="workspace-nav-group"
+                  >
+                    <h2
+                      id={`workspace-nav-${group}`}
+                      className="workspace-nav-heading flex items-center gap-2 px-3 text-xs font-bold tracking-wide"
+                    >
+                      <WorkspaceIcon name={icon} className="size-4 shrink-0" />
                       {label}
-                    </p>
-                    <ul className="space-y-0.5">
+                    </h2>
+                    <ul className="workspace-nav-children space-y-0.5">
                       {items.map((link) => (
                         <li key={link.path}>
                           <Link
@@ -106,12 +119,16 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                             onClick={() => setOpen(false)}
                             className="workspace-nav-link"
                           >
+                            <WorkspaceIcon
+                              name={link.icon}
+                              className="size-4 shrink-0"
+                            />
                             {link.title}
                           </Link>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </section>
                 );
               })}
             </nav>
@@ -129,7 +146,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                 className="grid size-8 place-items-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-950"
                 aria-hidden="true"
               >
-                {account.displayName
+                {accountName
                   .trim()
                   .split(/\s+/)
                   .slice(0, 2)
@@ -137,13 +154,13 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
                   .join("")
                   .toUpperCase()}
               </span>
-              {account.displayName}
+              {accountName}
               <span className="sr-only">, dashboard</span>
             </Link>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               {account.demoEnabled && !account.blindCounting && (
-                <Link className="workspace-secondary" href="/demo-guide">
-                  Demo scenarios
+                <Link className="workspace-secondary" href="/walkthroughs">
+                  Walkthroughs
                 </Link>
               )}
               <WorkspaceTheme />

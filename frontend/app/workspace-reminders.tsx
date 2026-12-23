@@ -8,6 +8,7 @@ import {
   reminderTiming,
   type Reminder,
 } from "./workspace-alerts";
+import { WorkspaceIcon } from "./workspace-icon";
 
 export function WorkspaceReminders() {
   const [items, setItems] = useState<Reminder[]>();
@@ -43,7 +44,10 @@ export function WorkspaceReminders() {
       className="workspace-panel workspace-reminder-panel"
       aria-labelledby="reminder-heading"
     >
-      <h2 id="reminder-heading" className="text-lg font-semibold">
+      <h2 id="reminder-heading" className="workspace-section-heading">
+        <span className="workspace-icon-tile">
+          <WorkspaceIcon name="audit" />
+        </span>
         Due soon and overdue
       </h2>
       <ul className="mt-2 divide-y divide-stone-200">

@@ -137,10 +137,12 @@ export class ReportService {
           count: number;
           href: string;
           action?: true;
+          focus?: AppRole[];
         }[] = [];
         if (actor.employeeRef) {
           tiles.push({
             label: "My open handovers",
+            focus: ["EMPLOYEE"],
             action: true,
             count: await tx.assetAssignment.count({
               where: { ...openCustody, ...ownHandover(actor.employeeRef) },
@@ -149,6 +151,7 @@ export class ReportService {
           });
           tiles.push({
             label: "My requests awaiting approval",
+            focus: ["EMPLOYEE"],
             action: true,
             count: await tx.equipmentRequest.count({
               where: { employeeRef: actor.employeeRef, decision: "PENDING" },
@@ -165,6 +168,7 @@ export class ReportService {
           if (department)
             tiles.push({
               label: "Department requests awaiting my review",
+              focus: ["DEPARTMENT_HEAD"],
               action: true,
               count: await tx.equipmentRequest.count({
                 where: {
@@ -190,6 +194,7 @@ export class ReportService {
           ).map(({ departmentCode }) => departmentCode);
           tiles.push({
             label: "Pending onboarding requests",
+            focus: ["HR"],
             action: true,
             count: await tx.equipmentRequest.count({
               where: {
@@ -202,6 +207,7 @@ export class ReportService {
           });
           tiles.push({
             label: "Open employee clearances",
+            focus: ["HR"],
             action: true,
             count: await tx.clearanceCase.count({
               where: { closedAt: null, departmentCode: { in: covered } },
@@ -212,11 +218,13 @@ export class ReportService {
         if (actor.roles.includes("SUPER_ADMIN")) {
           tiles.push({
             label: "Active employees",
+            focus: ["SUPER_ADMIN"],
             count: await tx.employee.count({ where: { active: true } }),
             href: "/catalog",
           });
           tiles.push({
             label: "Active products",
+            focus: ["SUPER_ADMIN"],
             count: await tx.itemDefinition.count({ where: { active: true } }),
             href: "/catalog",
           });
@@ -224,11 +232,13 @@ export class ReportService {
         if (canReviewAssets(actor)) {
           tiles.push({
             label: "Available tagged assets",
+            focus: ["STORE_ADMIN"],
             count: await tx.asset.count({ where: { status: "IN_STOCK" } }),
             href: "/assets",
           });
           tiles.push({
             label: "Low-stock positions",
+            focus: ["STORE_ADMIN", "EXECUTIVE"],
             action: true,
             count: await tx.stockPosition.count({
               where: {
@@ -240,6 +250,7 @@ export class ReportService {
           });
           tiles.push({
             label: "Open return requests",
+            focus: ["STORE_ADMIN"],
             action: true,
             count: await tx.assetAssignment.count({
               where: { ...openCustody, returnRequestedAt: { not: null } },
@@ -255,6 +266,7 @@ export class ReportService {
             label: actor.roles.includes("IT_HEAD")
               ? "Open repairs"
               : "My assigned repairs",
+            focus: ["IT_HEAD", "TECHNICIAN"],
             action: true,
             count: await tx.assetIncident.count({
               where: {
@@ -270,6 +282,7 @@ export class ReportService {
         if (actor.roles.includes("FINANCE_MANAGER")) {
           tiles.push({
             label: "Orders awaiting Finance",
+            focus: ["FINANCE_MANAGER"],
             action: true,
             count: await tx.purchaseOrder.count({
               where: {
@@ -279,6 +292,44 @@ export class ReportService {
               },
             }),
             href: "/purchasing?queue=finance",
+          });
+        }
+        if (has(actor, ["PROCUREMENT", "STORE_ADMIN"])) {
+          const incoming = {
+            state: "ISSUED",
+            quantity: { gt: tx.purchaseOrder.fields.accepted },
+          } satisfies Prisma.PurchaseOrderWhereInput;
+          tiles.push({
+            label: "Overdue supplier deliveries",
+            action: true,
+            focus: ["PROCUREMENT"],
+            count: await tx.purchaseOrder.count({
+              where: { ...incoming, promisedOn: { lt: officeToday() } },
+            }),
+            href: "/purchasing?queue=overdue",
+          });
+          tiles.push({
+            label: "Orders with stock still due",
+            focus: ["PROCUREMENT", "STORE_ADMIN"],
+            count: await tx.purchaseOrder.count({ where: incoming }),
+            href: "/purchasing?queue=receiving",
+          });
+        }
+        if (actor.roles.includes("EXECUTIVE")) {
+          tiles.push({
+            label: "Orders awaiting Executive approval",
+            action: true,
+            focus: ["EXECUTIVE"],
+            count: await tx.purchaseOrder.count({
+              where: {
+                state: "PENDING",
+                OR: [
+                  { financeSignoffRequired: false },
+                  { financeApprovedAt: { not: null } },
+                ],
+              },
+            }),
+            href: "/purchasing?queue=approval",
           });
         }
         return { tiles };

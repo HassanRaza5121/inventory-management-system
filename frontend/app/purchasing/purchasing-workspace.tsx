@@ -15,6 +15,7 @@ import {
   Field,
   RequestItem,
   requestStages,
+  queueRefreshMilliseconds,
   useRead,
   type Page,
   type RequestRow,
@@ -94,6 +95,7 @@ function Requests({
   const result = useRead<Page<RequestRow>>(
     `/api/purchasing/requests?${params}`,
     revision,
+    queueRefreshMilliseconds,
   );
   const availability = useRead<Availability>(
     checking ? `/api/purchasing/requests/${checking}/availability` : undefined,
@@ -321,6 +323,7 @@ function Orders({
   const result = useRead<Page<Order>>(
     `/api/purchasing/orders?${params}`,
     revision,
+    queueRefreshMilliseconds,
   );
   const receipts = useRead<Page<Receipt>>(
     selected

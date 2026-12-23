@@ -1,3 +1,5 @@
+import type { Role } from "./workspace-access";
+
 export const reminderDestinations = {
   return: { title: "Asset return", href: "/assets" },
   delivery: { title: "Supplier delivery", href: "/purchasing?queue=receiving" },
@@ -25,6 +27,7 @@ export type WorkspaceTile = {
   count: number;
   href: string;
   action?: true;
+  focus?: Role[];
 };
 
 export function reminderTiming(daysLeft: number) {

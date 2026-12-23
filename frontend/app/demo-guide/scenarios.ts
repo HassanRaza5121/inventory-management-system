@@ -33,7 +33,7 @@ export const scenarios: Scenario[] = [
           "Under My supply request lines, open New request. Enter 3 units of NOTEBOOK at STORE and a future needed-by date. Use a purpose you can search later. If you use the seeded request, look for Design workshop notebooks.",
       },
       {
-        role: "Design Manager",
+        role: "Department Manager (Design)",
         module: "Equipment requests and approvals",
         href: "/purchasing#equipment-requests",
         action:
@@ -167,7 +167,7 @@ export const scenarios: Scenario[] = [
     summary:
       "An IT evaluation determines whether a quotation can be used for a purchase proposal.",
     setup:
-      "Use a fresh TABLET request for ANNEX-STOCK while the location has a shortage. Ask Employee to submit it and Design Manager to approve it.",
+      "Use a fresh TABLET request for ANNEX-STOCK while the location has a shortage. Ask Employee to submit it and the Design department’s manager to approve it.",
     steps: [
       {
         role: "Procurement",

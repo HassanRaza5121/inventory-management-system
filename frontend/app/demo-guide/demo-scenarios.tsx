@@ -14,7 +14,7 @@ export function DemoScenarios() {
         fresh request or continue an existing example from its current stage.
       </p>
       <div className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
-        <nav aria-label="Demo use cases" className="workspace-panel self-start">
+        <nav aria-label="Walkthroughs" className="workspace-panel self-start">
           <ul className="space-y-1">
             {scenarios.map((scenario) => (
               <li key={scenario.id}>
