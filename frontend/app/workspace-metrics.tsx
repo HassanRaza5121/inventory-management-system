@@ -31,7 +31,7 @@ export function WorkspaceMetrics() {
       <h2 id="workspace-metrics-heading" className="mb-2 text-lg font-semibold">
         Workspace at a glance
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="workspace-metrics-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map(({ label, count, href }) => (
           <li key={label}>
             <Link

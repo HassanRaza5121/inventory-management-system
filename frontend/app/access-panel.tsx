@@ -487,7 +487,7 @@ export function AccessPanel({
         </p>
       )}
       {!account.blindCounting && (
-        <div className="mt-5 space-y-4">
+        <div className="workspace-overview mt-5 grid items-start gap-4">
           <WorkspaceMetrics />
           <WorkspaceReminders />
         </div>

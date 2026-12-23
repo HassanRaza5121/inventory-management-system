@@ -39,7 +39,10 @@ export function WorkspaceReminders() {
   if (!items?.length) return null;
 
   return (
-    <section className="workspace-panel" aria-labelledby="reminder-heading">
+    <section
+      className="workspace-panel workspace-reminder-panel"
+      aria-labelledby="reminder-heading"
+    >
       <h2 id="reminder-heading" className="text-lg font-semibold">
         Due soon and overdue
       </h2>
