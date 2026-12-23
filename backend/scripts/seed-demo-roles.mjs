@@ -48,6 +48,11 @@ const roster = {
     login: "demo-manager",
     department: "FIELD",
   },
+  "Design Manager": {
+    ref: "DEMO-DESIGN-MANAGER",
+    login: "demo-design-manager",
+    department: "DESIGN",
+  },
   Stores: { ref: "CB-NADIA", login: "demo-stores", department: "OPS" },
   "IT Head": { ref: "CB-UMAR", login: "demo-it", department: "IT" },
   Technician: {

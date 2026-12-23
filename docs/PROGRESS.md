@@ -204,3 +204,10 @@
 - Added an Excel template, row validation, a Stores review screen and transactional multi-line receipt posting.
 - Each receipt flows through the existing stock ledger and audit system. A batch audit identifies the related movements, and confirmed sheets can be safely retried.
 - Verified all 68 backend tests on disposable PostgreSQL, including rollback and concurrent retries. Chromium passed a two-line delivery with a real Excel date and confirmed the updated balances and movement history. The receipt review passed the selected WCAG A and AA checks at 390 and 1440 pixels.
+
+## Workspace notifications and themes
+
+- Added a signed-in toolbar that combines role-scoped reminders and actionable work queues. Read status is stored per account in each browser.
+- Added Light, Dark and System themes across signed-in workspaces in both standard and demo deployments.
+- Refreshed the sidebar and dashboard and added twelve demo walkthroughs with role handoffs, screen links and expected results. The demo seed includes a Design Manager login and an employee supply request alongside the Client Services cases.
+- Verified 68 backend tests. Chromium exercised theme persistence, System mode, keyboard dismissal and read status on the standard workspace. The demo guide passed the selected accessibility checks, and the Employee, Design Manager and Stores completed a three-notebook request against isolated PostgreSQL.

@@ -78,9 +78,11 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   @UseGuards(SessionGuard)
   session(@Req() request: AuthRequest) {
-    return request.blindCounting
-      ? { ...request.sessionAccount, blindCounting: true }
-      : request.sessionAccount;
+    return {
+      ...request.sessionAccount,
+      ...(request.blindCounting ? { blindCounting: true } : {}),
+      ...(this.demoAccess ? { demoEnabled: true } : {}),
+    };
   }
 
   @Get("entra")

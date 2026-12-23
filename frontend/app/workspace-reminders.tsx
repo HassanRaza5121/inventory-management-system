@@ -3,27 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-const destinations = {
-  return: { title: "Asset return", href: "/assets" },
-  delivery: { title: "Supplier delivery", href: "/purchasing?queue=receiving" },
-  clearance: { title: "Employee clearance", href: "/clearance?queue=open" },
-  license: { title: "License renewal", href: "/licenses" },
-  expiry: { title: "Stock expiry", href: "/stock?view=lots" },
-  maintenance: {
-    title: "Preventive maintenance",
-    href: "/maintenance#preventive",
-  },
-  warranty: { title: "Equipment warranty", href: "/maintenance#warranties" },
-  count: { title: "Scheduled count", href: "/counts#count-schedules" },
-};
-
-type Reminder = {
-  id: string;
-  kind: keyof typeof destinations;
-  label: string;
-  dueOn: string;
-  daysLeft: number;
-};
+import {
+  reminderDestinations as destinations,
+  reminderTiming,
+  type Reminder,
+} from "./workspace-alerts";
 
 export function WorkspaceReminders() {
   const [items, setItems] = useState<Reminder[]>();
@@ -48,7 +32,7 @@ export function WorkspaceReminders() {
 
   if (failed)
     return (
-      <p role="status" className="mt-6 text-sm text-stone-700">
+      <p role="status" className="text-sm text-stone-700">
         Reminders are temporarily unavailable.
       </p>
     );
@@ -56,7 +40,7 @@ export function WorkspaceReminders() {
 
   return (
     <section
-      className="mt-6 rounded-xl border border-stone-200 bg-white p-4 sm:p-5"
+      className="workspace-panel workspace-reminder-panel"
       aria-labelledby="reminder-heading"
     >
       <h2 id="reminder-heading" className="text-lg font-semibold">
@@ -84,8 +68,7 @@ export function WorkspaceReminders() {
                 daysLeft < 0 ? "font-semibold text-red-800" : "text-stone-700"
               }
             >
-              {daysLeft < 0 ? "Overdue" : daysLeft === 0 ? "Due today" : "Due"}{" "}
-              <time dateTime={dueOn}>{dueOn}</time>
+              {reminderTiming(daysLeft)} <time dateTime={dueOn}>{dueOn}</time>
             </div>
           </li>
         ))}

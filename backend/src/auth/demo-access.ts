@@ -27,6 +27,11 @@ export const demoPersonas = {
     role: "DEPARTMENT_HEAD",
     description: "Equipment requests awaiting a department decision.",
   },
+  "Design Manager": {
+    role: "DEPARTMENT_HEAD",
+    description:
+      "Approve requests from the Design and Communications team, including the Employee demo profile.",
+  },
   Stores: {
     role: "STORE_ADMIN",
     description: "Stock, labels, receiving, fulfillment and physical returns.",

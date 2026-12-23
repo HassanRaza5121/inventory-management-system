@@ -454,15 +454,15 @@ export function AccessPanel({
 
   return (
     <div className="workspace-frame">
-      <section className="rounded-2xl bg-linear-to-br from-[#184334] to-[#112d24] px-6 py-7 text-white sm:flex sm:items-start sm:justify-between sm:px-9 sm:py-9">
+      <section className="workspace-hero rounded-2xl bg-linear-to-br from-[#235c47] to-[#15382d] px-5 py-5 text-white sm:flex sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
           <p className="text-sm font-medium text-emerald-100">
             {workspaceName}
           </p>
-          <h1 className="mt-2 font-[Georgia,serif] text-3xl tracking-[-0.04em] sm:text-5xl">
+          <h1 className="mt-1 font-[Georgia,serif] text-3xl tracking-[-0.04em] sm:text-4xl">
             Welcome, {account.displayName}
           </h1>
-          <p className="mt-3 text-sm text-emerald-50">
+          <p className="mt-2 text-sm text-emerald-50">
             {account.roles.map((role) => role.replaceAll("_", " ")).join(" · ")}
           </p>
         </div>
@@ -486,8 +486,12 @@ export function AccessPanel({
           or cancelled.
         </p>
       )}
-      {!account.blindCounting && <WorkspaceMetrics />}
-      {!account.blindCounting && <WorkspaceReminders />}
+      {!account.blindCounting && (
+        <div className="workspace-overview mt-5 grid items-start gap-4">
+          <WorkspaceMetrics />
+          <WorkspaceReminders />
+        </div>
+      )}
       {quickLinks.length > 0 && (
         <section
           className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3"
@@ -539,7 +543,6 @@ export function AccessPanel({
                   <li key={path}>
                     <Link
                       href={path}
-                      aria-label={name}
                       className="group block h-full rounded-xl border border-[#dce2d9] bg-white p-4 transition-colors hover:border-[#789586] hover:bg-[#fbfcf9]"
                     >
                       <span className="flex items-center gap-3">

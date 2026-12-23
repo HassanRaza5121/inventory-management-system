@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./workspace-dark.css";
+import { themeBootstrap } from "./workspace-theme-bootstrap";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
 export const metadata: Metadata = {
@@ -12,7 +14,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+      </head>
       <body className="min-h-screen antialiased">
         <a
           href="#main-content"
