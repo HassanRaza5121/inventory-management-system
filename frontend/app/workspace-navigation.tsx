@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { ProductBrand } from "./product-brand";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceNotifications } from "./workspace-notifications";
 import { WorkspaceTheme } from "./workspace-theme";
@@ -54,15 +55,7 @@ export function WorkspaceNavigation({ children }: { children: ReactNode }) {
       <aside className="workspace-sidebar border-b lg:border-r lg:border-b-0">
         <div className="p-3 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 lg:mb-5">
-            <div className="flex items-center gap-2.5 text-sm font-semibold">
-              <span
-                className="grid size-8 shrink-0 place-items-center workspace-brand-mark rounded-lg text-[11px] font-bold tracking-widest"
-                aria-hidden="true"
-              >
-                OI
-              </span>
-              Office Inventory
-            </div>
+            <ProductBrand />
             {account && (
               <button
                 type="button"

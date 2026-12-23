@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { LabelWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Inventory labels | Office Inventory",
+  title: "Inventory labels",
 };
 
 export default async function LabelsPage({

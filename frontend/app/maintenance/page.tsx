@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { MaintenanceWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Asset maintenance | Office Inventory",
+  title: "Asset maintenance",
 };
 
 export default async function MaintenancePage({

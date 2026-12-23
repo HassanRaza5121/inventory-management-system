@@ -4,7 +4,7 @@ import { ModulePage } from "../module-page";
 import { ReportWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Inventory reports | Office Inventory",
+  title: "Inventory reports",
 };
 
 export default function ReportsPage() {

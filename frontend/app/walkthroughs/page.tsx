@@ -6,7 +6,7 @@ import { readWorkspaceSession } from "../workspace-session";
 import { DemoScenarios } from "../demo-guide/demo-scenarios";
 
 export const metadata: Metadata = {
-  title: "Walkthroughs | Office Inventory",
+  title: "Walkthroughs",
 };
 
 export default async function DemoGuidePage() {

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Introduced the TallyDock name and inventory tray logo across the app and README.
+
 - Applied the shared midnight navy and electric blue palette to the welcome, sign-in and workspace screens, including a matching dark workspace theme.
 
 - Added role-focused dashboard insights and icons for workspace groups and modules.

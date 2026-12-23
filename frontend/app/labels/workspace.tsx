@@ -308,7 +308,7 @@ function PrintLabels({ initialCode }: { initialCode: string }) {
           <input
             className={inputClass}
             name="companyName"
-            defaultValue="Office Inventory"
+            defaultValue="TallyDock"
             maxLength={70}
             required
           />

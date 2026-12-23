@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { CatalogWorkspace } from "./catalog-workspace";
 
 export const metadata: Metadata = {
-  title: "Inventory catalog | Office Inventory",
+  title: "Inventory catalog",
 };
 
 export default function CatalogPage() {

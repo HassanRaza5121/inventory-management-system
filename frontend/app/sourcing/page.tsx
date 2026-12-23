@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SourcingPolicy, SourcingWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Supplier sourcing | Office Inventory",
+  title: "Supplier sourcing",
 };
 
 export default async function SourcingPage({

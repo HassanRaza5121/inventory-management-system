@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { ClearanceWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Employee clearance | Office Inventory",
+  title: "Employee clearance",
 };
 
 export default async function ClearancePage({

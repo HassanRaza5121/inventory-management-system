@@ -223,3 +223,8 @@
 
 - Applied shared color tokens to the welcome page, sign-in, workspace navigation, dashboard and module controls. Kept status labels and colors distinct across light and dark workspaces.
 - Verified the welcome, sign-in, HR dashboard and purchasing screens in Chromium. The selected accessibility checks passed, including mobile purchasing in both themes.
+
+## TallyDock branding
+
+- Added the TallyDock name and inventory tray mark to the README and application. Browser tabs use the same mark as the workspace.
+- Verified the production frontend in Chromium on the welcome page, mobile sign-in, light and dark workspaces, and purchasing.
