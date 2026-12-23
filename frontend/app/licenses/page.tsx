@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { LicenseWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Software licenses | Office Inventory",
+  title: "Software licenses",
 };
 
 export default function LicensesPage() {

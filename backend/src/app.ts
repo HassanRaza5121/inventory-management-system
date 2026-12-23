@@ -181,7 +181,7 @@ export async function createApp(
 
   if (settings.docsEnabled) {
     const document = new DocumentBuilder()
-      .setTitle("Office Inventory API")
+      .setTitle("TallyDock API")
       .setVersion("0.1")
       .build();
     SwaggerModule.setup(

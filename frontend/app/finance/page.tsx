@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Budgets, SupplierCredits } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Procurement finance | Office Inventory",
+  title: "Procurement finance",
 };
 
 export default async function FinancePage({

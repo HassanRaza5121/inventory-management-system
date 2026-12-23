@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { CountWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Inventory counts | Office Inventory",
+  title: "Inventory counts",
 };
 
 export default function CountsPage() {

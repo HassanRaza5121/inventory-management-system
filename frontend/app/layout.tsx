@@ -6,8 +6,8 @@ import { themeBootstrap } from "./workspace-theme-bootstrap";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
 export const metadata: Metadata = {
-  title: "Office Inventory",
-  description: "Office inventory workspace",
+  title: { default: "TallyDock", template: "%s | TallyDock" },
+  description: "Inventory and asset management for office teams.",
 };
 
 export default function RootLayout({

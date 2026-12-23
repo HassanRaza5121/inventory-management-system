@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { AdminWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Administration | Office Inventory",
+  title: "Administration",
 };
 
 export default function AdminPage() {

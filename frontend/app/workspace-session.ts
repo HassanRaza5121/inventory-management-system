@@ -26,7 +26,7 @@ const accessMessages: Record<string, string> = {
   restricted: "Your account does not have access to that workspace.",
   signin: "Sign in to open that workspace.",
   unavailable: "The workspace is temporarily unavailable. Try again shortly.",
-  signedout: "Signed out of Office Inventory.",
+  signedout: "Signed out of TallyDock.",
 };
 
 export function workspaceMessage(access?: string | string[]) {

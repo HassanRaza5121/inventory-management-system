@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { AssetWorkspace } from "./asset-workspace";
 
 export const metadata: Metadata = {
-  title: "Assets and handovers | Office Inventory",
+  title: "Assets and handovers",
 };
 
 export default function AssetsPage() {

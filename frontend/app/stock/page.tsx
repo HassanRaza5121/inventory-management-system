@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ModulePage } from "../module-page";
 import { StockWorkspace } from "./stock-workspace";
 
-export const metadata: Metadata = { title: "Stock ledger | Office Inventory" };
+export const metadata: Metadata = { title: "Stock ledger" };
 
 export default async function StockPage({
   searchParams,

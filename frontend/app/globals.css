@@ -135,11 +135,6 @@
   color: var(--office-nav-text);
 }
 
-.workspace-sidebar .workspace-brand-mark {
-  background-color: var(--office-action);
-  color: white;
-}
-
 .workspace-sidebar .workspace-nav-heading {
   color: var(--office-nav-muted);
 }

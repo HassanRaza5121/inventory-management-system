@@ -6,7 +6,7 @@ import { isApiReady } from "../api-ready";
 import { workspacePath } from "../workspace-access";
 import { readWorkspaceSession, workspaceMessage } from "../workspace-session";
 
-export const metadata: Metadata = { title: "Sign in | Office Inventory" };
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({
   searchParams,

@@ -1,4 +1,8 @@
-# Office Inventory Management System
+# TallyDock
+
+![](frontend/app/icon.svg)
+
+**Inventory and asset management**
 
 An internal application for office equipment custody, quantity stock, purchasing, maintenance and employee clearance. See the [pilot proposal](docs/PROPOSAL.md) and [delivery status](docs/PROGRESS.md).
 
@@ -29,7 +33,7 @@ npm run build -w backend
 npm run start -w backend
 ```
 
-In another terminal, run `npm run dev -w frontend` and visit [Office Inventory](http://localhost:3000). The web shell reports whether the API and migrated database are reachable. If the API uses a different port, copy `frontend/.env.example` to `frontend/.env` and set `INVENTORY_API_ORIGIN`.
+In another terminal, run `npm run dev -w frontend` and visit [TallyDock](http://localhost:3000). The web shell reports whether the API and migrated database are reachable. If the API uses a different port, copy `frontend/.env.example` to `frontend/.env` and set `INVENTORY_API_ORIGIN`.
 
 For endpoints and test setup, see the [API README](backend/README.md). To pause the local database while preserving its data, run `docker compose --env-file deploy/.env -f deploy/compose.yml stop`.
 

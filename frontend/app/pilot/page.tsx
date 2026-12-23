@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { PilotWorkspace } from "./workspace";
 
 export const metadata: Metadata = {
-  title: "Opening inventory and reconciliation | Office Inventory",
+  title: "Opening inventory and reconciliation",
 };
 
 export default function PilotPage() {

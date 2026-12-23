@@ -3,7 +3,7 @@ import { ModulePage } from "../module-page";
 import { PurchasingWorkspace } from "./purchasing-workspace";
 
 export const metadata: Metadata = {
-  title: "Requests and purchasing | Office Inventory",
+  title: "Requests and purchasing",
 };
 
 export default async function PurchasingPage({

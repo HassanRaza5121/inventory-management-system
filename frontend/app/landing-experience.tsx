@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode, type RefObject } from "react";
+import { ProductBrand } from "./product-brand";
 import { WorkspaceStatus } from "./workspace-status";
 
 const features = [
@@ -73,18 +74,10 @@ export function LandingHeader({ open }: { open: boolean }) {
           maxWidth + " flex min-h-[70px] items-center justify-between gap-4"
         }
       >
-        <div className="flex items-center gap-2.5 text-[15px] font-bold tracking-tight sm:text-base">
-          <span
-            className="grid size-8 shrink-0 place-items-center rounded-lg bg-office-action text-[13px] font-bold tracking-[0.08em] text-office-nav-text sm:size-9"
-            aria-hidden="true"
-          >
-            OI
-          </span>
-          Office Inventory
-        </div>
+        <ProductBrand />
         {!open && (
           <nav
-            aria-label="Explore Office Inventory"
+            aria-label="Explore TallyDock"
             className="hidden items-center gap-8 text-sm font-medium text-office-muted sm:flex"
           >
             <a

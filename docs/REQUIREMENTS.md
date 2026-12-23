@@ -159,6 +159,7 @@ These identifiers trace the agreed pilot and retained backlog. Scenarios below u
 ## Role dashboards and independent Finance sign-off
 
 - **UI-DASH-01** — Signed-in users navigate a role-filtered sidebar, see role-focused insights, action counts and notifications from their assigned scope, and can choose Light, Dark or System in the workspace.
+- **Product identity** — The welcome page, sign-in, workspace navigation and browser tab use the TallyDock name and inventory tray mark.
 - **Visual theme** — The standard and demo apps share a midnight navy and electric blue palette. Workflow statuses use readable labels and retain distinct status colors in Light and Dark.
 - **Workspace usability** — Module navigation highlights the current screen. At phone and desktop widths, record details and actions stay available without horizontal page overflow.
 - **Request search** — Filter authorized equipment requests by employee name or reference, department, item code or purpose before pagination. Show the item name, decision, fulfillment and next step without opening record details.
